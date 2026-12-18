@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import Annotated
 
-from pydantic import AfterValidator, PlainSerializer
+from pydantic import AfterValidator, BeforeValidator, PlainSerializer
 
 _frozen_at: datetime | None = None
 
@@ -14,6 +14,13 @@ def to_utc(value: datetime) -> datetime:
     if value.tzinfo is None:
         raise ValueError("naive datetimes are not allowed")
     return value.astimezone(UTC)
+
+
+def _no_numbers(value: object) -> object:
+    """Pydantic would read 1766000000 as seconds since 1970. The contract allows ISO-8601 only."""
+    if isinstance(value, int | float) or (isinstance(value, str) and "T" not in value.upper()):
+        raise ValueError("use an ISO-8601 timestamp such as 2026-12-18T08:30:00Z")
+    return value
 
 
 def now() -> datetime:
@@ -36,4 +43,9 @@ def iso_z(value: datetime) -> str:
 
 
 # Use for every API/event timestamp: rejects naive values, stores UTC, serialises with a trailing Z.
-UtcDatetime = Annotated[datetime, AfterValidator(to_utc), PlainSerializer(iso_z, return_type=str, when_used="json")]
+UtcDatetime = Annotated[
+    datetime,
+    BeforeValidator(_no_numbers),
+    AfterValidator(to_utc),
+    PlainSerializer(iso_z, return_type=str, when_used="json"),
+]

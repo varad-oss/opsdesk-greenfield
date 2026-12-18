@@ -1,1 +1,104 @@
-[]
+[
+  {
+    "allowed_roles": [
+      "admin",
+      "agency_user",
+      "escalation_manager",
+      "ops_agent",
+      "ops_lead"
+    ],
+    "approval_policy": "never",
+    "description": "When a ticket is due, why, and whether it is at risk or breached.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "ticket_id": {
+          "title": "Ticket Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ticket_id"
+      ],
+      "title": "GetTicketSla",
+      "type": "object"
+    },
+    "model_visible": true,
+    "name": "sla.get_ticket_sla",
+    "output_schema": {
+      "properties": {
+        "due_reason": {
+          "enum": [
+            "priority",
+            "lcd",
+            "check_in"
+          ],
+          "title": "Due Reason",
+          "type": "string"
+        },
+        "first_response_due_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "First Response Due At"
+        },
+        "minutes_remaining": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Minutes Remaining"
+        },
+        "policy_code": {
+          "title": "Policy Code",
+          "type": "string"
+        },
+        "resolution_due_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Resolution Due At"
+        },
+        "state": {
+          "enum": [
+            "ok",
+            "at_risk",
+            "breached",
+            "met",
+            "paused"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "policy_code",
+        "due_reason",
+        "state"
+      ],
+      "title": "TicketSla",
+      "type": "object"
+    },
+    "requires_consent": false,
+    "side_effect": "read",
+    "source_kind": "opsdesk_ledger",
+    "version": 1
+  }
+]

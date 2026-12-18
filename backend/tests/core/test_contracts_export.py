@@ -17,7 +17,7 @@ def test_committed_snapshots_match_the_code(tmp_path: Path) -> None:
 
 def test_each_openapi_file_holds_only_its_module(tmp_path: Path) -> None:
     export(tmp_path)
-    platform = json.loads((tmp_path / "openapi/platform.json").read_text("utf-8"))
-    assert list(platform["paths"]) == ["/api/v1/health"]
-    assert list(platform["components"]["schemas"]) == ["Health"]
+    sla = json.loads((tmp_path / "openapi/sla.json").read_text("utf-8"))
+    assert list(sla["paths"]) == ["/api/v1/sla/policies"]
+    assert list(sla["components"]["schemas"]) == ["FieldError", "Problem", "SlaPolicy"]
     assert json.loads((tmp_path / "openapi/travel.json").read_text("utf-8"))["paths"] == {}

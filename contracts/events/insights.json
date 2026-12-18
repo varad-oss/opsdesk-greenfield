@@ -1,3 +1,21 @@
 {
-  "events": {}
+  "events": {
+    "insights.themes.recomputed": {
+      "additionalProperties": false,
+      "properties": {
+        "theme_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Theme Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "theme_ids"
+      ],
+      "title": "ThemesRecomputed",
+      "type": "object"
+    }
+  }
 }

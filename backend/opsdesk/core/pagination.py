@@ -40,3 +40,14 @@ def decode_cursor(cursor: str, parts: int) -> list[Any]:
             "validation_failed", errors=[FieldError(field="query.cursor", message="Invalid cursor")]
         ) from exc
     return key
+
+
+def paginate[T](items: list[T], page: PageParams) -> Page[T]:
+    """Pages a list that is already in memory. Database queries page with a key cursor instead."""
+    start = 0
+    if page.cursor:
+        start = decode_cursor(page.cursor, 1)[0]
+        if not isinstance(start, int) or start < 0:
+            raise ProblemError("validation_failed", errors=[FieldError(field="query.cursor", message="Invalid cursor")])
+    end = start + page.limit
+    return Page(items=items[start:end], next_cursor=encode_cursor(end) if end < len(items) else None)

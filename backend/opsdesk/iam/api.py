@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from opsdesk.core import db
 from opsdesk.core.deps import CurrentPrincipal, require_roles
+from opsdesk.core.errors import PROBLEM_RESPONSES
 from opsdesk.core.pagination import Page, PageParams, decode_cursor, encode_cursor
 from opsdesk.core.security import create_access_token
 from opsdesk.core.tenancy import STAFF_ROLES, Principal, Region, Role
@@ -14,7 +15,7 @@ from opsdesk.core.time import UtcDatetime, now
 from opsdesk.iam import repository, service
 from opsdesk.iam.public import Agency, Presence, PresenceStatus, User, list_presence
 
-router = APIRouter(tags=["iam"])
+router = APIRouter(tags=["iam"], responses=PROBLEM_RESPONSES)
 Staff = Annotated[Principal, Depends(require_roles(*STAFF_ROLES))]
 
 
@@ -43,7 +44,7 @@ def _after(cursor: str | None) -> str:
     return str(decode_cursor(cursor, 1)[0]) if cursor else ""
 
 
-@router.post("/auth/login")
+@router.post("/auth/login", responses={429: PROBLEM_RESPONSES[409] | {"description": "Too many failed sign-ins"}})
 async def login(body: LoginRequest, request: Request) -> LoginResponse:
     client = request.client.host if request.client else "unknown"
     principal = await service.authenticate(body.email.strip(), body.password, client)

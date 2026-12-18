@@ -2,11 +2,14 @@
 
 import re
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from dataclasses import field as dataclass_field
 from typing import Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from opsdesk.core.errors import Problem
+from opsdesk.core import tenancy
+from opsdesk.core.errors import Problem, ProblemError
 from opsdesk.core.tenancy import Principal, Role
 from opsdesk.core.time import UtcDatetime
 from opsdesk.core.types import SourceKind, SourceRef
@@ -65,3 +68,31 @@ class ToolSpec(BaseModel):
         if self.side_effect == "transact" and self.model_visible:
             raise ValueError(f"{self.name}: transact tools are never offered to the model")
         return self
+
+
+@dataclass(frozen=True)
+class ToolOutput[T]:
+    data: T
+    summary: str
+    sources: list[SourceRef] = dataclass_field(default_factory=list)
+
+
+def guarded[I: BaseModel, T: BaseModel](
+    allowed_roles: frozenset[Role], action: Callable[[ToolContext, I], Awaitable[ToolOutput[T]]]
+) -> Callable[[ToolContext, I], Awaitable[ToolResult[Any]]]:
+    """A ToolSpec handler that runs as ctx.principal, checks the role, and turns a ProblemError into
+    ToolResult.error. Any other exception is a bug and is raised."""
+
+    async def handler(ctx: ToolContext, data: I) -> ToolResult[Any]:
+        with tenancy.use(ctx.principal):
+            try:
+                if ctx.principal.role not in allowed_roles:
+                    raise ProblemError("forbidden")
+                output = await action(ctx, data)
+            except ProblemError as error:
+                return ToolResult(ok=False, error=error.to_problem(), as_of=ctx.now, summary=error.detail[:200])
+        return ToolResult(
+            ok=True, data=output.data, sources=output.sources, as_of=ctx.now, summary=output.summary[:200]
+        )
+
+    return handler

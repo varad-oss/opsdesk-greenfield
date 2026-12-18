@@ -1,1 +1,533 @@
-[]
+[
+  {
+    "allowed_roles": [
+      "admin",
+      "agency_user",
+      "escalation_manager",
+      "ops_agent",
+      "ops_lead",
+      "system"
+    ],
+    "approval_policy": "never",
+    "description": "Schedule a re-check on a ticket (refund status, waiver answer, reconfirmation) at a future time. Returns the FollowUp. Never contacts anyone by itself.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "check": {
+          "enum": [
+            "refund_status",
+            "waiver_answer",
+            "reconfirmation",
+            "custom"
+          ],
+          "title": "Check",
+          "type": "string"
+        },
+        "due_at": {
+          "format": "date-time",
+          "title": "Due At",
+          "type": "string"
+        },
+        "ticket_id": {
+          "title": "Ticket Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ticket_id",
+        "due_at",
+        "check"
+      ],
+      "title": "ScheduleFollowUp",
+      "type": "object"
+    },
+    "model_visible": false,
+    "name": "agent.schedule_follow_up",
+    "output_schema": {
+      "properties": {
+        "check": {
+          "enum": [
+            "refund_status",
+            "waiver_answer",
+            "reconfirmation",
+            "custom"
+          ],
+          "title": "Check",
+          "type": "string"
+        },
+        "created_by": {
+          "additionalProperties": true,
+          "title": "Created By",
+          "type": "object"
+        },
+        "due_at": {
+          "title": "Due At",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "scheduled",
+            "done",
+            "cancelled"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "ticket_id": {
+          "title": "Ticket Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ticket_id",
+        "due_at",
+        "check",
+        "state",
+        "created_by"
+      ],
+      "title": "FollowUp",
+      "type": "object"
+    },
+    "requires_consent": false,
+    "side_effect": "write",
+    "source_kind": "opsdesk_ledger",
+    "version": 1
+  },
+  {
+    "allowed_roles": [
+      "admin",
+      "agency_user",
+      "escalation_manager",
+      "ops_agent",
+      "ops_lead",
+      "system"
+    ],
+    "approval_policy": "never",
+    "description": "Record a hand-off brief for a ticket so a human can take over: evidence, sources, policies, calculations, actions taken, what is unresolved and next steps. Then escalate or route the ticket.",
+    "input_schema": {
+      "$defs": {
+        "Calculation": {
+          "properties": {
+            "basis": {
+              "title": "Basis",
+              "type": "string"
+            },
+            "label": {
+              "title": "Label",
+              "type": "string"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Money"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "title": "Value"
+            }
+          },
+          "required": [
+            "label",
+            "value",
+            "basis"
+          ],
+          "title": "Calculation",
+          "type": "object"
+        },
+        "Money": {
+          "properties": {
+            "amount_minor": {
+              "title": "Amount Minor",
+              "type": "integer"
+            },
+            "currency": {
+              "const": "INR",
+              "default": "INR",
+              "title": "Currency",
+              "type": "string"
+            }
+          },
+          "required": [
+            "amount_minor"
+          ],
+          "title": "Money",
+          "type": "object"
+        },
+        "SourceRef": {
+          "properties": {
+            "as_of": {
+              "format": "date-time",
+              "title": "As Of",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "opsdesk_ledger",
+                "booking_system",
+                "supplier_system",
+                "flight_status",
+                "official_advisory",
+                "policy_kb",
+                "case_history",
+                "uploaded_document",
+                "agency_statement",
+                "web"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "label": {
+              "title": "Label",
+              "type": "string"
+            },
+            "ref": {
+              "title": "Ref",
+              "type": "string"
+            },
+            "url": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Url"
+            }
+          },
+          "required": [
+            "kind",
+            "ref",
+            "label",
+            "as_of"
+          ],
+          "title": "SourceRef",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "actions_taken": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Actions Taken",
+          "type": "array"
+        },
+        "bookings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Bookings",
+          "type": "array"
+        },
+        "calculations": {
+          "items": {
+            "$ref": "#/$defs/Calculation"
+          },
+          "title": "Calculations",
+          "type": "array"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "current_state": {
+          "title": "Current State",
+          "type": "string"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/SourceRef"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "intent": {
+          "title": "Intent",
+          "type": "string"
+        },
+        "policies": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Policies",
+          "type": "array"
+        },
+        "recommended_next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Recommended Next Steps",
+          "type": "array"
+        },
+        "session_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Session Id"
+        },
+        "sources_checked": {
+          "items": {
+            "$ref": "#/$defs/SourceRef"
+          },
+          "title": "Sources Checked",
+          "type": "array"
+        },
+        "ticket_id": {
+          "title": "Ticket Id",
+          "type": "string"
+        },
+        "unresolved": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Unresolved",
+          "type": "array"
+        }
+      },
+      "required": [
+        "ticket_id",
+        "intent",
+        "current_state",
+        "confidence"
+      ],
+      "title": "NewHandoffBrief",
+      "type": "object"
+    },
+    "model_visible": false,
+    "name": "agent.create_handoff_brief",
+    "output_schema": {
+      "$defs": {
+        "Calculation": {
+          "properties": {
+            "basis": {
+              "title": "Basis",
+              "type": "string"
+            },
+            "label": {
+              "title": "Label",
+              "type": "string"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Money"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "title": "Value"
+            }
+          },
+          "required": [
+            "label",
+            "value",
+            "basis"
+          ],
+          "title": "Calculation",
+          "type": "object"
+        },
+        "Money": {
+          "properties": {
+            "amount_minor": {
+              "title": "Amount Minor",
+              "type": "integer"
+            },
+            "currency": {
+              "const": "INR",
+              "default": "INR",
+              "title": "Currency",
+              "type": "string"
+            }
+          },
+          "required": [
+            "amount_minor"
+          ],
+          "title": "Money",
+          "type": "object"
+        },
+        "SourceRef": {
+          "properties": {
+            "as_of": {
+              "title": "As Of",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "opsdesk_ledger",
+                "booking_system",
+                "supplier_system",
+                "flight_status",
+                "official_advisory",
+                "policy_kb",
+                "case_history",
+                "uploaded_document",
+                "agency_statement",
+                "web"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "label": {
+              "title": "Label",
+              "type": "string"
+            },
+            "ref": {
+              "title": "Ref",
+              "type": "string"
+            },
+            "url": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Url"
+            }
+          },
+          "required": [
+            "kind",
+            "ref",
+            "label",
+            "as_of"
+          ],
+          "title": "SourceRef",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "actions_taken": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Actions Taken",
+          "type": "array"
+        },
+        "bookings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Bookings",
+          "type": "array"
+        },
+        "calculations": {
+          "items": {
+            "$ref": "#/$defs/Calculation"
+          },
+          "title": "Calculations",
+          "type": "array"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "created_at": {
+          "title": "Created At",
+          "type": "string"
+        },
+        "current_state": {
+          "title": "Current State",
+          "type": "string"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/SourceRef"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "intent": {
+          "title": "Intent",
+          "type": "string"
+        },
+        "policies": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Policies",
+          "type": "array"
+        },
+        "recommended_next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Recommended Next Steps",
+          "type": "array"
+        },
+        "session_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Session Id"
+        },
+        "sources_checked": {
+          "items": {
+            "$ref": "#/$defs/SourceRef"
+          },
+          "title": "Sources Checked",
+          "type": "array"
+        },
+        "ticket_id": {
+          "title": "Ticket Id",
+          "type": "string"
+        },
+        "unresolved": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Unresolved",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "ticket_id",
+        "intent",
+        "current_state",
+        "confidence",
+        "created_at"
+      ],
+      "title": "HandoffBrief",
+      "type": "object"
+    },
+    "requires_consent": false,
+    "side_effect": "write",
+    "source_kind": "case_history",
+    "version": 1
+  }
+]

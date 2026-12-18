@@ -22,6 +22,12 @@ def current_trace_id() -> str:
     return trace_id
 
 
+def start_trace(trace_id: str | None = None) -> None:
+    """For work outside a request: continue the given trace, or begin a new one."""
+    _trace_id.set(trace_id or uuid.uuid4().hex)
+    structlog.contextvars.bind_contextvars(trace_id=_trace_id.get())
+
+
 def configure_logging(level: int = logging.INFO) -> None:
     structlog.configure(
         processors=[

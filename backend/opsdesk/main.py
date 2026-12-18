@@ -51,13 +51,14 @@ async def health(response: Response) -> Health:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    job_loop = asyncio.create_task(run_job_loop())
+    job_loop = asyncio.create_task(run_job_loop()) if get_settings().background_loops else None
     try:
         yield
     finally:
-        job_loop.cancel()
-        with suppress(asyncio.CancelledError):
-            await job_loop
+        if job_loop is not None:
+            job_loop.cancel()
+            with suppress(asyncio.CancelledError):
+                await job_loop
         await db.dispose_engine()
 
 

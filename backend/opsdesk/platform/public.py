@@ -1,7 +1,4 @@
-"""Facade other modules may import: audit, notifications and jobs (contract §8.11, §12).
-
-I0 stub: everything is kept in memory, and jobs are accepted but not run. M2-05 stores them in Postgres.
-"""
+"""Facade other modules may import: audit, notifications and jobs (contract §8.11, §12)."""
 
 import hashlib
 import json
@@ -11,12 +8,17 @@ from typing import Any
 
 import structlog
 from pydantic import BaseModel
+from sqlalchemy import Select, literal, select, tuple_
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import InstrumentedAttribute
 
-from opsdesk.core import tenancy
-from opsdesk.core.errors import not_found
+from opsdesk.core import db, jobs, tenancy
+from opsdesk.core.errors import FieldError, ProblemError, not_found
 from opsdesk.core.ids import new_id
-from opsdesk.core.time import UtcDatetime, now
+from opsdesk.core.pagination import Page, PageParams, decode_cursor, encode_cursor
+from opsdesk.core.time import UtcDatetime, iso_z, now, to_utc
 from opsdesk.core.types import ActorRef
+from opsdesk.platform.models import AuditRow, Job, NotificationRow
 
 log = structlog.get_logger(__name__)
 
@@ -45,47 +47,55 @@ class Notification(BaseModel):
     read_at: UtcDatetime | None = None
 
 
-_audit: list[AuditEvent] = []
-_notifications: dict[str, Notification] = {}
-_jobs: dict[str, str] = {}
-
-
 async def audit(action: str, entity_type: str, entity_id: str, data: dict[str, Any], actor: ActorRef) -> None:
+    """Append to the audit log, in a transaction of its own."""
     context = tenancy.current_or_none()
-    canonical = json.dumps(data, sort_keys=True, separators=(",", ":"), default=str)
-    _audit.append(
-        AuditEvent(
-            id=new_id("aud"),
-            at=now(),
-            actor=actor,
-            action=action,
-            entity_type=entity_type,
-            entity_id=entity_id,
-            agency_id=context.agency_id if context else None,
-            data=data,
-            data_hash=hashlib.sha256(canonical.encode()).hexdigest(),
+    data = json.loads(json.dumps(data, default=str))  # hash exactly what is stored
+    canonical = json.dumps(data, sort_keys=True, separators=(",", ":"))
+    async with db.session() as session:
+        await session.execute(
+            # A plain insert: people who may add a row may not read it back.
+            insert(AuditRow).values(
+                id=new_id("aud"),
+                at=now(),
+                actor=actor.model_dump(mode="json"),
+                action=action,
+                entity_type=entity_type,
+                entity_id=entity_id,
+                agency_id=context.agency_id if context else None,
+                data=data,
+                data_hash=hashlib.sha256(canonical.encode()).hexdigest(),
+            )
         )
-    )
+
+
+async def audit_page(
+    entity_type: str | None, entity_id: str | None, actor_id: str | None, since: datetime | None, page: PageParams
+) -> Page[AuditEvent]:
+    """Newest first. Staff only: for anyone else the database returns nothing."""
+    query = select(AuditRow)
+    if entity_type is not None:
+        query = query.where(AuditRow.entity_type == entity_type)
+    if entity_id is not None:
+        query = query.where(AuditRow.entity_id == entity_id)
+    if actor_id is not None:
+        query = query.where(AuditRow.actor["id"].astext == actor_id)
+    if since is not None:
+        query = query.where(AuditRow.at >= since)
+    return await _newest_first(query, AuditRow.at, AuditRow.id, AuditEvent, page)
 
 
 async def list_audit(
     entity_type: str | None, entity_id: str | None, actor_id: str | None, since: datetime | None
 ) -> list[AuditEvent]:
-    """Newest first."""
-    return [
-        e
-        for e in reversed(_audit)
-        if entity_type in (None, e.entity_type)
-        and entity_id in (None, e.entity_id)
-        and actor_id in (None, e.actor.id)
-        and (since is None or e.at >= since)
-    ]
+    """The 200 newest. Staff only."""
+    return (await audit_page(entity_type, entity_id, actor_id, since, PageParams(limit=200))).items
 
 
 async def notify(user_ids: Iterable[str], type: str, data: dict[str, Any]) -> None:
     """data may hold title, body and link for display. The title falls back to the type."""
-    for user_id in user_ids:
-        item = Notification(
+    rows = [
+        NotificationRow(
             id=new_id("ntf"),
             user_id=user_id,
             type=type,
@@ -95,31 +105,73 @@ async def notify(user_ids: Iterable[str], type: str, data: dict[str, Any]) -> No
             data=data,
             created_at=now(),
         )
-        _notifications[item.id] = item
+        for user_id in user_ids
+    ]
+    async with db.session() as session:
+        session.add_all(rows)
 
 
-async def list_notifications(user_id: str | None) -> list[Notification]:
+async def notification_page(user_id: str | None, page: PageParams) -> Page[Notification]:
     """Newest first."""
-    return [n for n in reversed(_notifications.values()) if n.user_id == user_id]
+    query = select(NotificationRow).where(NotificationRow.user_id == user_id)
+    return await _newest_first(query, NotificationRow.created_at, NotificationRow.id, Notification, page)
 
 
 async def mark_read(notification_id: str, user_id: str | None) -> Notification:
-    item = _notifications.get(notification_id)
-    if item is None or item.user_id != user_id:
-        raise not_found("notification")
-    if item.read_at is None:
-        item = _notifications[item.id] = item.model_copy(update={"read_at": now()})
-    return item
+    async with db.session() as session:
+        mine = [NotificationRow.id == notification_id, NotificationRow.user_id == user_id]
+        row = (await session.execute(select(NotificationRow).where(*mine).with_for_update())).scalar_one_or_none()
+        if row is None:
+            raise not_found("notification")
+        row.read_at = row.read_at or now()
+        return Notification.model_validate(row, from_attributes=True)
 
 
 async def enqueue_job(
     kind: str, payload: dict[str, Any], run_at: datetime | None = None, idempotency_key: str | None = None
 ) -> str:
-    """Returns the job id. The same kind and key return the same job."""
-    if idempotency_key and (known := _jobs.get(f"{kind}:{idempotency_key}")):
-        return known
-    job_id = new_id("job")
-    if idempotency_key:
-        _jobs[f"{kind}:{idempotency_key}"] = job_id
-    log.warning("job_not_run", kind=kind, job_id=job_id, reason="the job runner arrives with M2-05")
+    """Returns the job id. The same kind and key return the same job.
+
+    The job is saved in a transaction of its own and can start at once, so call this after your own commit, or from
+    an event handler."""
+    if not jobs.has_handler(kind):
+        log.warning("job_without_handler", kind=kind)  # it stays queued until a module registers the kind
+    new = insert(Job).values(
+        id=new_id("job"),
+        kind=kind,
+        payload=payload,
+        state="queued",
+        attempts=0,
+        run_at=run_at or now(),
+        idempotency_key=idempotency_key,
+        created_at=now(),
+    )
+    async with db.session() as session:
+        once = new.on_conflict_do_nothing(index_elements=["kind", "idempotency_key"]).returning(Job.id)
+        job_id: str | None = await session.scalar(once)
+        if job_id is None:
+            same = [Job.kind == kind, Job.idempotency_key == idempotency_key]
+            job_id = (await session.execute(select(Job.id).where(*same))).scalar_one()
+    jobs.wake()
     return job_id
+
+
+async def _newest_first[T: BaseModel](
+    query: Select[Any], at: InstrumentedAttribute[datetime], id_: InstrumentedAttribute[str], dto: type[T],
+    page: PageParams,
+) -> Page[T]:  # fmt: skip
+    if page.cursor:
+        raw_at, last_id = decode_cursor(page.cursor, 2)
+        try:
+            last_at = to_utc(datetime.fromisoformat(raw_at))
+        except (TypeError, ValueError, OverflowError) as exc:
+            error = FieldError(field="query.cursor", message="Invalid cursor")
+            raise ProblemError("validation_failed", errors=[error]) from exc
+        query = query.where(tuple_(at, id_) < tuple_(literal(last_at), literal(str(last_id))))
+    async with db.session() as session:
+        rows = (await session.execute(query.order_by(at.desc(), id_.desc()).limit(page.limit + 1))).scalars().all()
+    items = [dto.model_validate(row, from_attributes=True) for row in rows[: page.limit]]
+    if len(rows) <= page.limit:
+        return Page(items=items)
+    last = rows[page.limit - 1]
+    return Page(items=items, next_cursor=encode_cursor(iso_z(getattr(last, at.key)), last.id))

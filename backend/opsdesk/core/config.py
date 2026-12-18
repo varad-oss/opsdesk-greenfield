@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     jwt_secret: str = DEV_JWT_SECRET
     jwt_ttl_minutes: int = 480
     cors_origins: str = "http://localhost:5173"
+    background_loops: bool = True  # event relay and job workers; tests run those step by step instead
     file_store_dir: Path = Path("./var/files")
 
     model_provider: Literal["scripted", "replay", "anthropic", "openai_compat"] = "scripted"

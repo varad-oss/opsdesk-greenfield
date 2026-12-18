@@ -1173,6 +1173,7 @@ export interface operations {
                 sla_state?: ("ok" | "at_risk" | "breached" | "met" | "paused") | null;
                 q?: string | null;
                 updated_since?: string | null;
+                theme_id?: string | null;
                 sort?: "created_at" | "-created_at" | "updated_at" | "-updated_at";
             };
             header?: never;

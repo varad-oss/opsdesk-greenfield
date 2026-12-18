@@ -1,6 +1,9 @@
 import httpx
+import pytest
 
 from opsdesk.core.testing import as_user
+
+pytestmark = pytest.mark.usefixtures("demo_world")
 
 
 async def test_managers_see_themes_with_sample_tickets(api: httpx.AsyncClient) -> None:

@@ -190,3 +190,4 @@ class TicketFilters(BaseModel):
     sla_state: SlaState | None = None
     q: str | None = Field(default=None, max_length=200)
     updated_since: UtcDatetime | None = None
+    theme_id: str | None = None

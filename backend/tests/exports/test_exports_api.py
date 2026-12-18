@@ -5,13 +5,9 @@ import json
 import httpx
 import pytest
 
-from opsdesk.cases.testing import store
 from opsdesk.core.testing import as_user
 
-
-@pytest.fixture(autouse=True)
-def fresh_store() -> None:
-    store.cache_clear()
+pytestmark = pytest.mark.usefixtures("demo_world")
 
 
 async def test_both_formats_hold_every_ticket(api: httpx.AsyncClient) -> None:

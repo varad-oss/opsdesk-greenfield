@@ -1,1 +1,71 @@
-[]
+[
+  {
+    "allowed_roles": [
+      "agency_user"
+    ],
+    "approval_policy": "never",
+    "description": "Profile of the travel agency the user works for: name, city, region and time zone.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {},
+      "title": "NoInput",
+      "type": "object"
+    },
+    "model_visible": true,
+    "name": "iam.get_my_agency",
+    "output_schema": {
+      "properties": {
+        "city": {
+          "title": "City",
+          "type": "string"
+        },
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "country": {
+          "title": "Country",
+          "type": "string"
+        },
+        "home_region": {
+          "enum": [
+            "india",
+            "middle_east",
+            "southeast_asia",
+            "europe",
+            "global"
+          ],
+          "title": "Home Region",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "timezone": {
+          "title": "Timezone",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "code",
+        "name",
+        "city",
+        "country",
+        "home_region",
+        "timezone"
+      ],
+      "title": "Agency",
+      "type": "object"
+    },
+    "requires_consent": false,
+    "side_effect": "read",
+    "source_kind": "opsdesk_ledger",
+    "version": 1
+  }
+]

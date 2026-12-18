@@ -1,1 +1,3466 @@
-[]
+[
+  {
+    "allowed_roles": [
+      "admin",
+      "agency_user",
+      "escalation_manager",
+      "ops_agent",
+      "ops_lead"
+    ],
+    "approval_policy": "never",
+    "description": "Find the agency's tickets by booking reference, intent, status or last change. Newest first.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "booking_ref": {
+          "anyOf": [
+            {
+              "pattern": "^TBOH-\\d{6}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Booking Ref"
+        },
+        "intent_code": {
+          "anyOf": [
+            {
+              "enum": [
+                "cancellation",
+                "cancellation_waiver",
+                "amendment_dates",
+                "amendment_name",
+                "amendment_room",
+                "refund_status",
+                "refund_dispute",
+                "reconfirmation",
+                "special_request",
+                "special_assistance",
+                "no_show",
+                "overbooking_relocation",
+                "payment_issue",
+                "invoice_request",
+                "disruption_flight",
+                "disruption_advisory",
+                "supplier_complaint",
+                "other"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Intent Code"
+        },
+        "limit": {
+          "default": 20,
+          "maximum": 50,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "since": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Only tickets updated at or after this time",
+          "title": "Since"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "enum": [
+                "new",
+                "open",
+                "pending",
+                "escalated",
+                "resolved",
+                "closed"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Status"
+        }
+      },
+      "title": "FindTickets",
+      "type": "object"
+    },
+    "model_visible": true,
+    "name": "cases.find_tickets",
+    "output_schema": {
+      "$defs": {
+        "ActorRef": {
+          "properties": {
+            "display_name": {
+              "title": "Display Name",
+              "type": "string"
+            },
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Id"
+            },
+            "on_behalf_of": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "On Behalf Of"
+            },
+            "type": {
+              "enum": [
+                "user",
+                "ai_agent",
+                "system",
+                "supplier"
+              ],
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "display_name"
+          ],
+          "title": "ActorRef",
+          "type": "object"
+        },
+        "EscalationSummary": {
+          "properties": {
+            "escalated_at": {
+              "title": "Escalated At",
+              "type": "string"
+            },
+            "escalation_id": {
+              "title": "Escalation Id",
+              "type": "string"
+            },
+            "state": {
+              "enum": [
+                "open",
+                "accepted",
+                "resolved",
+                "returned"
+              ],
+              "title": "State",
+              "type": "string"
+            },
+            "to_user_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "To User Id"
+            }
+          },
+          "required": [
+            "escalation_id",
+            "state",
+            "escalated_at"
+          ],
+          "title": "EscalationSummary",
+          "type": "object"
+        },
+        "Ticket": {
+          "properties": {
+            "agency_id": {
+              "title": "Agency Id",
+              "type": "string"
+            },
+            "assignee_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Assignee Id"
+            },
+            "booking_item_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Booking Item Id"
+            },
+            "booking_ref": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Booking Ref"
+            },
+            "case_group_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Case Group Id"
+            },
+            "check_in_at": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Check In At"
+            },
+            "created_at": {
+              "title": "Created At",
+              "type": "string"
+            },
+            "created_by": {
+              "$ref": "#/$defs/ActorRef"
+            },
+            "created_via": {
+              "enum": [
+                "portal",
+                "assistant",
+                "ops",
+                "system"
+              ],
+              "title": "Created Via",
+              "type": "string"
+            },
+            "description": {
+              "title": "Description",
+              "type": "string"
+            },
+            "escalation": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EscalationSummary"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "hotel_timezone": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Hotel Timezone"
+            },
+            "id": {
+              "title": "Id",
+              "type": "string"
+            },
+            "intent_code": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "cancellation",
+                    "cancellation_waiver",
+                    "amendment_dates",
+                    "amendment_name",
+                    "amendment_room",
+                    "refund_status",
+                    "refund_dispute",
+                    "reconfirmation",
+                    "special_request",
+                    "special_assistance",
+                    "no_show",
+                    "overbooking_relocation",
+                    "payment_issue",
+                    "invoice_request",
+                    "disruption_flight",
+                    "disruption_advisory",
+                    "supplier_complaint",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Intent Code"
+            },
+            "intent_confidence": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Intent Confidence"
+            },
+            "intent_source": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "manual",
+                    "suggested",
+                    "agent"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Intent Source"
+            },
+            "lcd_at": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Lcd At"
+            },
+            "lcd_local": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Lcd Local"
+            },
+            "linked_count": {
+              "title": "Linked Count",
+              "type": "integer"
+            },
+            "priority": {
+              "enum": [
+                "p1",
+                "p2",
+                "p3",
+                "p4"
+              ],
+              "title": "Priority",
+              "type": "string"
+            },
+            "queue": {
+              "title": "Queue",
+              "type": "string"
+            },
+            "region": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "india",
+                    "middle_east",
+                    "southeast_asia",
+                    "europe",
+                    "global"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Region"
+            },
+            "requester_id": {
+              "title": "Requester Id",
+              "type": "string"
+            },
+            "sla": {
+              "$ref": "#/$defs/TicketSla"
+            },
+            "status": {
+              "enum": [
+                "new",
+                "open",
+                "pending",
+                "escalated",
+                "resolved",
+                "closed"
+              ],
+              "title": "Status",
+              "type": "string"
+            },
+            "tags": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Tags",
+              "type": "array"
+            },
+            "theme_ids": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Theme Ids",
+              "type": "array"
+            },
+            "ticket_number": {
+              "pattern": "^OD-\\d{5}$",
+              "title": "Ticket Number",
+              "type": "string"
+            },
+            "title": {
+              "title": "Title",
+              "type": "string"
+            },
+            "updated_at": {
+              "title": "Updated At",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "ticket_number",
+            "agency_id",
+            "requester_id",
+            "title",
+            "description",
+            "priority",
+            "status",
+            "queue",
+            "created_via",
+            "created_by",
+            "sla",
+            "theme_ids",
+            "tags",
+            "linked_count",
+            "created_at",
+            "updated_at"
+          ],
+          "title": "Ticket",
+          "type": "object"
+        },
+        "TicketSla": {
+          "properties": {
+            "due_reason": {
+              "enum": [
+                "priority",
+                "lcd",
+                "check_in"
+              ],
+              "title": "Due Reason",
+              "type": "string"
+            },
+            "first_response_due_at": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "First Response Due At"
+            },
+            "minutes_remaining": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Minutes Remaining"
+            },
+            "policy_code": {
+              "title": "Policy Code",
+              "type": "string"
+            },
+            "resolution_due_at": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Resolution Due At"
+            },
+            "state": {
+              "enum": [
+                "ok",
+                "at_risk",
+                "breached",
+                "met",
+                "paused"
+              ],
+              "title": "State",
+              "type": "string"
+            }
+          },
+          "required": [
+            "policy_code",
+            "due_reason",
+            "state"
+          ],
+          "title": "TicketSla",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/Ticket"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "total": {
+          "title": "Total",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "items",
+        "total"
+      ],
+      "title": "TicketList",
+      "type": "object"
+    },
+    "requires_consent": false,
+    "side_effect": "read",
+    "source_kind": "opsdesk_ledger",
+    "version": 1
+  },
+  {
+    "allowed_roles": [
+      "admin",
+      "agency_user",
+      "escalation_manager",
+      "ops_agent",
+      "ops_lead"
+    ],
+    "approval_policy": "never",
+    "description": "One ticket, with its SLA, escalation and number of linked tickets.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "ticket_id": {
+          "title": "Ticket Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ticket_id"
+      ],
+      "title": "TicketInput",
+      "type": "object"
+    },
+    "model_visible": true,
+    "name": "cases.get_ticket",
+    "output_schema": {
+      "$defs": {
+        "ActorRef": {
+          "properties": {
+            "display_name": {
+              "title": "Display Name",
+              "type": "string"
+            },
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Id"
+            },
+            "on_behalf_of": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "On Behalf Of"
+            },
+            "type": {
+              "enum": [
+                "user",
+                "ai_agent",
+                "system",
+                "supplier"
+              ],
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "display_name"
+          ],
+          "title": "ActorRef",
+          "type": "object"
+        },
+        "EscalationSummary": {
+          "properties": {
+            "escalated_at": {
+              "title": "Escalated At",
+              "type": "string"
+            },
+            "escalation_id": {
+              "title": "Escalation Id",
+              "type": "string"
+            },
+            "state": {
+              "enum": [
+                "open",
+                "accepted",
+                "resolved",
+                "returned"
+              ],
+              "title": "State",
+              "type": "string"
+            },
+            "to_user_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "To User Id"
+            }
+          },
+          "required": [
+            "escalation_id",
+            "state",
+            "escalated_at"
+          ],
+          "title": "EscalationSummary",
+          "type": "object"
+        },
+        "TicketSla": {
+          "properties": {
+            "due_reason": {
+              "enum": [
+                "priority",
+                "lcd",
+                "check_in"
+              ],
+              "title": "Due Reason",
+              "type": "string"
+            },
+            "first_response_due_at": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "First Response Due At"
+            },
+            "minutes_remaining": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Minutes Remaining"
+            },
+            "policy_code": {
+              "title": "Policy Code",
+              "type": "string"
+            },
+            "resolution_due_at": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Resolution Due At"
+            },
+            "state": {
+              "enum": [
+                "ok",
+                "at_risk",
+                "breached",
+                "met",
+                "paused"
+              ],
+              "title": "State",
+              "type": "string"
+            }
+          },
+          "required": [
+            "policy_code",
+            "due_reason",
+            "state"
+          ],
+          "title": "TicketSla",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "agency_id": {
+          "title": "Agency Id",
+          "type": "string"
+        },
+        "assignee_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Assignee Id"
+        },
+        "booking_item_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Booking Item Id"
+        },
+        "booking_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Booking Ref"
+        },
+        "case_group_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Case Group Id"
+        },
+        "check_in_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Check In At"
+        },
+        "created_at": {
+          "title": "Created At",
+          "type": "string"
+        },
+        "created_by": {
+          "$ref": "#/$defs/ActorRef"
+        },
+        "created_via": {
+          "enum": [
+            "portal",
+            "assistant",
+            "ops",
+            "system"
+          ],
+          "title": "Created Via",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "escalation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EscalationSummary"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "hotel_timezone": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hotel Timezone"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "intent_code": {
+          "anyOf": [
+            {
+              "enum": [
+                "cancellation",
+                "cancellation_waiver",
+                "amendment_dates",
+                "amendment_name",
+                "amendment_room",
+                "refund_status",
+                "refund_dispute",
+                "reconfirmation",
+                "special_request",
+                "special_assistance",
+                "no_show",
+                "overbooking_relocation",
+                "payment_issue",
+                "invoice_request",
+                "disruption_flight",
+                "disruption_advisory",
+                "supplier_complaint",
+                "other"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Intent Code"
+        },
+        "intent_confidence": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Intent Confidence"
+        },
+        "intent_source": {
+          "anyOf": [
+            {
+              "enum": [
+                "manual",
+                "suggested",
+                "agent"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Intent Source"
+        },
+        "lcd_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lcd At"
+        },
+        "lcd_local": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lcd Local"
+        },
+        "linked_count": {
+          "title": "Linked Count",
+          "type": "integer"
+        },
+        "priority": {
+          "enum": [
+            "p1",
+            "p2",
+            "p3",
+            "p4"
+          ],
+          "title": "Priority",
+          "type": "string"
+        },
+        "queue": {
+          "title": "Queue",
+          "type": "string"
+        },
+        "region": {
+          "anyOf": [
+            {
+              "enum": [
+                "india",
+                "middle_east",
+                "southeast_asia",
+                "europe",
+                "global"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Region"
+        },
+        "requester_id": {
+          "title": "Requester Id",
+          "type": "string"
+        },
+        "sla": {
+          "$ref": "#/$defs/TicketSla"
+        },
+        "status": {
+          "enum": [
+            "new",
+            "open",
+            "pending",
+            "escalated",
+            "resolved",
+            "closed"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        },
+        "theme_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Theme Ids",
+          "type": "array"
+        },
+        "ticket_number": {
+          "pattern": "^OD-\\d{5}$",
+          "title": "Ticket Number",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "updated_at": {
+          "title": "Updated At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ticket_number",
+        "agency_id",
+        "requester_id",
+        "title",
+        "description",
+        "priority",
+        "status",
+        "queue",
+        "created_via",
+        "created_by",
+        "sla",
+        "theme_ids",
+        "tags",
+        "linked_count",
+        "created_at",
+        "updated_at"
+      ],
+      "title": "Ticket",
+      "type": "object"
+    },
+    "requires_consent": false,
+    "side_effect": "read",
+    "source_kind": "opsdesk_ledger",
+    "version": 1
+  },
+  {
+    "allowed_roles": [
+      "admin",
+      "agency_user",
+      "escalation_manager",
+      "ops_agent",
+      "ops_lead"
+    ],
+    "approval_policy": "never",
+    "description": "Tickets related to this one, and why: same booking, same message, or same intent.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "ticket_id": {
+          "title": "Ticket Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ticket_id"
+      ],
+      "title": "TicketInput",
+      "type": "object"
+    },
+    "model_visible": true,
+    "name": "cases.get_linked_tickets",
+    "output_schema": {
+      "$defs": {
+        "ActorRef": {
+          "properties": {
+            "display_name": {
+              "title": "Display Name",
+              "type": "string"
+            },
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Id"
+            },
+            "on_behalf_of": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "On Behalf Of"
+            },
+            "type": {
+              "enum": [
+                "user",
+                "ai_agent",
+                "system",
+                "supplier"
+              ],
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "display_name"
+          ],
+          "title": "ActorRef",
+          "type": "object"
+        },
+        "EscalationSummary": {
+          "properties": {
+            "escalated_at": {
+              "title": "Escalated At",
+              "type": "string"
+            },
+            "escalation_id": {
+              "title": "Escalation Id",
+              "type": "string"
+            },
+            "state": {
+              "enum": [
+                "open",
+                "accepted",
+                "resolved",
+                "returned"
+              ],
+              "title": "State",
+              "type": "string"
+            },
+            "to_user_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "To User Id"
+            }
+          },
+          "required": [
+            "escalation_id",
+            "state",
+            "escalated_at"
+          ],
+          "title": "EscalationSummary",
+          "type": "object"
+        },
+        "LinkedTicket": {
+          "properties": {
+            "link": {
+              "$ref": "#/$defs/TicketLink"
+            },
+            "ticket": {
+              "$ref": "#/$defs/Ticket"
+            }
+          },
+          "required": [
+            "ticket",
+            "link"
+          ],
+          "title": "LinkedTicket",
+          "type": "object"
+        },
+        "Ticket": {
+          "properties": {
+            "agency_id": {
+              "title": "Agency Id",
+              "type": "string"
+            },
+            "assignee_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Assignee Id"
+            },
+            "booking_item_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Booking Item Id"
+            },
+            "booking_ref": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Booking Ref"
+            },
+            "case_group_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Case Group Id"
+            },
+            "check_in_at": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Check In At"
+            },
+            "created_at": {
+              "title": "Created At",
+              "type": "string"
+            },
+            "created_by": {
+              "$ref": "#/$defs/ActorRef"
+            },
+            "created_via": {
+              "enum": [
+                "portal",
+                "assistant",
+                "ops",
+                "system"
+              ],
+              "title": "Created Via",
+              "type": "string"
+            },
+            "description": {
+              "title": "Description",
+              "type": "string"
+            },
+            "escalation": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EscalationSummary"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "hotel_timezone": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Hotel Timezone"
+            },
+            "id": {
+              "title": "Id",
+              "type": "string"
+            },
+            "intent_code": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "cancellation",
+                    "cancellation_waiver",
+                    "amendment_dates",
+                    "amendment_name",
+                    "amendment_room",
+                    "refund_status",
+                    "refund_dispute",
+                    "reconfirmation",
+                    "special_request",
+                    "special_assistance",
+                    "no_show",
+                    "overbooking_relocation",
+                    "payment_issue",
+                    "invoice_request",
+                    "disruption_flight",
+                    "disruption_advisory",
+                    "supplier_complaint",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Intent Code"
+            },
+            "intent_confidence": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Intent Confidence"
+            },
+            "intent_source": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "manual",
+                    "suggested",
+                    "agent"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Intent Source"
+            },
+            "lcd_at": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Lcd At"
+            },
+            "lcd_local": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Lcd Local"
+            },
+            "linked_count": {
+              "title": "Linked Count",
+              "type": "integer"
+            },
+            "priority": {
+              "enum": [
+                "p1",
+                "p2",
+                "p3",
+                "p4"
+              ],
+              "title": "Priority",
+              "type": "string"
+            },
+            "queue": {
+              "title": "Queue",
+              "type": "string"
+            },
+            "region": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "india",
+                    "middle_east",
+                    "southeast_asia",
+                    "europe",
+                    "global"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Region"
+            },
+            "requester_id": {
+              "title": "Requester Id",
+              "type": "string"
+            },
+            "sla": {
+              "$ref": "#/$defs/TicketSla"
+            },
+            "status": {
+              "enum": [
+                "new",
+                "open",
+                "pending",
+                "escalated",
+                "resolved",
+                "closed"
+              ],
+              "title": "Status",
+              "type": "string"
+            },
+            "tags": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Tags",
+              "type": "array"
+            },
+            "theme_ids": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Theme Ids",
+              "type": "array"
+            },
+            "ticket_number": {
+              "pattern": "^OD-\\d{5}$",
+              "title": "Ticket Number",
+              "type": "string"
+            },
+            "title": {
+              "title": "Title",
+              "type": "string"
+            },
+            "updated_at": {
+              "title": "Updated At",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "ticket_number",
+            "agency_id",
+            "requester_id",
+            "title",
+            "description",
+            "priority",
+            "status",
+            "queue",
+            "created_via",
+            "created_by",
+            "sla",
+            "theme_ids",
+            "tags",
+            "linked_count",
+            "created_at",
+            "updated_at"
+          ],
+          "title": "Ticket",
+          "type": "object"
+        },
+        "TicketLink": {
+          "properties": {
+            "created_at": {
+              "title": "Created At",
+              "type": "string"
+            },
+            "linked_ticket_id": {
+              "title": "Linked Ticket Id",
+              "type": "string"
+            },
+            "reason": {
+              "enum": [
+                "same_booking",
+                "same_agency_intent",
+                "duplicate",
+                "case_group",
+                "manual"
+              ],
+              "title": "Reason",
+              "type": "string"
+            },
+            "score": {
+              "title": "Score",
+              "type": "number"
+            },
+            "ticket_id": {
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "ticket_id",
+            "linked_ticket_id",
+            "reason",
+            "score",
+            "created_at"
+          ],
+          "title": "TicketLink",
+          "type": "object"
+        },
+        "TicketSla": {
+          "properties": {
+            "due_reason": {
+              "enum": [
+                "priority",
+                "lcd",
+                "check_in"
+              ],
+              "title": "Due Reason",
+              "type": "string"
+            },
+            "first_response_due_at": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "First Response Due At"
+            },
+            "minutes_remaining": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Minutes Remaining"
+            },
+            "policy_code": {
+              "title": "Policy Code",
+              "type": "string"
+            },
+            "resolution_due_at": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Resolution Due At"
+            },
+            "state": {
+              "enum": [
+                "ok",
+                "at_risk",
+                "breached",
+                "met",
+                "paused"
+              ],
+              "title": "State",
+              "type": "string"
+            }
+          },
+          "required": [
+            "policy_code",
+            "due_reason",
+            "state"
+          ],
+          "title": "TicketSla",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/LinkedTicket"
+          },
+          "title": "Items",
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "LinkedTickets",
+      "type": "object"
+    },
+    "requires_consent": false,
+    "side_effect": "read",
+    "source_kind": "opsdesk_ledger",
+    "version": 1
+  },
+  {
+    "allowed_roles": [
+      "admin",
+      "agency_user",
+      "escalation_manager",
+      "ops_agent",
+      "ops_lead"
+    ],
+    "approval_policy": "never",
+    "description": "Create one ticket for one issue. Use the same case_group_id for every issue in one message.",
+    "input_schema": {
+      "additionalProperties": false,
+      "description": "The agency and requester come from the signed-in user. Staff copilots must name them.",
+      "properties": {
+        "agency_id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z]{2,4}_[0-9A-Za-z_]{3,40}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Agency Id"
+        },
+        "attachment_document_ids": {
+          "default": [],
+          "items": {
+            "pattern": "^[a-z]{2,4}_[0-9A-Za-z_]{3,40}$",
+            "type": "string"
+          },
+          "maxItems": 20,
+          "title": "Attachment Document Ids",
+          "type": "array"
+        },
+        "booking_item_id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z]{2,4}_[0-9A-Za-z_]{3,40}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Booking Item Id"
+        },
+        "booking_ref": {
+          "anyOf": [
+            {
+              "pattern": "^TBOH-\\d{6}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Booking Ref"
+        },
+        "case_group_id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z]{2,4}_[0-9A-Za-z_]{3,40}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Case Group Id"
+        },
+        "description": {
+          "maxLength": 10000,
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "intent_code": {
+          "anyOf": [
+            {
+              "enum": [
+                "cancellation",
+                "cancellation_waiver",
+                "amendment_dates",
+                "amendment_name",
+                "amendment_room",
+                "refund_status",
+                "refund_dispute",
+                "reconfirmation",
+                "special_request",
+                "special_assistance",
+                "no_show",
+                "overbooking_relocation",
+                "payment_issue",
+                "invoice_request",
+                "disruption_flight",
+                "disruption_advisory",
+                "supplier_complaint",
+                "other"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Intent Code"
+        },
+        "priority": {
+          "anyOf": [
+            {
+              "enum": [
+                "p1",
+                "p2",
+                "p3",
+                "p4"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Priority"
+        },
+        "requester_id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z]{2,4}_[0-9A-Za-z_]{3,40}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Requester Id"
+        },
+        "tags": {
+          "default": [],
+          "items": {
+            "maxLength": 40,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 20,
+          "title": "Tags",
+          "type": "array"
+        },
+        "title": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "description"
+      ],
+      "title": "NewTicket",
+      "type": "object"
+    },
+    "model_visible": true,
+    "name": "cases.create_ticket",
+    "output_schema": {
+      "$defs": {
+        "ActorRef": {
+          "properties": {
+            "display_name": {
+              "title": "Display Name",
+              "type": "string"
+            },
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Id"
+            },
+            "on_behalf_of": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "On Behalf Of"
+            },
+            "type": {
+              "enum": [
+                "user",
+                "ai_agent",
+                "system",
+                "supplier"
+              ],
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "display_name"
+          ],
+          "title": "ActorRef",
+          "type": "object"
+        },
+        "EscalationSummary": {
+          "properties": {
+            "escalated_at": {
+              "title": "Escalated At",
+              "type": "string"
+            },
+            "escalation_id": {
+              "title": "Escalation Id",
+              "type": "string"
+            },
+            "state": {
+              "enum": [
+                "open",
+                "accepted",
+                "resolved",
+                "returned"
+              ],
+              "title": "State",
+              "type": "string"
+            },
+            "to_user_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "To User Id"
+            }
+          },
+          "required": [
+            "escalation_id",
+            "state",
+            "escalated_at"
+          ],
+          "title": "EscalationSummary",
+          "type": "object"
+        },
+        "TicketSla": {
+          "properties": {
+            "due_reason": {
+              "enum": [
+                "priority",
+                "lcd",
+                "check_in"
+              ],
+              "title": "Due Reason",
+              "type": "string"
+            },
+            "first_response_due_at": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "First Response Due At"
+            },
+            "minutes_remaining": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Minutes Remaining"
+            },
+            "policy_code": {
+              "title": "Policy Code",
+              "type": "string"
+            },
+            "resolution_due_at": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Resolution Due At"
+            },
+            "state": {
+              "enum": [
+                "ok",
+                "at_risk",
+                "breached",
+                "met",
+                "paused"
+              ],
+              "title": "State",
+              "type": "string"
+            }
+          },
+          "required": [
+            "policy_code",
+            "due_reason",
+            "state"
+          ],
+          "title": "TicketSla",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "agency_id": {
+          "title": "Agency Id",
+          "type": "string"
+        },
+        "assignee_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Assignee Id"
+        },
+        "booking_item_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Booking Item Id"
+        },
+        "booking_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Booking Ref"
+        },
+        "case_group_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Case Group Id"
+        },
+        "check_in_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Check In At"
+        },
+        "created_at": {
+          "title": "Created At",
+          "type": "string"
+        },
+        "created_by": {
+          "$ref": "#/$defs/ActorRef"
+        },
+        "created_via": {
+          "enum": [
+            "portal",
+            "assistant",
+            "ops",
+            "system"
+          ],
+          "title": "Created Via",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "escalation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EscalationSummary"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "hotel_timezone": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hotel Timezone"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "intent_code": {
+          "anyOf": [
+            {
+              "enum": [
+                "cancellation",
+                "cancellation_waiver",
+                "amendment_dates",
+                "amendment_name",
+                "amendment_room",
+                "refund_status",
+                "refund_dispute",
+                "reconfirmation",
+                "special_request",
+                "special_assistance",
+                "no_show",
+                "overbooking_relocation",
+                "payment_issue",
+                "invoice_request",
+                "disruption_flight",
+                "disruption_advisory",
+                "supplier_complaint",
+                "other"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Intent Code"
+        },
+        "intent_confidence": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Intent Confidence"
+        },
+        "intent_source": {
+          "anyOf": [
+            {
+              "enum": [
+                "manual",
+                "suggested",
+                "agent"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Intent Source"
+        },
+        "lcd_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lcd At"
+        },
+        "lcd_local": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lcd Local"
+        },
+        "linked_count": {
+          "title": "Linked Count",
+          "type": "integer"
+        },
+        "priority": {
+          "enum": [
+            "p1",
+            "p2",
+            "p3",
+            "p4"
+          ],
+          "title": "Priority",
+          "type": "string"
+        },
+        "queue": {
+          "title": "Queue",
+          "type": "string"
+        },
+        "region": {
+          "anyOf": [
+            {
+              "enum": [
+                "india",
+                "middle_east",
+                "southeast_asia",
+                "europe",
+                "global"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Region"
+        },
+        "requester_id": {
+          "title": "Requester Id",
+          "type": "string"
+        },
+        "sla": {
+          "$ref": "#/$defs/TicketSla"
+        },
+        "status": {
+          "enum": [
+            "new",
+            "open",
+            "pending",
+            "escalated",
+            "resolved",
+            "closed"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        },
+        "theme_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Theme Ids",
+          "type": "array"
+        },
+        "ticket_number": {
+          "pattern": "^OD-\\d{5}$",
+          "title": "Ticket Number",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "updated_at": {
+          "title": "Updated At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ticket_number",
+        "agency_id",
+        "requester_id",
+        "title",
+        "description",
+        "priority",
+        "status",
+        "queue",
+        "created_via",
+        "created_by",
+        "sla",
+        "theme_ids",
+        "tags",
+        "linked_count",
+        "created_at",
+        "updated_at"
+      ],
+      "title": "Ticket",
+      "type": "object"
+    },
+    "requires_consent": false,
+    "side_effect": "write",
+    "source_kind": "opsdesk_ledger",
+    "version": 1
+  },
+  {
+    "allowed_roles": [
+      "admin",
+      "agency_user",
+      "escalation_manager",
+      "ops_agent",
+      "ops_lead"
+    ],
+    "approval_policy": "never",
+    "description": "Change a ticket's status, priority, intent or tags. Escalating has its own tool.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "intent_code": {
+          "anyOf": [
+            {
+              "enum": [
+                "cancellation",
+                "cancellation_waiver",
+                "amendment_dates",
+                "amendment_name",
+                "amendment_room",
+                "refund_status",
+                "refund_dispute",
+                "reconfirmation",
+                "special_request",
+                "special_assistance",
+                "no_show",
+                "overbooking_relocation",
+                "payment_issue",
+                "invoice_request",
+                "disruption_flight",
+                "disruption_advisory",
+                "supplier_complaint",
+                "other"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Intent Code"
+        },
+        "priority": {
+          "anyOf": [
+            {
+              "enum": [
+                "p1",
+                "p2",
+                "p3",
+                "p4"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Priority"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "enum": [
+                "new",
+                "open",
+                "pending",
+                "escalated",
+                "resolved",
+                "closed"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Status"
+        },
+        "tags": {
+          "anyOf": [
+            {
+              "items": {
+                "maxLength": 40,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 20,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tags"
+        },
+        "ticket_id": {
+          "title": "Ticket Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ticket_id"
+      ],
+      "title": "UpdateTicket",
+      "type": "object"
+    },
+    "model_visible": true,
+    "name": "cases.update_ticket",
+    "output_schema": {
+      "$defs": {
+        "ActorRef": {
+          "properties": {
+            "display_name": {
+              "title": "Display Name",
+              "type": "string"
+            },
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Id"
+            },
+            "on_behalf_of": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "On Behalf Of"
+            },
+            "type": {
+              "enum": [
+                "user",
+                "ai_agent",
+                "system",
+                "supplier"
+              ],
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "display_name"
+          ],
+          "title": "ActorRef",
+          "type": "object"
+        },
+        "EscalationSummary": {
+          "properties": {
+            "escalated_at": {
+              "title": "Escalated At",
+              "type": "string"
+            },
+            "escalation_id": {
+              "title": "Escalation Id",
+              "type": "string"
+            },
+            "state": {
+              "enum": [
+                "open",
+                "accepted",
+                "resolved",
+                "returned"
+              ],
+              "title": "State",
+              "type": "string"
+            },
+            "to_user_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "To User Id"
+            }
+          },
+          "required": [
+            "escalation_id",
+            "state",
+            "escalated_at"
+          ],
+          "title": "EscalationSummary",
+          "type": "object"
+        },
+        "TicketSla": {
+          "properties": {
+            "due_reason": {
+              "enum": [
+                "priority",
+                "lcd",
+                "check_in"
+              ],
+              "title": "Due Reason",
+              "type": "string"
+            },
+            "first_response_due_at": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "First Response Due At"
+            },
+            "minutes_remaining": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Minutes Remaining"
+            },
+            "policy_code": {
+              "title": "Policy Code",
+              "type": "string"
+            },
+            "resolution_due_at": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Resolution Due At"
+            },
+            "state": {
+              "enum": [
+                "ok",
+                "at_risk",
+                "breached",
+                "met",
+                "paused"
+              ],
+              "title": "State",
+              "type": "string"
+            }
+          },
+          "required": [
+            "policy_code",
+            "due_reason",
+            "state"
+          ],
+          "title": "TicketSla",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "agency_id": {
+          "title": "Agency Id",
+          "type": "string"
+        },
+        "assignee_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Assignee Id"
+        },
+        "booking_item_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Booking Item Id"
+        },
+        "booking_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Booking Ref"
+        },
+        "case_group_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Case Group Id"
+        },
+        "check_in_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Check In At"
+        },
+        "created_at": {
+          "title": "Created At",
+          "type": "string"
+        },
+        "created_by": {
+          "$ref": "#/$defs/ActorRef"
+        },
+        "created_via": {
+          "enum": [
+            "portal",
+            "assistant",
+            "ops",
+            "system"
+          ],
+          "title": "Created Via",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "escalation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EscalationSummary"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "hotel_timezone": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hotel Timezone"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "intent_code": {
+          "anyOf": [
+            {
+              "enum": [
+                "cancellation",
+                "cancellation_waiver",
+                "amendment_dates",
+                "amendment_name",
+                "amendment_room",
+                "refund_status",
+                "refund_dispute",
+                "reconfirmation",
+                "special_request",
+                "special_assistance",
+                "no_show",
+                "overbooking_relocation",
+                "payment_issue",
+                "invoice_request",
+                "disruption_flight",
+                "disruption_advisory",
+                "supplier_complaint",
+                "other"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Intent Code"
+        },
+        "intent_confidence": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Intent Confidence"
+        },
+        "intent_source": {
+          "anyOf": [
+            {
+              "enum": [
+                "manual",
+                "suggested",
+                "agent"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Intent Source"
+        },
+        "lcd_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lcd At"
+        },
+        "lcd_local": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Lcd Local"
+        },
+        "linked_count": {
+          "title": "Linked Count",
+          "type": "integer"
+        },
+        "priority": {
+          "enum": [
+            "p1",
+            "p2",
+            "p3",
+            "p4"
+          ],
+          "title": "Priority",
+          "type": "string"
+        },
+        "queue": {
+          "title": "Queue",
+          "type": "string"
+        },
+        "region": {
+          "anyOf": [
+            {
+              "enum": [
+                "india",
+                "middle_east",
+                "southeast_asia",
+                "europe",
+                "global"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Region"
+        },
+        "requester_id": {
+          "title": "Requester Id",
+          "type": "string"
+        },
+        "sla": {
+          "$ref": "#/$defs/TicketSla"
+        },
+        "status": {
+          "enum": [
+            "new",
+            "open",
+            "pending",
+            "escalated",
+            "resolved",
+            "closed"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        },
+        "theme_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Theme Ids",
+          "type": "array"
+        },
+        "ticket_number": {
+          "pattern": "^OD-\\d{5}$",
+          "title": "Ticket Number",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "updated_at": {
+          "title": "Updated At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ticket_number",
+        "agency_id",
+        "requester_id",
+        "title",
+        "description",
+        "priority",
+        "status",
+        "queue",
+        "created_via",
+        "created_by",
+        "sla",
+        "theme_ids",
+        "tags",
+        "linked_count",
+        "created_at",
+        "updated_at"
+      ],
+      "title": "Ticket",
+      "type": "object"
+    },
+    "requires_consent": false,
+    "side_effect": "write",
+    "source_kind": "opsdesk_ledger",
+    "version": 1
+  },
+  {
+    "allowed_roles": [
+      "admin",
+      "agency_user",
+      "escalation_manager",
+      "ops_agent",
+      "ops_lead"
+    ],
+    "approval_policy": "never",
+    "description": "Add a public reply the agency can read, or an internal note only TBO staff can read.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "attachment_document_ids": {
+          "default": [],
+          "items": {
+            "pattern": "^[a-z]{2,4}_[0-9A-Za-z_]{3,40}$",
+            "type": "string"
+          },
+          "maxItems": 20,
+          "title": "Attachment Document Ids",
+          "type": "array"
+        },
+        "body": {
+          "maxLength": 10000,
+          "minLength": 1,
+          "title": "Body",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "public",
+            "internal"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "ticket_id": {
+          "title": "Ticket Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ticket_id",
+        "kind",
+        "body"
+      ],
+      "title": "AddMessage",
+      "type": "object"
+    },
+    "model_visible": true,
+    "name": "cases.add_message",
+    "output_schema": {
+      "$defs": {
+        "ActorRef": {
+          "properties": {
+            "display_name": {
+              "title": "Display Name",
+              "type": "string"
+            },
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Id"
+            },
+            "on_behalf_of": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "On Behalf Of"
+            },
+            "type": {
+              "enum": [
+                "user",
+                "ai_agent",
+                "system",
+                "supplier"
+              ],
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "display_name"
+          ],
+          "title": "ActorRef",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "attachment_document_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Attachment Document Ids",
+          "type": "array"
+        },
+        "author": {
+          "$ref": "#/$defs/ActorRef"
+        },
+        "body": {
+          "title": "Body",
+          "type": "string"
+        },
+        "created_at": {
+          "title": "Created At",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "public",
+            "internal",
+            "system"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "ticket_id": {
+          "title": "Ticket Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ticket_id",
+        "kind",
+        "author",
+        "body",
+        "attachment_document_ids",
+        "created_at"
+      ],
+      "title": "TicketMessage",
+      "type": "object"
+    },
+    "requires_consent": false,
+    "side_effect": "write",
+    "source_kind": "opsdesk_ledger",
+    "version": 1
+  },
+  {
+    "allowed_roles": [
+      "admin",
+      "agency_user",
+      "escalation_manager",
+      "ops_agent",
+      "ops_lead"
+    ],
+    "approval_policy": "never",
+    "description": "Hand a ticket to an escalation manager, with the reason and the hand-off brief.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "brief_id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z]{2,4}_[0-9A-Za-z_]{3,40}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Brief Id"
+        },
+        "reason": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        },
+        "ticket_id": {
+          "title": "Ticket Id",
+          "type": "string"
+        },
+        "to_user_id": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z]{2,4}_[0-9A-Za-z_]{3,40}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "To User Id"
+        }
+      },
+      "required": [
+        "ticket_id",
+        "reason"
+      ],
+      "title": "EscalateTicket",
+      "type": "object"
+    },
+    "model_visible": true,
+    "name": "cases.escalate_ticket",
+    "output_schema": {
+      "properties": {
+        "brief_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Brief Id"
+        },
+        "created_at": {
+          "title": "Created At",
+          "type": "string"
+        },
+        "from_user_id": {
+          "title": "From User Id",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "open",
+            "accepted",
+            "resolved",
+            "returned"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "ticket_id": {
+          "title": "Ticket Id",
+          "type": "string"
+        },
+        "to_user_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "To User Id"
+        }
+      },
+      "required": [
+        "id",
+        "ticket_id",
+        "from_user_id",
+        "reason",
+        "state",
+        "created_at"
+      ],
+      "title": "Escalation",
+      "type": "object"
+    },
+    "requires_consent": false,
+    "side_effect": "write",
+    "source_kind": "opsdesk_ledger",
+    "version": 1
+  },
+  {
+    "allowed_roles": [
+      "admin",
+      "agency_user",
+      "escalation_manager",
+      "ops_agent",
+      "ops_lead"
+    ],
+    "approval_policy": "never",
+    "description": "Send a ticket to the right desk or person. The routing rules decide; hints only help.",
+    "input_schema": {
+      "$defs": {
+        "RoutingHints": {
+          "additionalProperties": false,
+          "properties": {
+            "region": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "india",
+                    "middle_east",
+                    "southeast_asia",
+                    "europe",
+                    "global"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Region"
+            },
+            "skill": {
+              "anyOf": [
+                {
+                  "maxLength": 60,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Skill"
+            }
+          },
+          "title": "RoutingHints",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "hints": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RoutingHints"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "ticket_id": {
+          "title": "Ticket Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ticket_id"
+      ],
+      "title": "RouteTicket",
+      "type": "object"
+    },
+    "model_visible": true,
+    "name": "cases.route_ticket",
+    "output_schema": {
+      "$defs": {
+        "ActorRef": {
+          "properties": {
+            "display_name": {
+              "title": "Display Name",
+              "type": "string"
+            },
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Id"
+            },
+            "on_behalf_of": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "On Behalf Of"
+            },
+            "type": {
+              "enum": [
+                "user",
+                "ai_agent",
+                "system",
+                "supplier"
+              ],
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "display_name"
+          ],
+          "title": "ActorRef",
+          "type": "object"
+        },
+        "RoutingFactors": {
+          "properties": {
+            "availability": {
+              "title": "Availability",
+              "type": "string"
+            },
+            "load": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Load"
+            },
+            "priority": {
+              "enum": [
+                "p1",
+                "p2",
+                "p3",
+                "p4"
+              ],
+              "title": "Priority",
+              "type": "string"
+            },
+            "region": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "india",
+                    "middle_east",
+                    "southeast_asia",
+                    "europe",
+                    "global"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Region"
+            },
+            "skill": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Skill"
+            },
+            "time_window": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Time Window"
+            }
+          },
+          "required": [
+            "priority",
+            "availability"
+          ],
+          "title": "RoutingFactors",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "assignee_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Assignee Id"
+        },
+        "decided_at": {
+          "title": "Decided At",
+          "type": "string"
+        },
+        "decided_by": {
+          "$ref": "#/$defs/ActorRef"
+        },
+        "factors": {
+          "$ref": "#/$defs/RoutingFactors"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "queue": {
+          "title": "Queue",
+          "type": "string"
+        },
+        "reason_text": {
+          "title": "Reason Text",
+          "type": "string"
+        },
+        "ticket_id": {
+          "title": "Ticket Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ticket_id",
+        "queue",
+        "factors",
+        "reason_text",
+        "decided_by",
+        "decided_at"
+      ],
+      "title": "RoutingDecision",
+      "type": "object"
+    },
+    "requires_consent": false,
+    "side_effect": "write",
+    "source_kind": "opsdesk_ledger",
+    "version": 1
+  }
+]

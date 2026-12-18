@@ -1,7 +1,7 @@
 from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from opsdesk.core import ids, time
 from opsdesk.core.config import Settings
@@ -100,3 +100,9 @@ def test_unsafe_tools_cannot_be_declared(overrides: dict[str, object], message: 
 def test_deployed_environments_need_a_private_jwt_secret() -> None:
     with pytest.raises(ValidationError, match="OPSDESK_JWT_SECRET"):
         Settings(env="demo", jwt_secret="dev-only-change-me")
+
+
+@pytest.mark.parametrize("value", [0.5, 1766000000, "1766000000", "0.5", "2026-12-18", "2026-12-18T08:30:00"])
+def test_timestamps_must_be_iso_8601_with_an_offset(value: object) -> None:
+    with pytest.raises(ValidationError):
+        TypeAdapter(UtcDatetime).validate_python(value)

@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 from http import HTTPStatus
+from typing import Any
 
 import structlog
 from fastapi import FastAPI, Request
@@ -121,7 +122,9 @@ async def _on_http(request: Request, exc: Exception) -> JSONResponse:
     code = {401: "unauthenticated", 403: "forbidden", 404: "not_found", 405: "method_not_allowed"}.get(
         exc.status_code, "validation_failed" if exc.status_code < 500 else "internal_error"
     )
-    error = ProblemError(code, status=exc.status_code, detail=HTTPStatus(exc.status_code).phrase)
+    # FastAPI answers 400 to an unreadable body; the registry has one status for invalid requests.
+    status = 422 if exc.status_code == 400 else exc.status_code
+    error = ProblemError(code, status=status, detail=HTTPStatus(status).phrase)
     response = problem_response(error, request.url.path)
     for name, value in (exc.headers or {}).items():
         response.headers[name] = value
@@ -138,3 +141,18 @@ def install_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(RequestValidationError, _on_validation)
     app.add_exception_handler(StarletteHTTPException, _on_http)
     app.add_exception_handler(Exception, _on_unhandled)
+
+
+def _problem_doc(title: str) -> dict[str, Any]:
+    schema = {"$ref": "#/components/schemas/Problem"}
+    return {"model": Problem, "description": title, "content": {"application/problem+json": {"schema": schema}}}
+
+
+# Documents the error body in OpenAPI. Usage: APIRouter(tags=[...], responses=PROBLEM_RESPONSES)
+PROBLEM_RESPONSES: dict[int | str, dict[str, Any]] = {
+    401: _problem_doc("Sign in to continue"),
+    403: _problem_doc("Your role does not allow this"),
+    404: _problem_doc("Not found, or not visible to you"),
+    409: _problem_doc("The resource is in a conflicting state"),
+    422: _problem_doc("The request is invalid"),
+}

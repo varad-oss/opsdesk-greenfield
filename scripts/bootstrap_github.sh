@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run by the repository owner after the bootstrap commit is on main.
 # Usage: scripts/bootstrap_github.sh <owner> <repo> <m1-login> <m2-login> <m3-login> <A|B>
-#   A = separate GitHub accounts (1 required approval) · B = one shared account (0 approvals)
+#   A = separate GitHub accounts · B = one shared account. Neither needs an approval (repository owner, 2026-12-18)
 set -euo pipefail
 OWNER="$1"; REPO="$2"; M1="$3"; M2="$4"; M3="$5"; CASE="${6:-A}"
 R="$OWNER/$REPO"

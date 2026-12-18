@@ -22,6 +22,7 @@ from opsdesk.core import db, time
 from opsdesk.core.config import get_settings
 from opsdesk.core.security import create_access_token
 from opsdesk.core.tenancy import Principal, Region, Role
+from opsdesk.core.tools import ToolContext
 
 BACKEND = Path(__file__).resolve().parents[2]
 TEST_DB = "opsdesk_test"
@@ -61,6 +62,23 @@ DEMO_PRINCIPALS: dict[str, Principal] = {
 
 def auth_headers(principal: Principal) -> dict[str, str]:
     return {"Authorization": f"Bearer {create_access_token(principal)[0]}"}
+
+
+def as_user(name: str) -> dict[str, str]:
+    """auth_headers for a demo user. Call it inside a test: the signing secret is set when the run starts."""
+    return auth_headers(DEMO_PRINCIPALS[name])
+
+
+def tool_context(principal: Principal, idempotency_key: str = "test-key") -> ToolContext:
+    """A context for calling a ToolSpec handler directly."""
+    return ToolContext(
+        principal=principal,
+        run_id="run_test01",
+        step_id="stp_test01",
+        idempotency_key=idempotency_key,
+        trace_id="test",
+        now=time.now(),
+    )
 
 
 def assert_module_surface(module: str) -> None:

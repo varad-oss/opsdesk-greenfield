@@ -21,7 +21,7 @@ git config opsdesk.workstream "$ws"
 git config core.hooksPath scripts/git-hooks
 git config pull.rebase false
 
-# Only the Integration Owner (M2) merges pull requests.
+# M1 and M3 merge their own pull requests on GitHub; Claude on those machines does not merge.
 if [ "$ws" != ops-platform ]; then
   settings=.claude/settings.local.json
   [ -f "$settings" ] || echo '{}' > "$settings"

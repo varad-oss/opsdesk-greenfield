@@ -3,8 +3,9 @@
 Tests use their own database, opsdesk_test, which is rebuilt once per run. The dev database is untouched.
 """
 
+import asyncio
 import os
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 from datetime import UTC, datetime
 from importlib import import_module
 from pathlib import Path
@@ -15,6 +16,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi import APIRouter
+from sqlalchemy import text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
@@ -100,28 +102,28 @@ def assert_module_surface(module: str) -> None:
     assert callable(attribute("seed", "seed"))
 
 
-@pytest.fixture(scope="session", autouse=True)
-def _test_settings() -> Iterator[None]:
-    """Point settings at the test database without connecting to it."""
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setenv("OPSDESK_ENV", "test")
-        patch.setenv("OPSDESK_MODEL_PROVIDER", "scripted")
-        patch.setenv("OPSDESK_EMBEDDINGS", "hash")
-        patch.setenv("OPSDESK_JWT_SECRET", "tests-only-secret-of-at-least-32-characters")
-        get_settings.cache_clear()
-        settings = get_settings()
-        for name, url in (
-            ("OPSDESK_DATABASE_URL", settings.database_url),
-            ("OPSDESK_DATABASE_ADMIN_URL", settings.database_admin_url),
-        ):
-            patch.setenv(name, make_url(url).set(database=TEST_DB).render_as_string(hide_password=False))
-        get_settings.cache_clear()
-        yield
+def pytest_configure() -> None:
+    """Point settings at the test database, without connecting to it. This is a hook and not a fixture because some
+    test modules start the app while they are imported, before any fixture runs."""
+    os.environ |= {
+        "OPSDESK_ENV": "test",
+        "OPSDESK_MODEL_PROVIDER": "scripted",
+        "OPSDESK_EMBEDDINGS": "hash",
+        "OPSDESK_JWT_SECRET": "tests-only-secret-of-at-least-32-characters",
+        "OPSDESK_BACKGROUND_LOOPS": "false",
+    }
+    get_settings.cache_clear()
+    settings = get_settings()
+    for name, url in (
+        ("OPSDESK_DATABASE_URL", settings.database_url),
+        ("OPSDESK_DATABASE_ADMIN_URL", settings.database_admin_url),
+    ):
+        os.environ[name] = make_url(url).set(database=TEST_DB).render_as_string(hide_password=False)
     get_settings.cache_clear()
 
 
 @pytest.fixture(scope="session")
-def migrated_db(_test_settings: None) -> Iterator[None]:
+def migrated_db() -> Iterator[None]:
     """A fresh database at the latest migration of every branch."""
     server = make_url(get_settings().database_admin_url).set(drivername="postgresql", database="postgres")
     with psycopg.connect(server.render_as_string(hide_password=False), autocommit=True) as connection:
@@ -155,11 +157,20 @@ async def owner_session(migrated_db: None) -> AsyncIterator[AsyncSession]:
 @pytest.fixture
 async def api(migrated_db: None) -> AsyncIterator[httpx.AsyncClient]:
     """An unauthenticated client; pass headers=auth_headers(DEMO_PRINCIPALS["priya_mns"])."""
+    async with db.session() as session:  # answers to an earlier test's keys
+        await session.execute(text("DELETE FROM platform.idempotency_record"))
     create_app = import_module("opsdesk.main").create_app
     transport = httpx.ASGITransport(app=create_app(), raise_app_exceptions=False)
     async with httpx.AsyncClient(transport=transport, base_url="http://test/api/v1") as client:
         yield client
     await db.dispose_engine()
+
+
+async def until(condition: Callable[[], object], timeout_s: float = 5) -> None:
+    """Wait for something another task does."""
+    async with asyncio.timeout(timeout_s):
+        while not condition():  # noqa: ASYNC110
+            await asyncio.sleep(0.01)
 
 
 @pytest.fixture

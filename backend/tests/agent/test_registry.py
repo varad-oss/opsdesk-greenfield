@@ -10,7 +10,7 @@ from opsdesk.core.errors import ProblemError
 from opsdesk.core.testing import DEMO_PRINCIPALS
 from opsdesk.core.tools import SideEffect, ToolContext, ToolOutput, ToolResult, ToolSpec, guarded
 from opsdesk.core.types import SourceRef
-from opsdesk.platform import public as platform
+from opsdesk.platform.testing import audit_log, clear_audit_log
 
 ALL_STAFF = frozenset({"agency_user", "ops_agent", "ops_lead", "escalation_manager", "admin"})
 
@@ -50,8 +50,8 @@ def call(name: str, tools: dict[str, ToolSpec] | None = None, **kw: Any) -> Any:
 
 
 @pytest.fixture(autouse=True)
-def fresh() -> None:
-    platform._audit.clear()
+async def fresh(migrated_db: None) -> None:
+    await clear_audit_log()
 
 
 def test_registry_loads_every_module_and_follows_the_safety_rules() -> None:
@@ -90,7 +90,7 @@ async def test_stage_allowlist_and_model_visibility_are_enforced() -> None:
 
     unknown = await call("x.nope", tools)
     assert unknown.result.error.code == "not_found"
-    refused = await platform.list_audit("agent_run", "run_t", None, None)
+    refused = await audit_log("agent_run", "run_t")
     assert [e.action for e in refused].count("agent.tool_refused") == 3
 
 
@@ -132,7 +132,7 @@ async def test_retries_upstream_failures_with_the_same_key() -> None:
     first = await call("x.write_b", tools, stage="execute", step_id="stp_fixed")
     assert first.result.ok and first.attempts == 3
     assert keys == ["run_t:stp_fixed:x.write_b"] * 3
-    audit = await platform.list_audit("agent_run", "run_t", None, None)
+    audit = await audit_log("agent_run", "run_t")
     assert audit[0].action == "agent.tool_called" and audit[0].agency_id == "agy_mns"
 
     async def down(ctx: ToolContext, data: Echo) -> ToolOutput[Echo]:

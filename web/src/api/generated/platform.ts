@@ -27,7 +27,8 @@ export interface paths {
         };
         /**
          * Event Stream
-         * @description Server-sent EventEnvelope objects. The stub stays open and sends only keep-alive comments.
+         * @description Server-sent EventEnvelope objects, named by event type. Staff receive every event, agencies those about their
+         *     own tickets and bookings. Reconnect with Last-Event-ID to receive what was missed; an event can arrive twice.
          */
         get: operations["platform_event_stream"];
         put?: never;
@@ -296,7 +297,9 @@ export interface operations {
     platform_event_stream: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Last-Event-ID"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };

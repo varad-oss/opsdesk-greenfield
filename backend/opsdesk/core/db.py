@@ -25,6 +25,8 @@ from sqlalchemy.pool import NullPool
 from opsdesk.core import tenancy
 from opsdesk.core.config import get_settings
 
+PUBLISHED = "opsdesk_published"  # set in session.info by events.publish
+
 NAMING = {
     "ix": "ix_%(table_name)s_%(column_0_N_name)s",
     "uq": "uq_%(table_name)s_%(column_0_N_name)s",
@@ -95,19 +97,20 @@ async def apply_tenant_settings(session: AsyncSession) -> None:
 
 @asynccontextmanager
 async def session() -> AsyncIterator[AsyncSession]:
-    """One transaction: commits on success, rolls back on error, then dispatches published events.
+    """One transaction: commits on success, rolls back on error, then wakes the event relay.
 
     Do not call commit() inside the block: the tenant settings last for one transaction.
     """
-    from opsdesk.core.events import dispatch_pending
-
     get_engine()
     assert _sessions is not None
     async with _sessions() as db:
         async with db.begin():
             await apply_tenant_settings(db)
             yield db
-        await dispatch_pending(db)
+        if db.info.pop(PUBLISHED, False):
+            from opsdesk.core.events import relay
+
+            relay.wake()
 
 
 @event.listens_for(Session, "do_orm_execute")

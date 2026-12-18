@@ -110,7 +110,10 @@ class EscalationRow(AgencyScoped, Base):
 
 
 class DoneOnceRow(Base):
-    """Answers of writes that carried an idempotency key, so that a retry repeats the answer, not the write."""
+    """Answers of writes that carried an idempotency key, so that a retry repeats the answer, not the write.
+
+    The API's middleware (core.idempotency) stores answers too, but only after the commit and not for agent tools.
+    This record is saved in the same transaction as the change."""
 
     __tablename__ = "done_once"
     __table_args__ = {"schema": "cases"}  # noqa: RUF012

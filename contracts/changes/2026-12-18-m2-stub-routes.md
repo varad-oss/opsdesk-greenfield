@@ -33,6 +33,5 @@ points open. Object in a `type:contract` issue if one does not work for you.
 - `at_risk` also lists breached tickets. Views leave out finished tickets, except `linked`.
 - First-response targets are ours, since section 13 gives only resolution targets: p1 30 min, p2 2 h, p3 and p4 4 h.
 
-**Still placeholders:** events are stored but not sent (M2-05); jobs are accepted but not run (M2-05);
-`/events/stream` sends only keep-alives (M2-05); routing uses one fixed agent per region (M2-10); intent suggestions
-are keyword matches with fixed confidences (M2-09).
+**Still placeholders:** routing uses one fixed agent per region (M2-10); intent suggestions are keyword matches with
+fixed confidences (M2-09); `/insights/recompute` queues a job that nothing handles yet (M2-13).

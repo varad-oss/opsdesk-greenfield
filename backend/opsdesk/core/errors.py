@@ -9,6 +9,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+from sqlalchemy.exc import DataError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from opsdesk.core.tracing import TRACE_HEADER, current_trace_id
@@ -131,6 +132,17 @@ async def _on_http(request: Request, exc: Exception) -> JSONResponse:
     return response
 
 
+def unstorable(error: DataError) -> ProblemError:
+    """Postgres refused a value itself, for example text with a NUL character or a number out of range."""
+    log.warning("unstorable_value", error=str(error.orig))
+    return ProblemError("validation_failed", detail="A value contains characters or numbers that cannot be stored.")
+
+
+async def _on_data_error(request: Request, exc: Exception) -> JSONResponse:
+    assert isinstance(exc, DataError)
+    return problem_response(unstorable(exc), request.url.path)
+
+
 async def _on_unhandled(request: Request, exc: Exception) -> JSONResponse:
     log.error("unhandled_exception", path=request.url.path, exc_info=exc)
     return problem_response(ProblemError("internal_error"), request.url.path)
@@ -140,6 +152,7 @@ def install_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(ProblemError, _on_problem)
     app.add_exception_handler(RequestValidationError, _on_validation)
     app.add_exception_handler(StarletteHTTPException, _on_http)
+    app.add_exception_handler(DataError, _on_data_error)
     app.add_exception_handler(Exception, _on_unhandled)
 
 

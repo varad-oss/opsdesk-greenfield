@@ -4,9 +4,11 @@ from typing import Any
 
 import pytest
 
-from opsdesk.cases.testing import store
+from opsdesk.cases import service
 from opsdesk.cases.tools import TOOLS as CASES
+from opsdesk.core import tenancy
 from opsdesk.core.errors import ProblemError
+from opsdesk.core.pagination import PageParams
 from opsdesk.core.tenancy import Principal
 from opsdesk.core.testing import DEMO_PRINCIPALS, tool_context
 from opsdesk.core.tools import ToolResult
@@ -20,14 +22,18 @@ TICKET = {"title": "Cancel Dubai", "description": "Flight cancelled", "intent_co
           "booking_ref": "TBOH-418230"}  # fmt: skip
 
 
-@pytest.fixture(autouse=True)
-def fresh_store() -> None:
-    store.cache_clear()
+pytestmark = pytest.mark.usefixtures("demo_world")
 
 
 async def call(name: str, principal: Principal = ASSISTANT, key: str = "k", **data: Any) -> ToolResult[Any]:
     spec = SPECS[name]
     return await spec.handler(tool_context(principal, key), spec.input_model.model_validate(data))
+
+
+async def timeline_length(ticket_id: str) -> int:
+    with tenancy.use(DEMO_PRINCIPALS["anita"]):
+        page = await service.timeline(ticket_id, PageParams(limit=200))
+    return len(page.items)
 
 
 def test_the_catalog_is_complete() -> None:
@@ -105,11 +111,11 @@ async def test_every_write_tool_acts_once_per_key() -> None:
         ("cases.escalate_ticket", {"reason": "Supplier silent"}),
     ):
         first = await call(tool, key=tool, ticket_id=ticket.id, **data)
-        entries = len(store().timeline)
+        entries = await timeline_length(ticket.id)
         again = await call(tool, key=tool, ticket_id=ticket.id, **data)
         assert first.ok, first.error
         assert again.data == first.data
-        assert len(store().timeline) == entries, tool
+        assert await timeline_length(ticket.id) == entries, tool
 
 
 async def test_sla_tool_returns_the_ticket_sla() -> None:
@@ -127,7 +133,7 @@ async def test_unexpected_errors_are_not_hidden(monkeypatch: pytest.MonkeyPatch)
     async def broken(*_: object) -> None:
         raise RuntimeError("bug")
 
-    monkeypatch.setattr("opsdesk.cases.public.get_ticket", broken)
+    monkeypatch.setattr("opsdesk.cases.service.get_ticket", broken)
     with pytest.raises(RuntimeError):
         await call("cases.get_ticket", ticket_id="tkt_11002")
     assert ProblemError("not_found").code == "not_found"

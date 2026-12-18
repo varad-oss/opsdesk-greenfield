@@ -7,6 +7,7 @@ import schemathesis
 from hypothesis import HealthCheck, settings
 from schemathesis.checks import CHECKS
 
+from opsdesk.cases.testing import reset_demo_tickets
 from opsdesk.contracts_export import module_events
 from opsdesk.core.testing import DEMO_PRINCIPALS, auth_headers
 from opsdesk.iam import demo_users
@@ -59,6 +60,7 @@ def test_status_changes_use_the_contract_field_names() -> None:
 @pytest.fixture(scope="module")
 def demo_accounts(migrated_db: None) -> None:
     asyncio.run(demo_users.load())
+    asyncio.run(reset_demo_tickets())
 
 
 config = schemathesis.Config()

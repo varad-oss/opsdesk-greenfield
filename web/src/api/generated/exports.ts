@@ -90,6 +90,7 @@ export interface operations {
                 sla_state?: ("ok" | "at_risk" | "breached" | "met" | "paused") | null;
                 q?: string | null;
                 updated_since?: string | null;
+                theme_id?: string | null;
             };
             header?: never;
             path?: never;
@@ -171,6 +172,7 @@ export interface operations {
                 sla_state?: ("ok" | "at_risk" | "breached" | "met" | "paused") | null;
                 q?: string | null;
                 updated_since?: string | null;
+                theme_id?: string | null;
             };
             header?: never;
             path?: never;

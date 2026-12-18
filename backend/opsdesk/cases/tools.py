@@ -5,7 +5,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from opsdesk.cases import public
+from opsdesk.cases import service
 from opsdesk.cases.schemas import (
     Body,
     BookingRef,
@@ -25,7 +25,6 @@ from opsdesk.cases.schemas import (
     Title,
     WritableKind,
 )
-from opsdesk.cases.testing import store
 from opsdesk.core.errors import ProblemError
 from opsdesk.core.tenancy import STAFF_ROLES, Role
 from opsdesk.core.time import UtcDatetime
@@ -112,20 +111,18 @@ async def _find(_: ToolContext, data: FindTickets) -> ToolOutput[TicketList]:
     filters = TicketFilters(
         booking_ref=data.booking_ref, intent_code=data.intent_code, status=data.status, updated_since=data.since
     )
-    found = await public.find_tickets(filters)
-    shown = found[: data.limit]
-    return ToolOutput(
-        TicketList(items=shown, total=len(found)), f"{len(found)} tickets found", [_source(t) for t in shown]
-    )
+    found = await service.find_tickets(filters, data.limit)
+    total = await service.count_tickets(filters)
+    return ToolOutput(TicketList(items=found, total=total), f"{total} tickets found", [_source(t) for t in found])
 
 
 async def _get(_: ToolContext, data: TicketInput) -> ToolOutput[Ticket]:
-    ticket = await public.get_ticket(data.ticket_id)
+    ticket = await service.get_ticket(data.ticket_id)
     return ToolOutput(ticket, f"{ticket.ticket_number} is {ticket.status}", [_source(ticket)])
 
 
 async def _linked(_: ToolContext, data: TicketInput) -> ToolOutput[LinkedTickets]:
-    items = await store().linked(data.ticket_id)
+    items = await service.linked(data.ticket_id)
     return ToolOutput(LinkedTickets(items=items), f"{len(items)} linked tickets", [_source(i.ticket) for i in items])
 
 
@@ -134,6 +131,7 @@ async def _create(ctx: ToolContext, data: NewTicket) -> ToolOutput[Ticket]:
     if principal.role == "agency_user":
         owner = {"agency_id": principal.agency_id, "requester_id": principal.user_id}
     elif data.agency_id and data.requester_id:
+        await service.check_requester(data.agency_id, data.requester_id)
         owner = {"agency_id": data.agency_id, "requester_id": data.requester_id}
     else:
         raise ProblemError("validation_failed", detail="Staff must give agency_id and requester_id.")
@@ -141,45 +139,46 @@ async def _create(ctx: ToolContext, data: NewTicket) -> ToolOutput[Ticket]:
     if data.intent_code:
         fields["intent_source"] = "agent"
     new = CreateTicket.model_validate(fields)
-    ticket = await store().once("create", ctx.idempotency_key, lambda: public.create_ticket(new))
+    ticket = await service.create_ticket(new, ctx.idempotency_key)
     return ToolOutput(ticket, f"Created {ticket.ticket_number}", [_source(ticket)])
 
 
 async def _update(ctx: ToolContext, data: UpdateTicket) -> ToolOutput[Ticket]:
     async def run() -> Ticket:
-        # Status first: it can be refused, and then nothing else may change.
-        if data.status:
-            await public.set_status(data.ticket_id, data.status, data.reason)
-        patch = TicketPatch(priority=data.priority, intent_code=data.intent_code, tags=data.tags)
-        return await store().update_ticket(data.ticket_id, patch)
+        async with service.transaction():  # both changes, or neither
+            if data.status:
+                await service.set_status(data.ticket_id, data.status, data.reason)
+            patch = TicketPatch(priority=data.priority, intent_code=data.intent_code, tags=data.tags)
+            return await service.update_ticket(data.ticket_id, patch)
 
-    ticket = await store().once(f"update:{data.ticket_id}", ctx.idempotency_key, run)
+    ticket = await service.once(f"update:{data.ticket_id}", ctx.idempotency_key, Ticket, run)
     return ToolOutput(ticket, f"Updated {ticket.ticket_number}", [_source(ticket)])
 
 
 async def _message(ctx: ToolContext, data: AddMessage) -> ToolOutput[TicketMessage]:
-    message = await store().once(
+    message = await service.once(
         f"message:{data.ticket_id}",
         ctx.idempotency_key,
-        lambda: public.add_message(
-            data.ticket_id, data.kind, data.body, attachment_document_ids=data.attachment_document_ids
-        ),
+        TicketMessage,
+        lambda: service.add_message(data.ticket_id, data.kind, data.body, None, data.attachment_document_ids),
     )
     return ToolOutput(message, "Public reply sent" if data.kind == "public" else "Internal note added")
 
 
 async def _escalate(ctx: ToolContext, data: EscalateTicket) -> ToolOutput[Escalation]:
-    escalation = await store().once(
+    await service.check_escalation_target(data.to_user_id)
+    escalation = await service.once(
         f"escalate:{data.ticket_id}",
         ctx.idempotency_key,
-        lambda: public.escalate(data.ticket_id, data.reason, brief_id=data.brief_id, to_user_id=data.to_user_id),
+        Escalation,
+        lambda: service.escalate(data.ticket_id, data.reason, None, data.brief_id, data.to_user_id),
     )
     return ToolOutput(escalation, "Escalated to an escalation manager")
 
 
 async def _route(ctx: ToolContext, data: RouteTicket) -> ToolOutput[RoutingDecision]:
-    decision = await store().once(
-        f"route:{data.ticket_id}", ctx.idempotency_key, lambda: route(data.ticket_id, data.hints)
+    decision = await service.once(
+        f"route:{data.ticket_id}", ctx.idempotency_key, RoutingDecision, lambda: route(data.ticket_id, data.hints)
     )
     return ToolOutput(decision, decision.reason_text)
 

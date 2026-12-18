@@ -5,13 +5,9 @@ from typing import Any
 import httpx
 import pytest
 
-from opsdesk.cases.testing import store
 from opsdesk.core.testing import as_user
 
-
-@pytest.fixture(autouse=True)
-def fresh_store() -> None:
-    store.cache_clear()
+pytestmark = pytest.mark.usefixtures("demo_world")
 
 
 def new_ticket(**changes: Any) -> dict[str, Any]:

@@ -1,0 +1,148 @@
+"""Queries on the cases schema. Row-level security limits every result to the current principal."""
+
+from collections.abc import Sequence
+from datetime import datetime, timedelta
+from typing import Any, Literal
+
+from sqlalchemy import ColumnElement, Interval, and_, case, func, literal, literal_column, or_, select, tuple_
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import InstrumentedAttribute, aliased
+
+from opsdesk.cases.models import EscalationRow, MessageRow, TicketRow, TimelineRow, ticket_number_seq
+from opsdesk.cases.rules import LINK_WINDOW
+from opsdesk.cases.schemas import TicketFilters
+from opsdesk.core.errors import FieldError, ProblemError
+from opsdesk.core.pagination import PageParams, decode_cursor, encode_cursor
+from opsdesk.core.time import iso_z, now, to_utc
+from opsdesk.sla.public import POLICIES
+
+Sort = Literal["created_at", "-created_at", "updated_at", "-updated_at", "due_at"]
+Found = tuple[TicketRow, EscalationRow | None, int]
+Condition = ColumnElement[bool]
+
+
+def linked_to(ticket: Any, other: Any) -> Condition:
+    """Same booking, same message, or the same intent within 30 days. Always within one agency."""
+    near = other.created_at.between(ticket.created_at - LINK_WINDOW, ticket.created_at + LINK_WINDOW)
+    return and_(
+        other.id != ticket.id,
+        other.agency_id == ticket.agency_id,
+        or_(
+            other.booking_ref == ticket.booking_ref,
+            other.case_group_id == ticket.case_group_id,
+            and_(other.intent_code == ticket.intent_code, near),
+        ),
+    )
+
+
+def sla_state() -> ColumnElement[str]:
+    """sla.public.evaluate in SQL. tests/cases/test_storage.py checks that the two agree."""
+    remaining = TicketRow.due_at - literal(now())
+    quarter = (TicketRow.due_at - TicketRow.created_at).op("/", precedence=8, return_type=Interval())(
+        literal_column("4")
+    )
+    window = func.greatest(quarter, literal(timedelta(minutes=60)))
+    pausable = [priority for priority, policy in POLICIES.items() if policy.pausable_in_pending]
+    return case(
+        (TicketRow.resolved_at <= TicketRow.due_at, "met"),
+        (TicketRow.resolved_at.is_not(None), "breached"),
+        (and_(TicketRow.status == "pending", TicketRow.priority.in_(pausable)), "paused"),
+        (remaining <= literal(timedelta(0)), "breached"),
+        (remaining <= window, "at_risk"),
+        else_="ok",
+    )
+
+
+def matching(filters: TicketFilters) -> list[Condition]:
+    wanted = filters.model_dump(exclude_none=True)
+    conditions: list[Condition] = []
+    if q := wanted.pop("q", None):
+        columns = (TicketRow.ticket_number, TicketRow.title, TicketRow.description, TicketRow.booking_ref)
+        conditions.append(or_(*(column.icontains(q, autoescape=True) for column in columns)))
+    if since := wanted.pop("updated_since", None):
+        conditions.append(TicketRow.updated_at >= since)
+    if state := wanted.pop("sla_state", None):
+        conditions.append(sla_state() == state)
+    if theme_id := wanted.pop("theme_id", None):
+        conditions.append(TicketRow.theme_ids.contains([theme_id]))
+    return conditions + [getattr(TicketRow, name) == value for name, value in wanted.items()]
+
+
+async def tickets(
+    session: AsyncSession, where: Sequence[Condition], sort: Sort = "-created_at", limit: int | None = None
+) -> list[Found]:
+    other = aliased(TicketRow)
+    linked_count = select(func.count()).where(linked_to(TicketRow, other)).correlate(TicketRow).scalar_subquery()
+    column, descending = _order(sort)
+    query = (
+        select(TicketRow, EscalationRow, linked_count)
+        .outerjoin(EscalationRow, EscalationRow.id == TicketRow.escalation_id)
+        .where(*where)
+        .order_by(*(c.desc() if descending else c.asc() for c in (column, TicketRow.id)))
+        .limit(limit)
+    )
+    return [(row[0], row[1], row[2]) for row in (await session.execute(query)).all()]
+
+
+async def count(session: AsyncSession, where: Sequence[Condition]) -> int:
+    return (await session.execute(select(func.count()).select_from(TicketRow).where(*where))).scalar_one()
+
+
+def _order(sort: Sort) -> tuple[InstrumentedAttribute[datetime], bool]:
+    return getattr(TicketRow, sort.removeprefix("-")), sort.startswith("-")
+
+
+async def ticket_page(
+    session: AsyncSession, where: Sequence[Condition], sort: Sort, page: PageParams
+) -> tuple[list[Found], str | None]:
+    """Keyset paging, so tickets that arrive meanwhile do not shift the pages."""
+    column, descending = _order(sort)
+    conditions = list(where)
+    if page.cursor:
+        at, last_id = decode_cursor(page.cursor, 2)
+        try:
+            after = tuple_(literal(to_utc(datetime.fromisoformat(at))), literal(str(last_id)))
+        except (TypeError, ValueError, OverflowError) as exc:
+            error = FieldError(field="query.cursor", message="Invalid cursor")
+            raise ProblemError("validation_failed", errors=[error]) from exc
+        key = tuple_(column, TicketRow.id)
+        conditions.append(key < after if descending else key > after)
+    found = await tickets(session, conditions, sort, page.limit + 1)
+    if len(found) <= page.limit:
+        return found, None
+    found = found[: page.limit]
+    last = found[-1][0]
+    return found, encode_cursor(iso_z(getattr(last, column.key)), last.id)
+
+
+async def lock_ticket(session: AsyncSession, ticket_id: str) -> TicketRow | None:
+    """Held until the transaction ends, so two people cannot both make the same change."""
+    query = select(TicketRow).where(TicketRow.id == ticket_id).with_for_update()
+    return (await session.execute(query, execution_options={"populate_existing": True})).scalar_one_or_none()
+
+
+async def next_number(session: AsyncSession) -> str:
+    return f"OD-{await session.scalar(ticket_number_seq.next_value())}"
+
+
+async def linked(session: AsyncSession, ticket_id: str) -> list[Found]:
+    ticket = aliased(TicketRow)
+    ids = select(TicketRow.id).join(ticket, linked_to(ticket, TicketRow)).where(ticket.id == ticket_id)
+    return await tickets(session, [TicketRow.id.in_(ids)])
+
+
+async def entries[R: (MessageRow, TimelineRow)](
+    session: AsyncSession, model: type[R], where: Sequence[Condition], page: PageParams
+) -> tuple[Sequence[R], str | None]:
+    """Messages or timeline events, oldest first."""
+    conditions = list(where)
+    if page.cursor:
+        after = decode_cursor(page.cursor, 1)[0]
+        if not isinstance(after, int):
+            raise ProblemError("validation_failed", errors=[FieldError(field="query.cursor", message="Invalid cursor")])
+        conditions.append(model.seq > after)
+    query = select(model).where(*conditions).order_by(model.seq).limit(page.limit + 1)
+    found = (await session.execute(query)).scalars().all()
+    if len(found) <= page.limit:
+        return found, None
+    return found[: page.limit], encode_cursor(found[page.limit - 1].seq)

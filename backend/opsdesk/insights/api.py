@@ -5,7 +5,7 @@ from typing import Annotated, Literal, Self
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from opsdesk.cases.public import Ticket, find_tickets
+from opsdesk.cases.public import Ticket, TicketFilters, find_tickets
 from opsdesk.core.deps import require_roles
 from opsdesk.core.errors import PROBLEM_RESPONSES, not_found
 from opsdesk.core.pagination import Page, PageParams, paginate
@@ -20,7 +20,7 @@ Manager = Annotated[Principal, Depends(require_roles("escalation_manager", "ops_
 
 _THEMES = {
     "thm_refund_delay": ("refund delay", "Refunds that take longer than promised."),
-    "thm_airspace": ("airspace disruption", "Trips affected by an airspace closure."),
+    "thm_airspace_disruption": ("airspace disruption", "Trips affected by an airspace closure."),
     "thm_name_correction": ("name correction", "Traveller names that need correcting."),
     "thm_overbooking": ("overbooking", "Hotels that cannot honour a booking."),
 }
@@ -47,7 +47,7 @@ class RecomputeResponse(BaseModel):
 
 
 async def _tickets(theme_id: str) -> list[Ticket]:
-    return [t for t in await find_tickets() if theme_id in t.theme_ids]
+    return await find_tickets(TicketFilters(theme_id=theme_id))
 
 
 async def _theme(theme_id: str) -> Theme:

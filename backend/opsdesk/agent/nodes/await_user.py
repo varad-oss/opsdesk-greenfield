@@ -12,11 +12,17 @@ from opsdesk.agent.nodes import NodeHooks, resolve_context
 
 
 async def clarify(state: CaseFile, hooks: NodeHooks) -> CaseFile:
+    candidates = state.candidates_by_issue.get(state.clarify_issue_id or "", [])
     payload = hooks.interrupt(
-        {"kind": "clarify", "run_id": state.run_id, "candidates": [b.ref for b in state.candidate_bookings]}
+        {
+            "kind": "clarify",
+            "run_id": state.run_id,
+            "issue_id": state.clarify_issue_id,
+            "candidates": [b.ref for b in candidates],
+        }
     )
     answer = str(payload.get("answer", "")) if isinstance(payload, dict) else str(payload)
-    return await resolve_context.apply_answer(state, answer)
+    return await resolve_context.apply_answer(state, answer, hooks)
 
 
 async def consent(state: CaseFile, hooks: NodeHooks) -> CaseFile:

@@ -1,4 +1,4 @@
-"""Reason stage: quote cancel_booking, build option 1, and enforce explicit_request_first guardrail."""
+"""Reason stage: quote cancel_booking for the actionable issue and enforce explicit_request_first guardrail."""
 
 from __future__ import annotations
 
@@ -54,8 +54,8 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
     state.stage = "reason"
     hooks.emit(state.session_id, StageChangedEvent(data=StageChangedData(run_id=state.run_id, stage="reason")))
 
-    ref = state.target_booking_ref
-    issue = state.issues[0] if state.issues else None
+    issue = state.actionable_issue()
+    ref = state.actionable_booking_ref()
     if ref is None or issue is None:
         state.route = "handoff"
         state.handoff_reason = "No booking available to quote."

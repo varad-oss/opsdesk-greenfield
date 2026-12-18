@@ -13,6 +13,8 @@ from opsdesk.ai.gateway import (
     ToolCall,
     ToolSchema,
     Usage,
+    clear_failed_purposes,
+    fail_purposes,
     get_gateway,
     input_hash,
 )
@@ -38,7 +40,9 @@ __all__ = [
     "ToolCall",
     "ToolSchema",
     "Usage",
+    "clear_failed_purposes",
     "extract_themes",
+    "fail_purposes",
     "get_embedder",
     "get_gateway",
     "input_hash",

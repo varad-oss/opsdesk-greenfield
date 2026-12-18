@@ -22,7 +22,7 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
     state.stage = "execute"
     hooks.emit(state.session_id, StageChangedEvent(data=StageChangedData(run_id=state.run_id, stage="execute")))
 
-    issue = state.issues[0] if state.issues else None
+    issue = state.actionable_issue()
     op = state.operations[-1] if state.operations else None
     decision_data = state.consent_decision or {}
     if issue is None or op is None:

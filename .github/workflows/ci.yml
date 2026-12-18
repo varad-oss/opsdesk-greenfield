@@ -175,6 +175,7 @@ jobs:
           uv sync --frozen
           uv run alembic upgrade heads
           uv run python -m opsdesk.iam.demo_users
+          uv run python -m opsdesk.cases.demo_tickets
           uv run python -m opsdesk.seed --scenario flagship --archive-rows 2000
           (uv run uvicorn opsdesk.main:app --port 8000 > ../api.log 2>&1 &)
           for i in $(seq 1 60); do curl -fs http://localhost:8000/api/v1/health && break; sleep 1; done

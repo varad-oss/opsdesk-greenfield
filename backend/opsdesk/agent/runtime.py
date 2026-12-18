@@ -284,9 +284,14 @@ class AgentRuntime:
         session_id: str,
         after: int = -1,
         *,
-        idle_wait_s: float = 5.0,
-    ) -> AsyncIterator[tuple[int, AgentStreamEvent]]:
-        """Yield (index, event) for session_id after `after`, waiting while a run is active."""
+        follow: bool = True,
+        heartbeat_s: float = 15.0,
+    ) -> AsyncIterator[tuple[int, AgentStreamEvent] | None]:
+        """Yield (index, event) for session_id after `after`.
+
+        follow=True keeps the stream open for later runs and yields None every `heartbeat_s` while idle (the
+        browser client does not reconnect after a clean close). follow=False ends once no run is active.
+        """
         cond = self._session_notify.setdefault(session_id, asyncio.Condition())
         cursor = max(0, after + 1)
 
@@ -296,22 +301,20 @@ class AgentRuntime:
                 yield cursor, events[cursor]
                 cursor += 1
 
-            if not self.has_active_work(session_id):
-                # Drain any events emitted right as the worker exited.
-                events = self._session_events.get(session_id, [])
-                while cursor < len(events):
-                    yield cursor, events[cursor]
-                    cursor += 1
+            if not follow and not self.has_active_work(session_id):
                 break
 
             async with cond:
                 if cursor < len(self._session_events.get(session_id, [])):
                     continue
-                if not self.has_active_work(session_id):
+                if not follow and not self.has_active_work(session_id):
                     continue
                 try:
-                    await asyncio.wait_for(cond.wait(), timeout=idle_wait_s)
+                    await asyncio.wait_for(cond.wait(), timeout=heartbeat_s)
                 except TimeoutError:
+                    if follow:
+                        yield None
+                        continue
                     break
 
     async def _worker_loop(self, session_id: str) -> None:

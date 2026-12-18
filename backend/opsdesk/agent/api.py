@@ -51,6 +51,8 @@ IdempotencyKey = Annotated[str, Header(alias="Idempotency-Key", min_length=1, ma
 
 STREAM_DELAY_S = 0.0
 STREAM_RETRY_MS = 3000
+# Keep session streams open between runs; in-process readers that need the body to end set this False.
+STREAM_FOLLOW = True
 
 
 def _paged[T](items: list[T], page: PageParams, ident: str = "id") -> Page[T]:
@@ -128,7 +130,11 @@ def _sse(event: AgentStreamEvent, index: int) -> str:
 
 async def _stream_session(session_id: str, after: int) -> AsyncIterator[str]:
     yield f"retry: {STREAM_RETRY_MS}\n\n"
-    async for index, event in get_runtime().stream_session_events(session_id, after=after):
+    async for item in get_runtime().stream_session_events(session_id, after=after, follow=STREAM_FOLLOW):
+        if item is None:
+            yield ": keep-alive\n\n"
+            continue
+        index, event = item
         if STREAM_DELAY_S:
             await asyncio.sleep(STREAM_DELAY_S)
         yield _sse(event, index)

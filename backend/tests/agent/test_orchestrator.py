@@ -613,3 +613,27 @@ async def test_second_request_in_same_session_gets_its_own_consent(api: httpx.As
     view = (await api.get(f"/assist/sessions/{sid}", headers=_h("priya_mns"))).json()
     pending = [c for c in view["consent_requests"] if c["state"] == "pending"]
     assert len(pending) == 1 and pending[0]["id"] != cr["id"]
+
+
+async def test_stream_opened_before_the_run_receives_its_events(api: httpx.AsyncClient) -> None:
+    # The browser opens the stream on page load, before the first message; it must stay open for the run.
+    sid = (await api.post("/assist/sessions", json={}, headers=_h("priya_mns"))).json()["id"]
+    seen: list[str] = []
+
+    async def listen() -> None:
+        async for item in get_runtime().stream_session_events(sid, follow=True, heartbeat_s=0.05):
+            if item is not None:
+                seen.append(item[1].event)
+                if item[1].event == "run.waiting":
+                    return
+
+    listener = asyncio.create_task(listen())
+    await asyncio.sleep(0.2)  # idle: heartbeats only, the stream must not end
+    assert not listener.done()
+    await api.post(
+        f"/assist/sessions/{sid}/messages",
+        json={"content": "Please cancel TBOH-418230"},
+        headers=_h("priya_mns", "follow-1"),
+    )
+    await asyncio.wait_for(listener, timeout=10)
+    assert seen[0] == "run.started" and "consent.requested" in seen

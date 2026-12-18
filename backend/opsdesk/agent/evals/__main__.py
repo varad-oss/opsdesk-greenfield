@@ -115,6 +115,7 @@ async def _run_suite(scenarios: list[Scenario], mode: Mode, k: int) -> list[Scen
     from opsdesk.main import create_app
 
     agent_api.STREAM_DELAY_S = 0.0
+    agent_api.STREAM_FOLLOW = False
     app = create_app()
     world = NoWorld()
     results: list[ScenarioResult] = []

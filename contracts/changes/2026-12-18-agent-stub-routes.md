@@ -10,8 +10,7 @@ Snapshots: `contracts/{openapi,events,tools}/agent.json`, `web/src/api/generated
 - Slot data: `GET /agent/tickets/{ticket_id}/brief` (staff) returns a `HandoffBrief` or 404. `opsdesk.agent.public.get_brief(ticket_id)` is the in-process version.
   In tests, arrange a brief with `opsdesk.agent.testing.store().add_brief(brief)` and reset with `store.cache_clear()`.
 - `GET /agent/evals/latest` (staff) returns a fixed `EvalSummary` until the eval runner lands (M1-18).
-- The agent's error responses are documented with a local copy of `PROBLEM_RESPONSES`, plus 400 for an unreadable body,
-  which core still returns on `main`. Both go when PR #64 merges.
+- Error responses use `core.errors.PROBLEM_RESPONSES`.
 
 **For M3**
 

@@ -860,16 +860,6 @@ export interface operations {
                     "application/json": components["schemas"]["BulkPlan"];
                 };
             };
-            /** @description Unreadable request body */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Sign in to continue */
             401: {
                 headers: {
@@ -938,16 +928,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EvalSummary"];
-                };
-            };
-            /** @description Unreadable request body */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description Sign in to continue */
@@ -1026,16 +1006,6 @@ export interface operations {
                     "application/json": components["schemas"]["Page_AgentRun_"];
                 };
             };
-            /** @description Unreadable request body */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Sign in to continue */
             401: {
                 headers: {
@@ -1106,16 +1076,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunDetail"];
-                };
-            };
-            /** @description Unreadable request body */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description Sign in to continue */
@@ -1192,16 +1152,6 @@ export interface operations {
                     "text/event-stream": string;
                 };
             };
-            /** @description Unreadable request body */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Sign in to continue */
             401: {
                 headers: {
@@ -1272,16 +1222,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HandoffBrief"];
-                };
-            };
-            /** @description Unreadable request body */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description Sign in to continue */
@@ -1360,16 +1300,6 @@ export interface operations {
                     "application/json": components["schemas"]["RunStarted"];
                 };
             };
-            /** @description Unreadable request body */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Sign in to continue */
             401: {
                 headers: {
@@ -1441,16 +1371,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_AgentSession_"];
-                };
-            };
-            /** @description Unreadable request body */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description Sign in to continue */
@@ -1527,16 +1447,6 @@ export interface operations {
                     "application/json": components["schemas"]["AgentSession"];
                 };
             };
-            /** @description Unreadable request body */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Sign in to continue */
             401: {
                 headers: {
@@ -1607,16 +1517,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssistSessionView"];
-                };
-            };
-            /** @description Unreadable request body */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description Sign in to continue */
@@ -1697,16 +1597,6 @@ export interface operations {
                     "application/json": components["schemas"]["ConsentRequest"];
                 };
             };
-            /** @description Unreadable request body */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Sign in to continue */
             401: {
                 headers: {
@@ -1785,16 +1675,6 @@ export interface operations {
                     "application/json": components["schemas"]["MessageAccepted"];
                 };
             };
-            /** @description Unreadable request body */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
             /** @description Sign in to continue */
             401: {
                 headers: {
@@ -1867,16 +1747,6 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": string;
-                };
-            };
-            /** @description Unreadable request body */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description Sign in to continue */

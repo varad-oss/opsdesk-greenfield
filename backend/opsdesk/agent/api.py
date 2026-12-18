@@ -44,7 +44,7 @@ from opsdesk.agent.schemas import (
 )
 from opsdesk.agent.testing import SessionState, store
 from opsdesk.core.deps import CurrentPrincipal, require_roles
-from opsdesk.core.errors import Problem, ProblemError, not_found
+from opsdesk.core.errors import PROBLEM_RESPONSES, ProblemError, not_found
 from opsdesk.core.ids import new_id
 from opsdesk.core.money import Money
 from opsdesk.core.pagination import Page, PageParams, decode_cursor, encode_cursor
@@ -52,21 +52,6 @@ from opsdesk.core.tenancy import STAFF_ROLES, Principal
 from opsdesk.core.time import now
 from opsdesk.core.types import ActorRef
 
-
-def _problem_doc(title: str) -> dict[str, object]:
-    schema = {"$ref": "#/components/schemas/Problem"}
-    return {"model": Problem, "description": title, "content": {"application/problem+json": {"schema": schema}}}
-
-
-# shortcut: same as core.errors.PROBLEM_RESPONSES in M2's open PR #64; switch to it once that merges.
-PROBLEM_RESPONSES: dict[int | str, dict[str, object]] = {
-    400: _problem_doc("Unreadable request body"),  # core answers 422 after PR #64; drop this then
-    401: _problem_doc("Sign in to continue"),
-    403: _problem_doc("Your role does not allow this"),
-    404: _problem_doc("Not found, or not visible to you"),
-    409: _problem_doc("The resource is in a conflicting state"),
-    422: _problem_doc("The request is invalid"),
-}
 router = APIRouter(tags=["agent"], responses=PROBLEM_RESPONSES)
 
 AgencyUser = Annotated[Principal, Depends(require_roles("agency_user"))]

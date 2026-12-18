@@ -304,6 +304,22 @@
               ],
               "title": "Updated Since"
             }
+          },
+          {
+            "in": "query",
+            "name": "theme_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Theme Id"
+            }
           }
         ],
         "responses": {
@@ -617,6 +633,22 @@
                 }
               ],
               "title": "Updated Since"
+            }
+          },
+          {
+            "in": "query",
+            "name": "theme_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Theme Id"
             }
           }
         ],

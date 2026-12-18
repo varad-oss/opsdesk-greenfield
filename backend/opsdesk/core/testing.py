@@ -3,6 +3,7 @@
 Tests use their own database, opsdesk_test, which is rebuilt once per run. The dev database is untouched.
 """
 
+import os
 from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, datetime
 from importlib import import_module
@@ -25,7 +26,8 @@ from opsdesk.core.tenancy import Principal, Region, Role
 from opsdesk.core.tools import ToolContext
 
 BACKEND = Path(__file__).resolve().parents[2]
-TEST_DB = "opsdesk_test"
+# A suffix gives parallel runs their own database.
+TEST_DB = "opsdesk_test" + os.environ.get("OPSDESK_TEST_DB_SUFFIX", "")
 T0 = datetime(2026, 12, 18, 6, 0, tzinfo=UTC)
 
 

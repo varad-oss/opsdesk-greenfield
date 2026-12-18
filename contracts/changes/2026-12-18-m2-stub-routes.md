@@ -19,7 +19,7 @@ points open. Object in a `type:contract` issue if one does not work for you.
   a `ProblemError` into `ToolResult.error`. Using it is optional.
 - `APIRouter(tags=[...], responses=PROBLEM_RESPONSES)` documents the error body in OpenAPI.
 - Tests: `core.testing.as_user("anita")` gives headers, `tool_context(principal, key)` gives a `ToolContext`, and
-  `cases.testing.store.cache_clear()` resets the ticket store.
+  the `demo_world` fixture loads the demo users and tickets.
 - Agencies see four timeline types, always without `data`: `ticket.created`, `ticket.status_changed`,
   `message.public` and `operation.state_changed`. Put nothing internal in the `summary` of the last one.
 - Timestamps must be ISO-8601 with an offset. Numbers are refused. An unreadable body is 422, not 400.
@@ -33,7 +33,6 @@ points open. Object in a `type:contract` issue if one does not work for you.
 - `at_risk` also lists breached tickets. Views leave out finished tickets, except `linked`.
 - First-response targets are ours, since section 13 gives only resolution targets: p1 30 min, p2 2 h, p3 and p4 4 h.
 
-**Still placeholders:** data is in memory and is lost on restart (M2-04, M2-05); no events are published; jobs are
-accepted but not run; `/events/stream` sends only keep-alives; routing uses one fixed agent per region (M2-10);
-intent suggestions are keyword matches with fixed confidences (M2-09); assignee, requester and agency ids are not
-checked against real accounts (M2-04).
+**Still placeholders:** events are stored but not sent (M2-05); jobs are accepted but not run (M2-05);
+`/events/stream` sends only keep-alives (M2-05); routing uses one fixed agent per region (M2-10); intent suggestions
+are keyword matches with fixed confidences (M2-09).

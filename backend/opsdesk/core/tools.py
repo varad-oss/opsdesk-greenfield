@@ -7,9 +7,10 @@ from dataclasses import field as dataclass_field
 from typing import Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+from sqlalchemy.exc import DataError
 
 from opsdesk.core import tenancy
-from opsdesk.core.errors import Problem, ProblemError
+from opsdesk.core.errors import Problem, ProblemError, unstorable
 from opsdesk.core.tenancy import Principal, Role
 from opsdesk.core.time import UtcDatetime
 from opsdesk.core.types import SourceKind, SourceRef
@@ -89,7 +90,8 @@ def guarded[I: BaseModel, T: BaseModel](
                 if ctx.principal.role not in allowed_roles:
                     raise ProblemError("forbidden")
                 output = await action(ctx, data)
-            except ProblemError as error:
+            except (ProblemError, DataError) as exc:
+                error = exc if isinstance(exc, ProblemError) else unstorable(exc)
                 return ToolResult(ok=False, error=error.to_problem(), as_of=ctx.now, summary=error.detail[:200])
         return ToolResult(
             ok=True, data=output.data, sources=output.sources, as_of=ctx.now, summary=output.summary[:200]

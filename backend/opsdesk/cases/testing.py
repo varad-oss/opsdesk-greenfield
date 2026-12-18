@@ -1,66 +1,43 @@
-"""FakeCases: an in-memory cases module that behaves like the contract, for tests and for the I0 stubs.
+"""Test helpers: FakeCases, an in-memory stand-in for cases.public, and the demo tickets for database tests.
 
-Until M2-04 the API, the tools and cases.public all run on store(), so a ticket created through one is visible
-through the others. Nothing is saved: a restart brings back the demo tickets. Tests start clean with
-store.cache_clear(). Reads and writes follow the current principal (core.tenancy), as the database will.
+FakeCases has the functions of cases.public and follows the current principal (core.tenancy). It needs no database.
+tests/cases/test_fake.py checks that it behaves like the real module.
 """
 
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from functools import lru_cache
-from typing import Any, cast
-from zoneinfo import ZoneInfo
+from typing import Any
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.pool import NullPool
 
 from opsdesk.cases import transitions
+from opsdesk.cases.bookings import stand_in
+from opsdesk.cases.demo_tickets import TICKETS
+from opsdesk.cases.demo_tickets import load as load_demo_tickets
+from opsdesk.cases.rules import LINK_WINDOW, MESSAGE_LABELS, REOPEN_WINDOW, can_operate, triage_queue
 from opsdesk.cases.schemas import (
     CreateTicket,
     Escalation,
-    EscalationItem,
-    EscalationState,
     EscalationSummary,
-    IntentCode,
-    LinkedTicket,
     LinkReason,
     MessageKind,
     Ticket,
     TicketFilters,
-    TicketLink,
     TicketMessage,
-    TicketPatch,
     TicketStatus,
     TimelineEvent,
 )
+from opsdesk.cases.seed import theme_id
 from opsdesk.core import tenancy
+from opsdesk.core.config import get_settings
 from opsdesk.core.errors import ProblemError, not_found
 from opsdesk.core.ids import new_id
-from opsdesk.core.tenancy import Principal, Region
 from opsdesk.core.time import now
 from opsdesk.core.types import ActorRef
-from opsdesk.sla.public import Priority, evaluate
-
-REOPEN_WINDOW = timedelta(days=7)
-LINK_WINDOW = timedelta(days=30)
-# What an agency sees of a timeline, always without the data, which can hold internal reasons.
-AGENCY_TIMELINE = frozenset({"ticket.created", "ticket.status_changed", "message.public", "operation.state_changed"})
-# Bookings the stub can place on a map, until M2-04 asks travel.public: region, time zone, check-in in days.
-_BOOKINGS: dict[str, tuple[Region, str, int]] = {
-    "TBOH-418230": ("middle_east", "Asia/Dubai", 2),
-    "TBOH-415907": ("southeast_asia", "Asia/Bangkok", -5),
-    "TBOH-421664": ("southeast_asia", "Asia/Singapore", 30),
-    "TBOH-430115": ("middle_east", "Asia/Dubai", 0),
-}
-
-
-def triage_queue(region: Region | None) -> str:
-    return f"desk:{region}" if region else "triage"
-
-
-def can_operate(principal: Principal) -> bool:
-    """Staff and jobs, or the assistant working on one of its own agency's tickets (hand-off, status)."""
-    if principal.role == "system" or principal.is_staff:
-        return True
-    return principal.role == "agency_user" and principal.acting_as == "ai_agent"
+from opsdesk.sla.public import evaluate
 
 
 def _visible(agency_id: str) -> bool:
@@ -81,18 +58,10 @@ class FakeCases:
     messages: list[TicketMessage] = field(default_factory=list)
     timeline: list[TimelineEvent] = field(default_factory=list)
     escalations: dict[str, Escalation] = field(default_factory=dict)
-    _done: dict[tuple[str | None, str, str], Any] = field(default_factory=dict)
     _last_number: int = 11011
 
     def __post_init__(self) -> None:
         _add_demo_tickets(self)
-
-    async def once[T](self, action: str, key: str, run: Callable[[], Awaitable[T]]) -> T:
-        """Run an action one time per user and key, and repeat the first answer after that."""
-        slot = (tenancy.current().principal.user_id, action, key)
-        if slot not in self._done:
-            self._done[slot] = await run()
-        return cast(T, self._done[slot])
 
     # Reading
 
@@ -152,34 +121,6 @@ class FakeCases:
             found = [t for t in found if t.sla.state == sla_state]
         return sorted(found, key=lambda t: (t.created_at, t.id), reverse=True)
 
-    async def linked(self, ticket_id: str) -> list[LinkedTicket]:
-        ticket = self._row(ticket_id).ticket
-        return [
-            LinkedTicket(
-                ticket=self._read(row),
-                link=TicketLink(
-                    ticket_id=ticket.id,
-                    linked_ticket_id=row.ticket.id,
-                    reason=reason,
-                    score=score,
-                    created_at=max(ticket.created_at, row.ticket.created_at),
-                ),
-            )
-            for row, reason, score in self._links(ticket)
-        ]
-
-    async def list_messages(self, ticket_id: str) -> list[TicketMessage]:
-        self._row(ticket_id)
-        staff = tenancy.current().is_staff
-        return [m for m in self.messages if m.ticket_id == ticket_id and (staff or m.kind == "public")]
-
-    async def list_timeline(self, ticket_id: str) -> list[TimelineEvent]:
-        self._row(ticket_id)
-        events = [e for e in self.timeline if e.ticket_id == ticket_id]
-        if tenancy.current().is_staff:
-            return events
-        return [e.model_copy(update={"data": {}}) for e in events if e.type in AGENCY_TIMELINE]
-
     # Writing
 
     async def create_ticket(self, new: CreateTicket) -> Ticket:
@@ -207,12 +148,7 @@ class FakeCases:
         return await self.get_ticket(ticket.id)
 
     def _insert(self, *, created_at: datetime, booking_ref: str | None, **fields: Any) -> Ticket:
-        place = _BOOKINGS.get(booking_ref or "")
-        if place:
-            region, timezone, days = place
-            fields["region"], fields["hotel_timezone"] = region, timezone
-            day = self.started_at.astimezone(ZoneInfo(timezone)) + timedelta(days=days)
-            fields["check_in_at"] = day.replace(hour=14, minute=0, second=0, microsecond=0)
+        fields = vars(stand_in(booking_ref or "")) | fields
         fields.setdefault("queue", triage_queue(fields.get("region")))
         sla = evaluate(created_at=created_at, priority=fields["priority"], status=fields["status"])
         ticket = Ticket(
@@ -234,21 +170,6 @@ class FakeCases:
         if not can_operate(tenancy.current().principal):
             raise ProblemError("forbidden")
         return ticket
-
-    async def update_ticket(self, ticket_id: str, patch: TicketPatch) -> Ticket:
-        ticket = self._row(ticket_id).ticket
-        changes = patch.model_dump(exclude_none=True)
-        if set(changes) - {"title", "description"}:
-            self._operator(ticket_id)
-        changes = {name: value for name, value in changes.items() if getattr(ticket, name) != value}
-        if "intent_code" in changes:
-            by_agent = tenancy.current().principal.acting_as == "ai_agent"
-            changes |= {"intent_source": "agent" if by_agent else "manual", "intent_confidence": None}
-        if changes:
-            self._change(ticket_id, **changes)
-            names = sorted(set(changes) - {"intent_source", "intent_confidence"})
-            await self.append_timeline(ticket_id, "ticket.updated", f"Changed {', '.join(names)}", {"changed": names})
-        return await self.get_ticket(ticket_id)
 
     async def _move(self, ticket_id: str, to: TicketStatus, reason: str | None, actor: ActorRef | None) -> None:
         before = self._row(ticket_id).ticket.status
@@ -291,8 +212,9 @@ class FakeCases:
             created_at=now(),
         )
         self.messages.append(message)
-        label = {"public": "Public reply", "internal": "Internal note", "system": "System message"}[kind]
-        await self.append_timeline(ticket_id, f"message.{kind}", label, {"message_id": message.id}, message.author)
+        await self.append_timeline(
+            ticket_id, f"message.{kind}", MESSAGE_LABELS[kind], {"message_id": message.id}, message.author
+        )
         resolved_at = self._row(ticket_id).resolved_at
         if principal.is_staff and ticket.status == "new":
             await self._move(ticket_id, "open", None, None)
@@ -365,37 +287,6 @@ class FakeCases:
         )
         row.ticket = row.ticket.model_copy(update={"escalation": summary})
 
-    async def list_escalations(self, state: EscalationState | None = None) -> list[EscalationItem]:
-        found = [e for e in self.escalations.values() if state in (None, e.state)]
-        found = [e for e in found if _visible(self.rows[e.ticket_id].ticket.agency_id)]
-        return [
-            EscalationItem(**e.model_dump(), ticket=self._read(self.rows[e.ticket_id]))
-            for e in sorted(found, key=lambda e: (e.created_at, e.id), reverse=True)
-        ]
-
-    async def move_escalation(self, escalation_id: str, to: EscalationState, note: str | None = None) -> Escalation:
-        escalation = self.escalations.get(escalation_id)
-        if escalation is None or not _visible(self.rows[escalation.ticket_id].ticket.agency_id):
-            raise not_found("escalation")
-        transitions.check_escalation(escalation.state, to)
-        principal = tenancy.current().principal
-        changes: dict[str, Any] = {"state": to}
-        if to == "accepted":
-            changes["to_user_id"] = principal.user_id
-        updated = escalation.model_copy(update=changes)
-        self._save_escalation(updated)
-        if to == "accepted":
-            self._change(escalation.ticket_id, assignee_id=principal.user_id)
-        elif to == "resolved":
-            await self._move(escalation.ticket_id, "resolved", note, None)
-        elif to == "returned":
-            ticket = self.rows[escalation.ticket_id].ticket
-            self._change(escalation.ticket_id, assignee_id=None, queue=triage_queue(ticket.region))
-            await self._move(escalation.ticket_id, "open", note, None)
-        data = {"escalation_id": escalation_id} | ({"note": note} if note else {})
-        await self.append_timeline(escalation.ticket_id, f"escalation.{to}", f"Escalation {to}", data)
-        return updated
-
     async def append_timeline(
         self,
         ticket_id: str,
@@ -419,77 +310,34 @@ class FakeCases:
 
 
 def _add_demo_tickets(cases: FakeCases) -> None:
-    """The tickets that contract §16.2 and §16.3 name. M3's scenario brings the full set."""
-
-    def add(
-        number: int,
-        agency: str,
-        requester: str,
-        title: str,
-        priority: Priority,
-        status: TicketStatus,
-        intent: IntentCode,
-        age: timedelta,
-        booking: str | None = None,
-        **more: Any,
-    ) -> None:
-        requester_id = f"usr_{requester}_{agency}"
+    for seed in TICKETS:
+        created_at = cases.started_at + timedelta(minutes=seed.created_offset_min)
+        requester = ActorRef(type="user", id=seed.requester_id, display_name=seed.requester_id)
+        names = {"id", "ticket_number", "agency_id", "requester_id", "title", "description", "intent_code",
+                 "priority", "status", "assignee_id"}  # fmt: skip
+        more: dict[str, Any] = {"region": seed.region} if seed.region else {}
+        if seed.lcd_offset_min is not None:
+            more["lcd_at"] = cases.started_at + timedelta(minutes=seed.lcd_offset_min)
         cases._insert(
-            id=f"tkt_{number}",
-            ticket_number=f"OD-{number}",
-            agency_id=f"agy_{agency}",
-            requester_id=requester_id,
-            title=title,
-            description=title + ".",
-            priority=priority,
-            status=status,
-            intent_code=intent,
-            intent_source="manual",
-            booking_ref=booking,
+            **seed.model_dump(include=names),
+            booking_ref=seed.booking_ref,
+            created_at=created_at,
             created_via="portal",
-            created_by=ActorRef(type="user", id=requester_id, display_name=requester.capitalize()),
-            created_at=cases.started_at - age,
+            created_by=requester,
+            intent_source="manual",
+            theme_ids=[theme_id(label) for label in seed.theme_labels],
             **more,
         )
-
-    def hours(value: float) -> timedelta:
-        return timedelta(hours=value)
-
-    add(10941, "mns", "priya", "Cancel Lotus Bay for the Kapoor family", "p3", "resolved", "cancellation",
-        hours(192), "TBOH-415907", assignee_id="usr_mei")  # fmt: skip
-    cases.rows["tkt_10941"].resolved_at = cases.started_at - hours(190)
-    add(10972, "mrl", "wei", "Guest charged twice for one room", "p2", "escalated", "payment_issue",
-        hours(30), region="southeast_asia", queue="escalations")  # fmt: skip
-    add(10979, "bnr", "arjun", "Hotel refuses a confirmed early check-in", "p2", "escalated", "supplier_complaint",
-        hours(26), region="middle_east", queue="escalations")  # fmt: skip
-    add(10988, "mns", "priya", "Kapoor refund has not arrived", "p3", "pending", "refund_status",
-        hours(96), "TBOH-415907", assignee_id="usr_mei", theme_ids=["thm_refund_delay"])  # fmt: skip
-    add(10996, "flc", "layla", "Dubai hotel is overbooked for tonight", "p2", "open", "overbooking_relocation",
-        hours(3), region="middle_east", assignee_id="usr_anita", theme_ids=["thm_overbooking"])  # fmt: skip
-    add(11002, "bnr", "arjun", "Cancel before the free deadline passes", "p2", "open", "cancellation",
-        hours(1), lcd_at=cases.started_at + hours(3), region="india", assignee_id="usr_rahul")  # fmt: skip
-    add(11007, "flc", "layla", "Airspace closure: guests cannot reach Dubai", "p1", "open", "disruption_advisory",
-        timedelta(minutes=95), region="middle_east", theme_ids=["thm_airspace"])  # fmt: skip
-    add(11011, "mrl", "wei", "Correct a passenger surname", "p3", "open", "amendment_name",
-        hours(21), region="southeast_asia", assignee_id="usr_mei", theme_ids=["thm_name_correction"])  # fmt: skip
-    for ticket_id, reason in (
-        ("tkt_10972", "The gateway refuses to reverse the second charge"),
-        ("tkt_10979", "The supplier has not answered for a day"),
-    ):
-        cases._save_escalation(
-            Escalation(
-                id=f"esc_{ticket_id[4:]}",
-                ticket_id=ticket_id,
-                from_user_id="usr_anita",
-                to_user_id="usr_esha",
-                reason=reason,
-                state="open",
-                created_at=cases.started_at - hours(2),
-            )
-        )
+        if seed.status == "resolved":
+            cases.rows[seed.id].resolved_at = created_at + timedelta(hours=2)
 
 
-@lru_cache
-def store() -> FakeCases:
-    """The one FakeCases the stub API, tools and facade share."""
-    return FakeCases()
+async def reset_demo_tickets() -> None:
+    """Empty the cases tables of the test database and load the demo tickets."""
+    if get_settings().env != "test":
+        raise RuntimeError("reset_demo_tickets is for the test database only")
+    engine = create_async_engine(get_settings().database_admin_url, poolclass=NullPool)
+    async with engine.begin() as connection:
+        await connection.execute(text("TRUNCATE cases.ticket, cases.done_once CASCADE"))
+    await engine.dispose()
+    await load_demo_tickets()

@@ -1,18 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { type ReactNode, useEffect, useMemo, useSyncExternalStore } from 'react'
-import { API_BASE_URL, toApiError } from '@/api/client'
+import { api } from '@/api/client'
 import { getSession, onSessionChange, type Session, setSession } from '@/api/session'
 import { type Auth, AuthContext } from './auth'
 
 async function login(email: string, password: string) {
-  // Plain fetch until the iam routes are in the generated types (M2-02).
-  const response = await fetch(`${API_BASE_URL}/api/v1/auth/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password }),
-  })
-  if (!response.ok) throw await toApiError(response)
-  const session = (await response.json()) as Session
+  const { data } = await api.POST('/api/v1/auth/login', { body: { email, password } })
+  if (!data) throw new Error('Sign-in returned no session')
+  const session = data as Session
   setSession(session)
   return session.principal
 }

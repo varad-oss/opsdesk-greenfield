@@ -29,9 +29,11 @@ migrate: ## Apply every migration branch
 	@$(RUN) alembic upgrade heads
 
 seed: ## Load the demo scenario
+	@$(RUN) python -m opsdesk.iam.demo_users
 	@$(RUN) python -m opsdesk.seed --scenario flagship
 
 demo-reset: ## Reseed the demo world with T0 = now
+	@$(RUN) python -m opsdesk.iam.demo_users
 	@$(RUN) python -m opsdesk.seed --scenario flagship
 
 test: db-up ## Run all backend tests

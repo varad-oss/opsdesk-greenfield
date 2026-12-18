@@ -40,8 +40,9 @@ def module_openapi(spec: dict[str, Any], module: str) -> dict[str, Any]:
             wanted.add(name)
             queue |= _schema_refs(available[name])
     components: dict[str, Any] = {"schemas": {name: available[name] for name in sorted(wanted)}}
-    if security := spec.get("components", {}).get("securitySchemes"):
-        components["securitySchemes"] = security
+    # Only where used, so that one module's change never touches another module's file.
+    if any("security" in op for item in paths.values() for k, op in item.items() if k in METHODS):
+        components["securitySchemes"] = spec["components"]["securitySchemes"]
     return {
         "openapi": spec["openapi"],
         "info": {"title": f"OpsDesk API: {module}", "version": "1"},

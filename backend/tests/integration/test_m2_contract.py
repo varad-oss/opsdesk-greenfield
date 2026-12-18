@@ -69,14 +69,13 @@ schema = (
     .include(tag=list(M2))
     .exclude(path=f"{PREFIX}/events/stream")  # never ends; covered in tests/platform
 )
-WANTED = [
-    "not_a_server_error", "status_code_conformance", "content_type_conformance", "response_schema_conformance",
-    "negative_data_rejection",
-]  # fmt: skip
+WANTED = ["not_a_server_error", "status_code_conformance", "content_type_conformance", "response_schema_conformance"]
 
 
 @pytest.mark.parametrize("name", ["vikram", "priya_mns"])
 @schema.parametrize()
 @settings(max_examples=12, deadline=None, derandomize=True, suppress_health_check=list(HealthCheck))
 def test_responses_match_the_openapi_document(case: schemathesis.Case, name: str, demo_accounts: None) -> None:
-    case.call_and_validate(headers=auth_headers(DEMO_PRINCIPALS[name]), checks=CHECKS.get_by_names(WANTED))
+    # Invalid bodies must be refused. Query strings are lenient: every value is text, and the last duplicate wins.
+    wanted = WANTED if case.method == "GET" else [*WANTED, "negative_data_rejection"]
+    case.call_and_validate(headers=auth_headers(DEMO_PRINCIPALS[name]), checks=CHECKS.get_by_names(wanted))

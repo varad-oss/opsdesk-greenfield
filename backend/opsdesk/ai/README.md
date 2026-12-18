@@ -10,10 +10,16 @@ Other modules import only `opsdesk.ai.public`. Every function there is `async`.
 ```python
 from opsdesk.ai.public import ChatMessage, ModelRequest, RequestMetadata, get_gateway
 
-resp = await get_gateway().complete(ModelRequest(purpose="documents.classify", tier="fast", system="...",
-                                                 messages=[ChatMessage(role="user", content=redact(text))],
-                                                 metadata=RequestMetadata(module="documents")))
-parsed = await get_gateway().structured(req, MySchema)   # one repair retry, then ProblemError(upstream_rejected)
+resp = await get_gateway().complete(
+    ModelRequest(
+        purpose="documents.classify",
+        tier="fast",
+        system="...",
+        messages=[ChatMessage(role="user", content=redact(text))],
+        metadata=RequestMetadata(module="documents"),
+    )
+)
+parsed = await get_gateway().structured(req, MySchema)  # one repair retry, then ProblemError(upstream_rejected)
 ```
 
 - `purpose` must be one of the frozen names in contract §14 (`investigate.<x>` and `documents.extract.<doc_type>` are prefixes);

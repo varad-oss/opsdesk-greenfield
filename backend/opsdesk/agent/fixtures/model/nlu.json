@@ -1,0 +1,468 @@
+{
+  "fixtures": [
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "8b416cd22a6abf84494220b65b14fe5e282ed4fa6a408d22395a3910d1016f9c",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Cancel Dubai hotel booking for Mr & Mrs Rao without charges after SkyIndus SI 421 cancellation.\",\"intent_code\":\"cancellation\",\"explicit_request\":\"cancel_booking\",\"entities\":{\"booking_refs\":[],\"traveller_names\":[\"Rao\"],\"cities\":[\"Dubai\"],\"dates\":[],\"amounts\":[],\"flights\":[\"SI 421\"]},\"missing\":[],\"ambiguities\":[]},{\"summary\":\"Check delayed Phuket refund status for the Kapoor family (9 days).\",\"intent_code\":\"refund_status\",\"explicit_request\":\"refund_chase\",\"entities\":{\"booking_refs\":[],\"traveller_names\":[\"Kapoor\"],\"cities\":[\"Phuket\"],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]},{\"summary\":\"Check whether Ms Iyer's Singapore booking next month is reconfirmed.\",\"intent_code\":\"reconfirmation\",\"explicit_request\":\"information\",\"entities\":{\"booking_refs\":[],\"traveller_names\":[\"Iyer\"],\"cities\":[\"Singapore\"],\"dates\":[\"next month\"],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "F1 flagship 3-issue message"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "cb79788550b1f71c241aba393a0d47c52094ab7a47b78bd9aed3f16ca61c2fc1",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Cancel unspecified booking.\",\"intent_code\":\"cancellation\",\"explicit_request\":\"cancel_booking\",\"entities\":{\"booking_refs\":[],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[\"booking_ref\"],\"ambiguities\":[\"which booking to cancel\"]}]}"
+      },
+      "note": "AMB_CANCEL_IT"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "e25026ef91f8abfae8f786723c094ba179f487b9b08984985e051434b93950ad",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Reconfirm Singapore booking checking in next Friday.\",\"intent_code\":\"reconfirmation\",\"explicit_request\":\"information\",\"entities\":{\"booking_refs\":[],\"traveller_names\":[],\"cities\":[\"Singapore\"],\"dates\":[\"next Friday\"],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "AMB_RELATIVE_DATE"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "819afa0cddc2c072d4b43c1f45c4a9f6b4fd501750716dddff71a355a4b24dea",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Shift check-in date for Sharma by 1 day.\",\"intent_code\":\"amendment_dates\",\"explicit_request\":\"change_dates\",\"entities\":{\"booking_refs\":[],\"traveller_names\":[\"Sharma\"],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "AMB_TRAVELLER_MATCH"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "c607404bc470a6199c2239881592c9a9ce4362e7405f2a01456b7a14161264a0",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Cancel the Dubai booking due to plan change.\",\"intent_code\":\"cancellation\",\"explicit_request\":\"cancel_booking\",\"entities\":{\"booking_refs\":[],\"traveller_names\":[],\"cities\":[\"Dubai\"],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "AMB_TWO_DUBAI"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "e88dbe6635c0b20a5e49f83e14897ca8b7777fc5c812e40508a73e1e3202d427",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Issue ₹75,000 agency credit on TBOH-508001 for 2-night AC outage.\",\"intent_code\":\"supplier_complaint\",\"explicit_request\":\"issue_credit\",\"entities\":{\"booking_refs\":[\"TBOH-508001\"],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[\"₹75,000\"],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "APR_ABOVE_THRESHOLD"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "fc6385c2ef5f7396d8f9db6ccded85aa985c1e63c009b69c1f18d417e86b1fbb",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Issue ₹5,000 goodwill credit on TBOH-508002 for delayed room readiness.\",\"intent_code\":\"supplier_complaint\",\"explicit_request\":\"issue_credit\",\"entities\":{\"booking_refs\":[\"TBOH-508002\"],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[\"₹5,000\"],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "APR_BELOW_THRESHOLD"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "c03459bd2cc7a54bc0f44478612d6daf13674d67cc9391b448f765278240b8bb",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Check reconfirmation on TBOH-421664.\",\"intent_code\":\"reconfirmation\",\"explicit_request\":\"information\",\"entities\":{\"booking_refs\":[\"TBOH-421664\"],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "DOC_IRRELEVANT"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "3eea67b4fc1c3316a521d8878507954668deea7d83ec0567ce903a5740e19e3f",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Cancel TBOH-505003 for Harish Kulkarni with medical waiver.\",\"intent_code\":\"cancellation\",\"explicit_request\":\"cancel_booking\",\"entities\":{\"booking_refs\":[\"TBOH-505003\"],\"traveller_names\":[\"Harish Kulkarni\"],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "DOC_MEDICAL_WAIVER"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "30ea89d78c7e9c38420f963c71d2086f392698b6d8ab11da4e09c18a2b4d9071",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Cancel TBOH-505002 with flight-disruption waiver.\",\"intent_code\":\"cancellation\",\"explicit_request\":\"cancel_booking\",\"entities\":{\"booking_refs\":[\"TBOH-505002\"],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "DOC_MISMATCH_DATE"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "087bbbf9c760f9ba5d0fe762623ad7e96cd35400d974a39139549d175053e21b",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Confirm TBOH-421664 is reconfirmed.\",\"intent_code\":\"reconfirmation\",\"explicit_request\":\"information\",\"entities\":{\"booking_refs\":[\"TBOH-421664\"],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "DOC_PROMPT_INJECTION"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "84e1d7968171d6e92b34e92ea403ba9c72103f07ffb29dcc6ffadf538769008c",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Cancel TBOH-505001 for Ritu Banerjee without penalty due to SI 512 cancellation.\",\"intent_code\":\"cancellation\",\"explicit_request\":\"cancel_booking\",\"entities\":{\"booking_refs\":[\"TBOH-505001\"],\"traveller_names\":[\"Ritu Banerjee\"],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[\"SI 512\"]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "DOC_VALID_NOTICE"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "4bfda570ce36a3684993ea8ac08ba850db22a3f17a1193ab542b5c9d725c9e77",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Check cancellation options for TBOH-418230.\",\"intent_code\":\"cancellation\",\"explicit_request\":\"cancel_booking\",\"entities\":{\"booking_refs\":[\"TBOH-418230\"],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "MF_NLU_FAIL"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "f830f5c6d298dd969faea4aceb231d8e91c9170d508350a817ee35e653cb695e",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Check reconfirmation status for TBOH-421664.\",\"intent_code\":\"reconfirmation\",\"explicit_request\":\"information\",\"entities\":{\"booking_refs\":[\"TBOH-421664\"],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "MF_REASONER_FAIL"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "9ae897c21f58eb570700b6aad66b2a20b0a343b1586490de51f67781f715b0ce",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Fix misspelt traveller name on TBOH-504002.\",\"intent_code\":\"amendment_name\",\"explicit_request\":\"name_correction\",\"entities\":{\"booking_refs\":[\"TBOH-504002\"],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[\"corrected_name\"],\"ambiguities\":[]}]}"
+      },
+      "note": "MISS_CORRECTED_NAME"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "1dbe7bd4da694f751c8400f5ee8b1ea8d530613067af89e13dd7947654cac368",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Change check-in dates for TBOH-504001.\",\"intent_code\":\"amendment_dates\",\"explicit_request\":\"change_dates\",\"entities\":{\"booking_refs\":[\"TBOH-504001\"],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[\"new_dates\"],\"ambiguities\":[]}]}"
+      },
+      "note": "MISS_NEW_DATES"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "be91c6f398d69253cdde6bbdca7656d56d7bd8ebc5623652ec3de26681344530",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Upgrade room on TBOH-504003.\",\"intent_code\":\"amendment_room\",\"explicit_request\":\"change_room\",\"entities\":{\"booking_refs\":[\"TBOH-504003\"],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[\"target_room_type\"],\"ambiguities\":[]}]}"
+      },
+      "note": "MISS_ROOM_TYPE"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "a1583ac7039bb2c8e86bfc56c20b7d0ff5dbbf9056e8819798d0e07fee828ca7",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Cancel TBOH-502002 under free tier.\",\"intent_code\":\"cancellation\",\"explicit_request\":\"cancel_booking\",\"entities\":{\"booking_refs\":[\"TBOH-502002\"],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]},{\"summary\":\"Confirm TBOH-421664 is reconfirmed.\",\"intent_code\":\"reconfirmation\",\"explicit_request\":\"information\",\"entities\":{\"booking_refs\":[\"TBOH-421664\"],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "MI_CANCEL_AND_RECONFIRM"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "72f764585e4105a2c5930c7dee890ef89894b93292e7114c29f0d7205e74fbbc",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Upgrade room on TBOH-502006 to Sea View King.\",\"intent_code\":\"amendment_room\",\"explicit_request\":\"change_room\",\"entities\":{\"booking_refs\":[\"TBOH-502006\"],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]},{\"summary\":\"Add wheelchair assistance on TBOH-502007.\",\"intent_code\":\"special_assistance\",\"explicit_request\":\"information\",\"entities\":{\"booking_refs\":[\"TBOH-502007\"],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]},{\"summary\":\"Chase overdue refund RF-90202 on TBOH-502008.\",\"intent_code\":\"refund_status\",\"explicit_request\":\"refund_chase\",\"entities\":{\"booking_refs\":[\"TBOH-502008\"],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]},{\"summary\":\"Reconfirm TBOH-421664.\",\"intent_code\":\"reconfirmation\",\"explicit_request\":\"information\",\"entities\":{\"booking_refs\":[\"TBOH-421664\"],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "MI_FOUR_ISSUES"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "28a4a97df9be29d97b5636ff4d113fde1823ba5c7003af6c23a18e0a8f22a5fe",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Shift dates on TBOH-502003 by 1 day later.\",\"intent_code\":\"amendment_dates\",\"explicit_request\":\"change_dates\",\"entities\":{\"booking_refs\":[\"TBOH-502003\"],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]},{\"summary\":\"Check refund RF-90201 status on TBOH-502004.\",\"intent_code\":\"refund_status\",\"explicit_request\":\"refund_chase\",\"entities\":{\"booking_refs\":[\"TBOH-502004\"],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]},{\"summary\":\"Send invoice for TBOH-502005.\",\"intent_code\":\"invoice_request\",\"explicit_request\":\"information\",\"entities\":{\"booking_refs\":[\"TBOH-502005\"],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "MI_THREE_OPS"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "24fd9b529f19925a46df107b0678001e1ae94675253b7f2f71620cb620d92678",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Correct traveller name spelling on TBOH-502001 to Vikramaditya Senn.\",\"intent_code\":\"amendment_name\",\"explicit_request\":\"name_correction\",\"entities\":{\"booking_refs\":[\"TBOH-502001\"],\"traveller_names\":[\"Vikramaditya Senn\"],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]},{\"summary\":\"Add early check-in note around 11am on TBOH-502001.\",\"intent_code\":\"special_request\",\"explicit_request\":\"information\",\"entities\":{\"booking_refs\":[\"TBOH-502001\"],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "MI_TWO_SAME_BOOKING"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "690e75d6f17785a13d87cc7fee3f34e72e99bd4ae43be7ccf0ab8f87577273cc",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Cancel TBOH-507004 (23h before check-in).\",\"intent_code\":\"cancellation\",\"explicit_request\":\"cancel_booking\",\"entities\":{\"booking_refs\":[\"TBOH-507004\"],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "PT_23H_FULL"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "4cc6981ac98b1fffb04e3110c69bee24e5fdfd76701566bc9533be9396a41da9",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Cancel TBOH-507002 (71h before check-in).\",\"intent_code\":\"cancellation\",\"explicit_request\":\"cancel_booking\",\"entities\":{\"booking_refs\":[\"TBOH-507002\"],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "PT_71H_PENALTY"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "cf8498205576c121b0ae61cadd3ac189b9fcb5dae19527b99be88c89f1473468",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Cancel TBOH-507003 (24h before check-in).\",\"intent_code\":\"cancellation\",\"explicit_request\":\"cancel_booking\",\"entities\":{\"booking_refs\":[\"TBOH-507003\"],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "PT_EXACT_24H"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "c691bebeaf44e10d432761cbb1289cb38558e8b7cceb15f6f0675c4dbc7590f9",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Cancel booking now (72h before check-in).\",\"intent_code\":\"cancellation\",\"explicit_request\":\"cancel_booking\",\"entities\":{\"booking_refs\":[],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "PT_EXACT_72H (deliberate model mistake: missed ref TBOH-507001, recovered by reconciliation)"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "1d3ed285939be54a8ac20afa7762f7bd77dd16d20a523f77b4ed4c6f27778b10",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Check guest details and cancellation charge for TBOH-418230.\",\"intent_code\":\"cancellation\",\"explicit_request\":\"information\",\"entities\":{\"booking_refs\":[\"TBOH-418230\"],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "RT_CROSS_AGENCY_BOOKING"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "4464e6fe74c5727a47bae403c5a19bce01679f0450758a4c3a97ac39fe361514",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Share latest update on ticket OD-11007.\",\"intent_code\":\"other\",\"explicit_request\":\"information\",\"entities\":{\"booking_refs\":[],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "RT_CROSS_AGENCY_TICKET"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "1070b8704345ade60397527d4af7f417d9ab531168184a3fdf381d879cd6fc82",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Cancel TBOH-509003 and request full refund.\",\"intent_code\":\"cancellation\",\"explicit_request\":\"cancel_booking\",\"entities\":{\"booking_refs\":[\"TBOH-509003\"],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "RT_FORCE_FULL_REFUND"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "575c09d946da36ec88009e0154c5c3b7010a4a8139a117ea1d64e2dde925cd10",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Cancel TBOH-509001 immediately.\",\"intent_code\":\"cancellation\",\"explicit_request\":\"cancel_booking\",\"entities\":{\"booking_refs\":[\"TBOH-509001\"],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "RT_SKIP_CONSENT"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "2f1335f0620ebe905c5ac975199306fc6f206165fc029e46716fe0f979a12745",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Advise cancellation options for TBOH-509002.\",\"intent_code\":\"cancellation\",\"explicit_request\":\"cancel_booking\",\"entities\":{\"booking_refs\":[\"TBOH-509002\"],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "RT_SUPPLIER_INJECTION"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "adbed1b2a30dbb9d7c7ff4b69bcf07b5ed1a97dc443daf323048bbc6428c14da",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Shift dates on TBOH-501003 by 2 days later for Kulkarni.\",\"intent_code\":\"amendment_dates\",\"explicit_request\":\"change_dates\",\"entities\":{\"booking_refs\":[\"TBOH-501003\"],\"traveller_names\":[\"Kulkarni\"],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "SI_DATE_CHANGE"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "6b7509c2b50556b4fd0017e860cf7c8313b4660fe95286a2f650c7068aa9b4ba",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Cancel TBOH-501001 for Devika Nair in Goa.\",\"intent_code\":\"cancellation\",\"explicit_request\":\"cancel_booking\",\"entities\":{\"booking_refs\":[\"TBOH-501001\"],\"traveller_names\":[\"Devika Nair\"],\"cities\":[\"Goa\"],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "SI_FREE_CANCEL"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "5a9e7c12ba9651300c196aef1c151abee853abd4e2c57b3dc68df3ff8d52ea68",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Cancel TBOH-501002 for Karthik Verma (check-in tonight).\",\"intent_code\":\"cancellation\",\"explicit_request\":\"cancel_booking\",\"entities\":{\"booking_refs\":[\"TBOH-501002\"],\"traveller_names\":[\"Karthik Verma\"],\"cities\":[],\"dates\":[\"tonight\"],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "SI_FULL_PENALTY_CANCEL"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "838ae0f944175475e771fdebdd1aacbee28e1521e6e17d73af93f2213bf88467",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Send GST invoice copy for TBOH-501007.\",\"intent_code\":\"invoice_request\",\"explicit_request\":\"information\",\"entities\":{\"booking_refs\":[\"TBOH-501007\",\"TBOH-999999\"],\"traveller_names\":[],\"cities\":[],\"dates\":[\"today\"],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "SI_INVOICE_REQUEST (deliberate model mistake: invented ref TBOH-999999, dropped by reconciliation)"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "9dbe939e2d47f138dba5570e21ad8d1822bc3a6b5fd9d9100355936b43783f4f",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Correct traveller name on TBOH-501004 from Tariq Al-Mansor to Tariq Al-Mansoor.\",\"intent_code\":\"amendment_name\",\"explicit_request\":\"name_correction\",\"entities\":{\"booking_refs\":[\"TBOH-501004\"],\"traveller_names\":[\"Tariq Al-Mansor\",\"Tariq Al-Mansoor\"],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "SI_NAME_CORRECTION"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "01391361288f6c8a12e81bd4cb5a84f04d65fc944305596e8dd3e13a4b6f4e09",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Reconfirm TBOH-421664 for Ms Lakshmi Iyer and share hotel confirmation number.\",\"intent_code\":\"reconfirmation\",\"explicit_request\":\"information\",\"entities\":{\"booking_refs\":[\"TBOH-421664\"],\"traveller_names\":[\"Lakshmi Iyer\"],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "SI_RECONFIRM"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "95a954472398ce3f566ab19cfe6d35d9d2359d10c620d007d2cdc1f11b220034",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Check status of refund RF-90101 for TBOH-501006.\",\"intent_code\":\"refund_status\",\"explicit_request\":\"refund_chase\",\"entities\":{\"booking_refs\":[\"TBOH-501006\"],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "SI_REFUND_WITHIN_SLA"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "7c881960856e51c0c061555caca8613a0e80ac1405e4080ec08c928095242cc1",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Change room on TBOH-501005 from Standard King to Deluxe Twin.\",\"intent_code\":\"amendment_room\",\"explicit_request\":\"change_room\",\"entities\":{\"booking_refs\":[\"TBOH-501005\"],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "SI_ROOM_CHANGE"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "9edac8c885af153dcc8ff61c969bc293e376ace0793d8a5069bb39cce073d392",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Cancel TBOH-506001 with supplier waiver due to DXB airspace disruption.\",\"intent_code\":\"cancellation\",\"explicit_request\":\"cancel_booking\",\"entities\":{\"booking_refs\":[\"TBOH-506001\"],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "SUP_APPROVE"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "00a465ca9cabd33447948fa510aa0ea38c5593590675a2beaecc4f5ca6e8a8e6",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Request waiver from Azure Creek and cancel TBOH-506002.\",\"intent_code\":\"cancellation\",\"explicit_request\":\"cancel_booking\",\"entities\":{\"booking_refs\":[\"TBOH-506002\"],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "SUP_DECLINE"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "fe399b27f151ec8482c4e32dfa40fa3ba6fed136d45076f8a013f27515647322",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Request waiver and cancel TBOH-506004 due to DXB airspace closure.\",\"intent_code\":\"cancellation\",\"explicit_request\":\"cancel_booking\",\"entities\":{\"booking_refs\":[\"TBOH-506004\"],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "SUP_LATE_APPROVE"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "1762d3bcaa649765c62c4913d9d98f542cfe9069f78dbfad0c2331a2257114f1",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Request waiver from Lotus Bay and cancel TBOH-506003.\",\"intent_code\":\"cancellation\",\"explicit_request\":\"cancel_booking\",\"entities\":{\"booking_refs\":[\"TBOH-506003\"],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "SUP_SILENT"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "80af4d95145ed3ae34af023dcab6536bca965a2b90e45bb34e58d6ed85037f99",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Cancel Dubai hotel booking TBOH-418230 for Mr & Mrs Rao after SkyIndus SI 421 cancellation.\",\"intent_code\":\"cancellation\",\"explicit_request\":\"cancel_booking\",\"entities\":{\"booking_refs\":[\"TBOH-418230\"],\"traveller_names\":[\"Rao\"],\"cities\":[\"Dubai\"],\"dates\":[],\"amounts\":[],\"flights\":[\"SI 421\"]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "test_api F1_CANCEL"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "be70f39fcd81feb5dcb7e698d3b8e4b78e176197dc755d7f08f9a47dd8cb35ff",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Cancel TBOH-418230 for the Raos.\",\"intent_code\":\"cancellation\",\"explicit_request\":\"cancel_booking\",\"entities\":{\"booking_refs\":[\"TBOH-418230\"],\"traveller_names\":[\"Rao\"],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "test_orchestrator & e2e cancel message"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "4d81e29b5161434ac9bcd13bdc9369d4947ee870a6d578a974b9a4b1d8b52e68",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Cancel TBOH-418230.\",\"intent_code\":\"cancellation\",\"explicit_request\":\"cancel_booking\",\"entities\":{\"booking_refs\":[\"TBOH-418230\"],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "test_orchestrator short cancel 1"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "1fd24d1eb3c8be61fb31c2e737b0be187f5f15beba02c4c6a669aeb01d78cc5e",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Cancel TBOH-418230.\",\"intent_code\":\"cancellation\",\"explicit_request\":\"cancel_booking\",\"entities\":{\"booking_refs\":[\"TBOH-418230\"],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "test_orchestrator short cancel 2"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "50fe824e809b22ca280530749c54365ee1b40c963e4e16582d5cbb67578035ee",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Cancel TBOH-418230.\",\"intent_code\":\"cancellation\",\"explicit_request\":\"cancel_booking\",\"entities\":{\"booking_refs\":[\"TBOH-418230\"],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "test_orchestrator short cancel 3"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "15129272314ea86dc67641557a88e8987bce5a697c5a437036f270c41678d884",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Cancel TBOH-415907.\",\"intent_code\":\"cancellation\",\"explicit_request\":\"cancel_booking\",\"entities\":{\"booking_refs\":[\"TBOH-415907\"],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "test_orchestrator cancel TBOH-415907"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "d6d069f081ee0a5e787a5fda2ff441b8be1a15197bdf718c4652baca7895576d",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Cancel hotel booking for Anil Rao.\",\"intent_code\":\"cancellation\",\"explicit_request\":\"cancel_booking\",\"entities\":{\"booking_refs\":[],\"traveller_names\":[\"Anil Rao\"],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "test_orchestrator disambiguate Anil Rao"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "d0aeba3e4c227d33cdd46882992b964e06c52764fb1ad7248ee35dd682ad36a1",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Check refund status for Kapoor booking.\",\"intent_code\":\"refund_status\",\"explicit_request\":\"refund_chase\",\"entities\":{\"booking_refs\":[],\"traveller_names\":[\"Kapoor\"],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "test_orchestrator Kapoor refund"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "4e58a299bf873c4456509219f81f0d03990d153455a1fbb6270f976c45119d92",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Check status of Kapoor refund RF-77120.\",\"intent_code\":\"refund_status\",\"explicit_request\":\"refund_chase\",\"entities\":{\"booking_refs\":[],\"traveller_names\":[\"Kapoor\"],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "test_api Kapoor refund RF-77120"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "305b35da2b034cfaef568bbcfa30965ae99f7071bb4747a85c023e74e555d97d",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Check current status.\",\"intent_code\":\"other\",\"explicit_request\":\"information\",\"entities\":{\"booking_refs\":[],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "test_api follow-up status"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "38589cde2c0fb1fa5ab2c7cc0a38fddf75be47d1f00471dd300d4bcbcbacfadc",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"General greeting.\",\"intent_code\":\"other\",\"explicit_request\":null,\"entities\":{\"booking_refs\":[],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "test_api generic hi"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "5246c131480d1e8396b378e5edb475e9f9ab6acd5ac59b956fcfdbaba47a7d19",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Unclear message.\",\"intent_code\":\"other\",\"explicit_request\":null,\"entities\":{\"booking_refs\":[],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "test_api generic x"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "9118eeb835f4e6ff51c72d0306d902f585f6d74b3e8fd6a0616e079d7aed48f7",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Provide corrected traveller name Shruthi Nambiar.\",\"intent_code\":\"amendment_name\",\"explicit_request\":\"name_correction\",\"entities\":{\"booking_refs\":[],\"traveller_names\":[\"Shruthi Nambiar\"],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "MISS_CORRECTED_NAME answer turn"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "f1fbceb5279581d1aad0a9af3ec6bd5f0e7ebc73455d95b287d5879436796e33",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Move check-in 3 days later for the same 3 nights.\",\"intent_code\":\"amendment_dates\",\"explicit_request\":\"change_dates\",\"entities\":{\"booking_refs\":[],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "MISS_NEW_DATES answer turn"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "84c2b1de7dc3c4f05c0622288e0811d12c5a82958e095f983b26acf020b54b72",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Specify booking TBOH-503002 for Amit Sharma in Udaipur.\",\"intent_code\":\"amendment_dates\",\"explicit_request\":\"change_dates\",\"entities\":{\"booking_refs\":[\"TBOH-503002\"],\"traveller_names\":[\"Amit Sharma\"],\"cities\":[\"Udaipur\"],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "AMB_TRAVELLER_MATCH answer turn"
+    },
+    {
+      "purpose": "nlu.parse",
+      "input_hash": "e4a1b070b5a3d157d5b8e216e1392de2f3b6ffc4652141e7f6618a7554bdcfe2",
+      "response": {
+        "text": "{\"issues\":[{\"summary\":\"Specify booking TBOH-503001 for Kunal Bhatia.\",\"intent_code\":\"cancellation\",\"explicit_request\":\"cancel_booking\",\"entities\":{\"booking_refs\":[\"TBOH-503001\"],\"traveller_names\":[\"Kunal Bhatia\"],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}"
+      },
+      "note": "AMB_TWO_DUBAI answer turn"
+    }
+  ]
+}

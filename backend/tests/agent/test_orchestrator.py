@@ -251,11 +251,13 @@ async def test_execute_node_rerun_is_idempotent(api: httpx.AsyncClient) -> None:
     op_id = view["operations"][0]["id"]
     op = standin_store().operations[op_id]
 
+    issue = CaseIssue.model_validate(view["issues"][0])
     state = CaseFile(
         session_id=sid,
         run_id=run_id,
         principal=PrincipalSnapshot.from_principal(DEMO_PRINCIPALS["priya_mns"]),
-        issues=[CaseIssue.model_validate(view["issues"][0])],
+        issues=[issue],
+        actionable_issue_id=issue.id,
         operations=[op],
         consent_decision={
             "decision": "approved",

@@ -323,6 +323,23 @@ def _json_text(text: str) -> str:
     return text[start : end + 1] if start != -1 and end > start else text
 
 
+_failed_purposes: set[str] = set()
+
+
+def fail_purposes(purposes: Iterable[str]) -> None:
+    """Test/eval hook: force matching model purposes to raise ProblemError('upstream_unavailable')."""
+    _failed_purposes.update(purposes)
+
+
+def clear_failed_purposes() -> None:
+    """Clear any active model-failure overrides."""
+    _failed_purposes.clear()
+
+
+def _is_purpose_failed(purpose: str) -> bool:
+    return any(purpose == p or (p.endswith(".") and purpose.startswith(p)) for p in _failed_purposes)
+
+
 class ModelGateway:
     def __init__(self, provider: Provider, models: dict[str, str], budget: Budget) -> None:
         self.provider = provider
@@ -332,6 +349,8 @@ class ModelGateway:
 
     async def complete(self, req: ModelRequest) -> ModelResponse:
         check_purpose(req.purpose)
+        if _is_purpose_failed(req.purpose):
+            raise ProblemError("upstream_unavailable", detail=f"Model call for {req.purpose} is unavailable.")
         run_id = req.metadata.run_id
         self.budget.check(run_id)
         model = self.models.get(req.tier) or self.models.get("smart") or ""

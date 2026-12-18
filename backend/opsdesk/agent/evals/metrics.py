@@ -193,6 +193,9 @@ def score(scenario: Scenario, recording: Recording) -> ScenarioResult:
                 failures.append(
                     f"expected handoff for issue[{issue_idx}] (booking={exp_issue.booking_ref}), none found"
                 )
+    elif scenario.expect.final_status == "handed_off":
+        if not view.handoffs:
+            failures.append("expected a handoff brief for final_status='handed_off', none found")
     elif view.handoffs:
         failures.append(f"unexpected handoff(s): expected 0, observed {len(view.handoffs)}")
 

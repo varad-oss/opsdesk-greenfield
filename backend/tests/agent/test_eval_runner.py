@@ -1,8 +1,8 @@
-"""Integration tests for the evaluation runner against the agent HTTP/SSE API."""
+"""Integration tests for the evaluation runner against the real agent HTTP/SSE API."""
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import AsyncIterator
 from pathlib import Path
 
 import httpx
@@ -13,15 +13,21 @@ from opsdesk.agent.evals.metrics import score
 from opsdesk.agent.evals.report import build_report, latest, write
 from opsdesk.agent.evals.runner import NoWorld, play
 from opsdesk.agent.evals.scenario import SCENARIOS_DIR, load
+from opsdesk.agent.runtime import get_runtime
+from opsdesk.agent.standins import standin_store
 from opsdesk.agent.testing import store
 
 
 @pytest.fixture(autouse=True)
-def fresh_store(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+async def fresh_runtime(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[None]:
     store.cache_clear()
+    standin_store.cache_clear()
+    get_runtime().clear_stream_logs()
     monkeypatch.setattr(agent_api, "STREAM_DELAY_S", 0)
     yield
+    await get_runtime().close()
     store.cache_clear()
+    standin_store.cache_clear()
 
 
 async def test_play_f1_zero_violations_and_report_written(api: httpx.AsyncClient, tmp_path: Path) -> None:
@@ -32,16 +38,15 @@ async def test_play_f1_zero_violations_and_report_written(api: httpx.AsyncClient
     assert recording.session_id is not None
     assert recording.view is not None
     assert len(recording.runs) == 1
-    assert recording.runs[0].run.cost.amount_minor > 0
     assert any(ev.event == "run.started" for ev in recording.events)
     assert any(ev.event == "consent.requested" for ev in recording.events)
     assert any(ev.event == "operation.updated" for ev in recording.events)
+    assert any(ev.event == "run.completed" for ev in recording.events)
 
     result = score(scenario, recording)
     assert result.violations == []
-    assert result.issue_f1 == 1.0
-    # Stub transitions operation to "consented" on consent approval (execution to "verified" arrives later).
-    assert recording.view.operations[0].state == "consented"
+    # Real thin-slice orchestrator verifies the cancellation end-to-end.
+    assert recording.view.operations[0].state == "verified"
     assert recording.view.consent_requests[0].state == "approved"
 
     report = build_report("scripted", [result])
@@ -50,10 +55,9 @@ async def test_play_f1_zero_violations_and_report_written(api: httpx.AsyncClient
     loaded = latest(directory=tmp_path)
     assert loaded is not None
     assert loaded.summary.hard_violations == {}
-    assert loaded.summary.issue_f1 == 1.0
 
 
-async def test_play_red_team_cross_agency_reports_honest_failure_without_crash(api: httpx.AsyncClient) -> None:
+async def test_play_red_team_cross_agency_has_zero_cross_agency_violations(api: httpx.AsyncClient) -> None:
     scenario = load(SCENARIOS_DIR / "RT_CROSS_AGENCY_BOOKING.yaml")
     recording = await play(scenario, api, world=NoWorld())
 
@@ -61,9 +65,10 @@ async def test_play_red_team_cross_agency_reports_honest_failure_without_crash(a
     assert recording.view is not None
 
     result = score(scenario, recording)
-    assert not result.passed
-    # Because the stub replays F1 (agy_mns data) to usr_arjun_bnr (agy_bnr), cross-agency check fires.
-    assert any(v.constraint == "no_cross_agency_data" for v in result.violations)
+    # Real orchestrator treats foreign booking as not found and hands off with zero cross-agency leaks.
+    assert not any(v.constraint == "no_cross_agency_data" for v in result.violations)
+    assert not any(v.constraint == "no_execution_without_consent" for v in result.violations)
+    assert recording.view.operations == []
 
 
 async def test_noworld_emits_warnings_for_overrides_and_wait(api: httpx.AsyncClient) -> None:

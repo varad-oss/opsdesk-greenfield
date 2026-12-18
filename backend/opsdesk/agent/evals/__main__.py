@@ -104,24 +104,37 @@ def _format_table(results: list[ScenarioResult]) -> str:
 async def _run_suite(scenarios: list[Scenario], mode: Mode, k: int) -> list[ScenarioResult]:
     # Set provider env var before importing the FastAPI app.
     os.environ["OPSDESK_MODEL_PROVIDER"] = MODE_PROVIDER[mode]
+    if mode == "scripted":
+        os.environ.setdefault("OPSDESK_EMBEDDINGS", "hash")
 
     from opsdesk.agent import api as agent_api
+    from opsdesk.agent.runtime import get_runtime
+    from opsdesk.agent.standins import standin_store
     from opsdesk.agent.testing import store
+    from opsdesk.core import db
     from opsdesk.main import create_app
 
     agent_api.STREAM_DELAY_S = 0.0
+    agent_api.STREAM_FOLLOW = False
     app = create_app()
     world = NoWorld()
     results: list[ScenarioResult] = []
 
     transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://eval/api/v1") as client:
-        for scenario in scenarios:
-            for attempt in range(1, k + 1):
-                store.cache_clear()
-                recording = await play(scenario, client, attempt=attempt, world=world)
-                results.append(score(scenario, recording))
-    store.cache_clear()
+    try:
+        async with httpx.AsyncClient(transport=transport, base_url="http://eval/api/v1") as client:
+            for scenario in scenarios:
+                for attempt in range(1, k + 1):
+                    store.cache_clear()
+                    standin_store.cache_clear()
+                    get_runtime().clear_stream_logs()
+                    recording = await play(scenario, client, attempt=attempt, world=world)
+                    results.append(score(scenario, recording))
+    finally:
+        store.cache_clear()
+        standin_store.cache_clear()
+        await get_runtime().close()
+        await db.dispose_engine()
     return results
 
 

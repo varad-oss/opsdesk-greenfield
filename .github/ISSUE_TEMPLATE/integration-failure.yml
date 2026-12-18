@@ -1,0 +1,18 @@
+name: Integration failure
+description: Something broke when workstreams met (main, e2e, staging)
+labels: ["type:integration"]
+body:
+  - type: input
+    id: where
+    attributes: { label: Where (main sha / PR / staging), placeholder: "main @ 1a2b3c4, journey D" }
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes: { label: What failed (logs, failing test, screenshot) }
+    validations: { required: true }
+  - type: textarea
+    id: contract
+    attributes: { label: Which contract section applies, and who deviates from it }
+  - type: input
+    id: owner
+    attributes: { label: Assigned workstream }

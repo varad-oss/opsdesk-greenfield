@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Blocks pushes to main and to other workstreams' branches.
+# Enable once per clone:  git config core.hooksPath scripts/git-hooks && git config opsdesk.workstream <agent-core|ops-platform|travel-domain>
+ws="$(git config --get opsdesk.workstream || true)"
+if [ -z "$ws" ]; then
+  echo "pre-push: set your workstream first: git config opsdesk.workstream <agent-core|ops-platform|travel-domain>" >&2
+  exit 1
+fi
+while read -r _local_ref _local_sha remote_ref _remote_sha; do
+  case "$remote_ref" in refs/tags/*) continue ;; esac
+  branch="${remote_ref#refs/heads/}"
+  if [ "$branch" = "main" ]; then
+    if [ "${OPSDESK_BOOTSTRAP:-0}" = "1" ] && [ "$ws" = "ops-platform" ]; then continue; fi
+    echo "pre-push: never push to main — open a PR from pr/$ws/<slug> (05 §6.4)." >&2
+    exit 1
+  fi
+  case "$branch" in
+    "feature/$ws"|"pr/$ws/"*) ;;
+    fix/*|revert/*)
+      [ "$ws" = "ops-platform" ] || { echo "pre-push: fix/ and revert/ branches belong to the Integration Owner (M2)." >&2; exit 1; } ;;
+    *)
+      echo "pre-push: refusing to push '$branch' from workstream '$ws'. Your branches: feature/$ws, pr/$ws/<slug>." >&2
+      exit 1 ;;
+  esac
+done
+exit 0

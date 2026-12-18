@@ -1,0 +1,67 @@
+# Directory ownership — mirrors planning/opsdesk/parallel-development/01_SHARED_ENGINEERING_CONTRACTS.md §1.
+# scripts/bootstrap_github.sh replaces @M1_LOGIN, @M2_LOGIN, @M3_LOGIN with real GitHub logins.
+# Later lines win. Default owner: M2 (Ops Platform / Integration Owner).
+*                                         @M2_LOGIN
+
+# M1 — Agent Core
+/backend/opsdesk/ai/                      @M1_LOGIN
+/backend/opsdesk/agent/                   @M1_LOGIN
+/backend/migrations/versions/agent/       @M1_LOGIN
+/backend/tests/ai/                        @M1_LOGIN
+/backend/tests/agent/                     @M1_LOGIN
+/backend/tests/integration/agent-core/    @M1_LOGIN
+/evals/                                   @M1_LOGIN
+/web/src/features/assist/                 @M1_LOGIN
+/web/src/api/generated/agent.ts           @M1_LOGIN
+/web/src/api/generated/agent-stream.ts    @M1_LOGIN
+/web/src/api/fixtures/agent/              @M1_LOGIN
+/contracts/openapi/agent.json             @M1_LOGIN
+/contracts/events/agent.json              @M1_LOGIN
+/contracts/tools/agent.json               @M1_LOGIN
+/e2e/agent/                               @M1_LOGIN
+/planning/status/M1.md                    @M1_LOGIN
+
+# M3 — Travel Domain
+/backend/opsdesk/travel/                  @M3_LOGIN
+/backend/opsdesk/transactions/            @M3_LOGIN
+/backend/opsdesk/supply/                  @M3_LOGIN
+/backend/opsdesk/knowledge/               @M3_LOGIN
+/backend/opsdesk/documents/               @M3_LOGIN
+/backend/opsdesk/seed/                    @M3_LOGIN
+/backend/migrations/versions/travel/      @M3_LOGIN
+/backend/migrations/versions/transactions/ @M3_LOGIN
+/backend/migrations/versions/supply/      @M3_LOGIN
+/backend/migrations/versions/knowledge/   @M3_LOGIN
+/backend/migrations/versions/documents/   @M3_LOGIN
+/backend/tests/travel/                    @M3_LOGIN
+/backend/tests/transactions/              @M3_LOGIN
+/backend/tests/supply/                    @M3_LOGIN
+/backend/tests/knowledge/                 @M3_LOGIN
+/backend/tests/documents/                 @M3_LOGIN
+/backend/tests/seed/                      @M3_LOGIN
+/backend/tests/integration/travel-domain/ @M3_LOGIN
+/web/src/features/travel/                 @M3_LOGIN
+/web/src/api/generated/travel.ts          @M3_LOGIN
+/web/src/api/generated/transactions.ts    @M3_LOGIN
+/web/src/api/generated/supply.ts          @M3_LOGIN
+/web/src/api/generated/knowledge.ts       @M3_LOGIN
+/web/src/api/generated/documents.ts       @M3_LOGIN
+/web/src/api/generated/seed.ts            @M3_LOGIN
+/web/src/api/fixtures/travel/             @M3_LOGIN
+/contracts/openapi/travel.json            @M3_LOGIN
+/contracts/openapi/transactions.json      @M3_LOGIN
+/contracts/openapi/supply.json            @M3_LOGIN
+/contracts/openapi/knowledge.json         @M3_LOGIN
+/contracts/openapi/documents.json         @M3_LOGIN
+/contracts/openapi/seed.json              @M3_LOGIN
+/contracts/events/travel.json             @M3_LOGIN
+/contracts/events/transactions.json       @M3_LOGIN
+/contracts/events/supply.json             @M3_LOGIN
+/contracts/events/documents.json          @M3_LOGIN
+/contracts/tools/travel.json              @M3_LOGIN
+/contracts/tools/transactions.json        @M3_LOGIN
+/contracts/tools/supply.json              @M3_LOGIN
+/contracts/tools/knowledge.json           @M3_LOGIN
+/contracts/tools/documents.json           @M3_LOGIN
+/e2e/travel/                              @M3_LOGIN
+/planning/status/M3.md                    @M3_LOGIN

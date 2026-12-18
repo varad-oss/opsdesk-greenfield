@@ -1,0 +1,22 @@
+name: Task
+description: A backlog item for one workstream
+labels: ["type:feature"]
+body:
+  - type: dropdown
+    id: ws
+    attributes: { label: Workstream, options: ["M1 agent-core", "M2 ops-platform", "M3 travel-domain"] }
+    validations: { required: true }
+  - type: input
+    id: backlog_id
+    attributes: { label: Backlog ID, placeholder: "e.g. M3-07" }
+  - type: textarea
+    id: goal
+    attributes: { label: Goal and scope }
+    validations: { required: true }
+  - type: textarea
+    id: acceptance
+    attributes: { label: Acceptance criteria, value: "- [ ] " }
+    validations: { required: true }
+  - type: textarea
+    id: deps
+    attributes: { label: Dependencies, placeholder: "Depends on #… / none" }

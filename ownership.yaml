@@ -1,0 +1,73 @@
+# Machine-readable ownership for scripts/check_ownership.py. Mirrors contract §1.
+# A PR from workstream W may change W's paths. ops-platform owns everything not owned by another workstream.
+# Anyone may ADD new files under shared_new_files (never modify or delete another machine's file there).
+workstreams:
+  agent-core:
+    paths:
+      - backend/opsdesk/ai/**
+      - backend/opsdesk/agent/**
+      - backend/migrations/versions/agent/**
+      - backend/tests/ai/**
+      - backend/tests/agent/**
+      - backend/tests/integration/agent-core/**
+      - evals/**
+      - web/src/features/assist/**
+      - web/src/api/generated/agent.ts
+      - web/src/api/generated/agent-stream.ts
+      - web/src/api/fixtures/agent/**
+      - contracts/openapi/agent.json
+      - contracts/events/agent.json
+      - contracts/tools/agent.json
+      - e2e/agent/**
+      - planning/status/M1.md
+  travel-domain:
+    paths:
+      - backend/opsdesk/travel/**
+      - backend/opsdesk/transactions/**
+      - backend/opsdesk/supply/**
+      - backend/opsdesk/knowledge/**
+      - backend/opsdesk/documents/**
+      - backend/opsdesk/seed/**
+      - backend/migrations/versions/travel/**
+      - backend/migrations/versions/transactions/**
+      - backend/migrations/versions/supply/**
+      - backend/migrations/versions/knowledge/**
+      - backend/migrations/versions/documents/**
+      - backend/tests/travel/**
+      - backend/tests/transactions/**
+      - backend/tests/supply/**
+      - backend/tests/knowledge/**
+      - backend/tests/documents/**
+      - backend/tests/seed/**
+      - backend/tests/integration/travel-domain/**
+      - web/src/features/travel/**
+      - web/src/api/generated/travel.ts
+      - web/src/api/generated/transactions.ts
+      - web/src/api/generated/supply.ts
+      - web/src/api/generated/knowledge.ts
+      - web/src/api/generated/documents.ts
+      - web/src/api/generated/seed.ts
+      - web/src/api/fixtures/travel/**
+      - contracts/openapi/travel.json
+      - contracts/openapi/transactions.json
+      - contracts/openapi/supply.json
+      - contracts/openapi/knowledge.json
+      - contracts/openapi/documents.json
+      - contracts/openapi/seed.json
+      - contracts/events/travel.json
+      - contracts/events/transactions.json
+      - contracts/events/supply.json
+      - contracts/events/documents.json
+      - contracts/tools/travel.json
+      - contracts/tools/transactions.json
+      - contracts/tools/supply.json
+      - contracts/tools/knowledge.json
+      - contracts/tools/documents.json
+      - e2e/travel/**
+      - planning/status/M3.md
+  ops-platform:
+    default: true
+shared_new_files:
+  - docs/adr/**
+  - contracts/changes/**
+integration_owner_branch_prefixes: ["fix/", "revert/"]

@@ -1,0 +1,13 @@
+# One term per line (case-insensitive). The check fails if a PR adds a line containing any term
+# outside planning/, docs/adr/, .github/, CLAUDE.md, README.md and these scripts.
+# Names of team projects that must never be referenced or imported by OpsDesk code:
+trustdesk
+agentwal
+ai-finance-controller
+ai_finance_controller
+github.com/varad-oss/opsdesk.git
+varad-oss/opsdesk/
+# Distinctive identifiers from the old prototype (extend when you notice others):
+REQUESTER_BOOKING_FIELDS
+public_proof
+scope_tickets

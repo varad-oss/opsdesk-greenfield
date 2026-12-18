@@ -1,0 +1,21 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git push --force-with-lease:*)",
+      "Bash(git push origin main:*)",
+      "Bash(git push origin HEAD:main:*)",
+      "Bash(git push origin HEAD:refs/heads/main:*)",
+      "Bash(git rebase:*)",
+      "Bash(git reset --hard origin/main:*)",
+      "Bash(git branch -D feature/:*)",
+      "Bash(git push origin --delete feature/:*)",
+      "Bash(gh repo delete:*)",
+      "Bash(gh pr merge --admin:*)",
+      "Bash(gh pr merge --auto:*)",
+      "Read(./.env)",
+      "Read(./.env.*)"
+    ]
+  }
+}

@@ -1,0 +1,26 @@
+name: Contract change request (CCR)
+description: Breaking change to an API, DTO, event, tool, state machine or shared file
+labels: ["type:contract-change"]
+body:
+  - type: input
+    id: owner
+    attributes: { label: Owning workstream and module, placeholder: "M3 transactions" }
+    validations: { required: true }
+  - type: textarea
+    id: change
+    attributes: { label: Exact change (before → after) }
+    validations: { required: true }
+  - type: textarea
+    id: why
+    attributes: { label: Why it is needed }
+    validations: { required: true }
+  - type: textarea
+    id: consumers
+    attributes: { label: Affected consumers (machines, files, tests) }
+    validations: { required: true }
+  - type: textarea
+    id: migration
+    attributes: { label: Migration plan (old shape kept until…) }
+    validations: { required: true }
+  - type: markdown
+    attributes: { value: "Consumers reply `ack` within 2 working hours; otherwise the Integration Owner decides. After I2 only IO-approved bug fixes are allowed." }

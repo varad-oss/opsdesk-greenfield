@@ -1,0 +1,49 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+
+/* Design tokens. Feature code uses these names, never raw palette colours. */
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --color-canvas: oklch(0.975 0.004 200);
+  --color-surface: oklch(1 0 0);
+  --color-sunken: oklch(0.955 0.006 200);
+  --color-line: oklch(0.895 0.008 200);
+  --color-ink: oklch(0.24 0.025 210);
+  --color-muted: oklch(0.48 0.02 210);
+
+  --color-accent: oklch(0.43 0.075 197);
+  --color-accent-strong: oklch(0.36 0.065 197);
+  --color-accent-soft: oklch(0.945 0.025 197);
+
+  --color-ok: oklch(0.45 0.1 155);
+  --color-ok-soft: oklch(0.95 0.035 155);
+  --color-warn: oklch(0.47 0.1 65);
+  --color-warn-soft: oklch(0.955 0.05 85);
+  --color-danger: oklch(0.49 0.17 27);
+  --color-danger-soft: oklch(0.955 0.025 27);
+}
+
+@layer base {
+  html {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-size: 15px;
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

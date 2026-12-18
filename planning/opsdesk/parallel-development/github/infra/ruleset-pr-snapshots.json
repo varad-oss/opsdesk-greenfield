@@ -1,0 +1,7 @@
+{
+  "name": "pr-snapshot-branches",
+  "target": "branch",
+  "enforcement": "active",
+  "conditions": { "ref_name": { "include": ["refs/heads/pr/**"], "exclude": [] } },
+  "rules": [ { "type": "non_fast_forward" } ]
+}

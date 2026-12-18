@@ -1,0 +1,11 @@
+{
+  "components": {
+    "schemas": {}
+  },
+  "info": {
+    "title": "OpsDesk API: seed",
+    "version": "1"
+  },
+  "openapi": "3.1.0",
+  "paths": {}
+}

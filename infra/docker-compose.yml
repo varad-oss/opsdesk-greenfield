@@ -1,0 +1,19 @@
+name: opsdesk
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: opsdesk_owner
+      POSTGRES_PASSWORD: opsdesk_owner
+      POSTGRES_DB: opsdesk
+    ports: ["127.0.0.1:5432:5432"]
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U opsdesk_owner -d opsdesk"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+volumes:
+  db-data:

@@ -1,7 +1,29 @@
 import { http, HttpResponse } from 'msw'
 import { DEMO_PASSWORD, DEMO_USERS, toPrincipal } from './demo-users'
 
+const AGENCIES = [
+  ['agy_mns', 'MNS', 'Monsoon Trails', 'Mumbai', 'IN', 'india', 'Asia/Kolkata'],
+  ['agy_bnr', 'BNR', 'Banyan Route Travels', 'Bengaluru', 'IN', 'india', 'Asia/Kolkata'],
+  ['agy_flc', 'FLC', 'Falcon Crest Tours', 'Dubai', 'AE', 'middle_east', 'Asia/Dubai'],
+  ['agy_mrl', 'MRL', 'Merlion Path Holidays', 'Singapore', 'SG', 'southeast_asia', 'Asia/Singapore'],
+].map(([id, code, name, city, country, home_region, timezone]) => ({ id, code, name, city, country, home_region, timezone }))
+
 export const handlers = [
+  http.get('*/api/v1/agencies', () => HttpResponse.json({ items: AGENCIES, next_cursor: null })),
+  http.get('*/api/v1/users', () =>
+    HttpResponse.json({
+      items: DEMO_USERS.map(({ id, email, name, role, region }) => ({
+        id,
+        email,
+        display_name: name,
+        role,
+        region: region ?? null,
+        skills: [],
+        is_active: true,
+      })),
+      next_cursor: null,
+    }),
+  ),
   http.post('*/api/v1/auth/login', async ({ request }) => {
     const { email, password } = (await request.json()) as { email: string; password: string }
     const user = DEMO_USERS.find((u) => u.email === email)

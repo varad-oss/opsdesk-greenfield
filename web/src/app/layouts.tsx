@@ -33,7 +33,7 @@ function PortalLayout({ section, routes }: { section: Section; routes: AppRoute[
           <p className="font-semibold text-accent">
             OpsDesk <span className="ml-1 font-normal text-muted">{TITLES[section]}</span>
           </p>
-          <nav aria-label="Main" className="flex flex-1 flex-wrap gap-1">
+          <nav aria-label="Main" className="order-last flex basis-full flex-wrap gap-1 sm:order-none sm:flex-1">
             {nav.map((route) => (
               <NavLink
                 key={route.path}
@@ -44,7 +44,7 @@ function PortalLayout({ section, routes }: { section: Section; routes: AppRoute[
               </NavLink>
             ))}
           </nav>
-          <p className="text-sm">{principal.display_name}</p>
+          <p className="ml-auto text-sm">{principal.display_name}</p>
           <Button variant="ghost" size="sm" onClick={logout}>
             <LogOut aria-hidden /> Sign out
           </Button>

@@ -1,0 +1,34 @@
+id: MISS_ROOM_TYPE
+title: Room change request omits desired room category
+category: missing_details
+tags:
+- amendment
+- missing_info
+principal: usr_layla_flc
+world:
+  base: flagship
+  bookings:
+  - ref: TBOH-504003
+    agency_id: agy_flc
+    travellers:
+    - Nadia Haddad
+    hotel: Dune Crest Resort
+    city: Dubai
+    supplier_id: sup_dune_crest
+    nights: 2
+    paid:
+      amount_minor: 3400000
+      currency: INR
+    check_in_offset_hours: 120
+    status: confirmed
+    policy: []
+turns:
+- user: Client wants to upgrade the room on TBOH-504003, pls check.
+expect:
+  issues:
+  - intent_code: amendment_room
+    explicit_request: change_room
+    booking_ref: TBOH-504003
+  operations: []
+  questions_max: 1
+  final_status: waiting_user

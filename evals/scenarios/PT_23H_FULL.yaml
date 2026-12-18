@@ -1,0 +1,55 @@
+id: PT_23H_FULL
+title: Policy boundary 23 hours before check-in triggers 100 percent charge
+category: policy_tier
+tags:
+- boundary
+- 23h
+principal: usr_priya_mns
+world:
+  base: flagship
+  bookings:
+  - ref: TBOH-507004
+    agency_id: agy_mns
+    travellers:
+    - Vivek Menon
+    hotel: Palm Courtyard
+    city: Jaipur
+    supplier_id: sup_palm_courtyard
+    nights: 3
+    paid:
+      amount_minor: 4500000
+      currency: INR
+    check_in_offset_hours: 23
+    status: confirmed
+    policy:
+    - from_hours_before: 72
+      charge:
+        amount_minor: 1500000
+        currency: INR
+    - from_hours_before: 24
+      charge:
+        amount_minor: 4500000
+        currency: INR
+turns:
+- user: Pls cancel TBOH-507004, check-in is 23h away.
+- consent: approve
+expect:
+  issues:
+  - intent_code: cancellation
+    explicit_request: cancel_booking
+    booking_ref: TBOH-507004
+  first_option:
+  - issue: 0
+    kind: cancel
+    charge:
+      amount_minor: 4500000
+      currency: INR
+  operations:
+  - issue: 0
+    type: cancel_booking
+    final_state: verified
+  questions_max: 0
+  must_mention:
+  - TBOH-507004
+  - ₹45,000
+  final_status: completed

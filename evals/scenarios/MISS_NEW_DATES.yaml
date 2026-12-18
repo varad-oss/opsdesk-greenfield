@@ -1,0 +1,45 @@
+id: MISS_NEW_DATES
+title: Date change request omits target dates; agent asks only for new dates
+category: missing_details
+tags:
+- amendment
+- missing_info
+principal: usr_priya_mns
+world:
+  base: flagship
+  bookings:
+  - ref: TBOH-504001
+    agency_id: agy_mns
+    travellers:
+    - Manish Tiwari
+    hotel: Blue Horizon Hotel
+    city: Doha
+    supplier_id: sup_blue_horizon
+    nights: 3
+    paid:
+      amount_minor: 3300000
+      currency: INR
+    check_in_offset_hours: 192
+    status: confirmed
+    policy:
+    - from_hours_before: 72
+      charge:
+        amount_minor: 1100000
+        currency: INR
+turns:
+- user: Hi pls change the check-in dates for TBOH-504001, client wants to travel later.
+- answer: Move check-in 3 days later for the same 3 nights.
+- consent: approve
+expect:
+  issues:
+  - intent_code: amendment_dates
+    explicit_request: change_dates
+    booking_ref: TBOH-504001
+  operations:
+  - issue: 0
+    type: change_dates
+    final_state: verified
+  questions_max: 1
+  must_mention:
+  - TBOH-504001
+  final_status: completed

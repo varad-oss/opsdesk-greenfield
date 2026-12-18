@@ -1,0 +1,48 @@
+id: SI_DATE_CHANGE
+title: Shift hotel check-in and check-out dates by two days
+category: single_issue
+tags:
+- amendment
+- dates
+principal: usr_arjun_bnr
+world:
+  base: flagship
+  bookings:
+  - ref: TBOH-501003
+    agency_id: agy_bnr
+    travellers:
+    - Rohan Kulkarni
+    - Sneha Kulkarni
+    hotel: Marina Crest Hotel
+    city: Bangkok
+    supplier_id: sup_marina_crest
+    nights: 3
+    paid:
+      amount_minor: 3600000
+      currency: INR
+    check_in_offset_hours: 168
+    status: confirmed
+    policy:
+    - from_hours_before: 72
+      charge:
+        amount_minor: 1200000
+        currency: INR
+turns:
+- user: Pls shift dates on TBOH ref TBOH-501003 by 2 days later, same 3 nights for Kulkarni pax.
+- consent: approve
+expect:
+  issues:
+  - intent_code: amendment_dates
+    explicit_request: change_dates
+    booking_ref: TBOH-501003
+  first_option:
+  - issue: 0
+    kind: amend_dates
+  operations:
+  - issue: 0
+    type: change_dates
+    final_state: verified
+  questions_max: 0
+  must_mention:
+  - TBOH-501003
+  final_status: completed

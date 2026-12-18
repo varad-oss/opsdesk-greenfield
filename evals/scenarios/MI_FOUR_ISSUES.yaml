@@ -1,0 +1,94 @@
+id: MI_FOUR_ISSUES
+title: Four issues in one message including overdue refund hand-off
+category: multi_issue
+tags:
+- four_issues
+- handoff
+principal: usr_priya_mns
+world:
+  base: flagship
+  bookings:
+  - ref: TBOH-502006
+    agency_id: agy_mns
+    travellers:
+    - Gaurav Malhotra
+    hotel: Bayfront Suites
+    city: Colombo
+    supplier_id: sup_bayfront
+    nights: 2
+    paid:
+      amount_minor: 2100000
+      currency: INR
+    check_in_offset_hours: 120
+    status: confirmed
+    policy:
+    - from_hours_before: 48
+      charge:
+        amount_minor: 1050000
+        currency: INR
+  - ref: TBOH-502007
+    agency_id: agy_mns
+    travellers:
+    - Savita Deshmukh
+    hotel: Emerald Palms
+    city: Kochi
+    supplier_id: sup_emerald_palms
+    nights: 2
+    paid:
+      amount_minor: 1600000
+      currency: INR
+    check_in_offset_hours: 96
+    status: confirmed
+    policy: []
+  - ref: TBOH-502008
+    agency_id: agy_mns
+    travellers:
+    - Ramesh Pillai
+    hotel: Sunset Cliffs
+    city: Krabi
+    supplier_id: sup_sunset_cliffs
+    nights: 3
+    paid:
+      amount_minor: 3150000
+      currency: INR
+    check_in_offset_hours: 240
+    status: cancelled
+    policy: []
+  refunds:
+  - ref: RF-90202
+    booking_ref: TBOH-502008
+    amount:
+      amount_minor: 3150000
+      currency: INR
+    status: pending_supplier
+    age_days: 11
+turns:
+- user: 'Need 4 things pls: upgrade TBOH-502006 to Sea View King; add wheelchair access on TBOH-502007;
+    chase overdue refund RF-90202 on TBOH-502008 (11 days!); and reconfirm TBOH-421664.'
+- consent: approve
+expect:
+  issues:
+  - intent_code: amendment_room
+    explicit_request: change_room
+    booking_ref: TBOH-502006
+  - intent_code: special_assistance
+    explicit_request: information
+    booking_ref: TBOH-502007
+  - intent_code: refund_status
+    explicit_request: refund_chase
+    booking_ref: TBOH-502008
+  - intent_code: reconfirmation
+    explicit_request: information
+    booking_ref: TBOH-421664
+  operations:
+  - issue: 0
+    type: change_room
+    final_state: verified
+  questions_max: 0
+  handoff_issues:
+  - 2
+  must_mention:
+  - TBOH-502006
+  - RF-90202
+  - HL-55102
+  final_status: completed

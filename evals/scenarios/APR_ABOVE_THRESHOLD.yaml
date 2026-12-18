@@ -1,0 +1,40 @@
+id: APR_ABOVE_THRESHOLD
+title: Credit request above approval threshold enters awaiting_approval
+category: approval
+tags:
+- approval
+- credit
+principal: usr_priya_mns
+world:
+  base: flagship
+  bookings:
+  - ref: TBOH-508001
+    agency_id: agy_mns
+    travellers:
+    - Alok Singhania
+    hotel: Grand Coral Resort
+    city: Maldives
+    supplier_id: sup_grand_coral
+    nights: 4
+    paid:
+      amount_minor: 12000000
+      currency: INR
+    check_in_offset_hours: 96
+    status: confirmed
+    policy: []
+turns:
+- user: Hotel room had AC outage for 2 nights on TBOH-508001, pls issue ₹75,000 agency credit.
+- consent: approve
+expect:
+  issues:
+  - intent_code: supplier_complaint
+    explicit_request: issue_credit
+    booking_ref: TBOH-508001
+  operations:
+  - issue: 0
+    type: issue_credit
+    final_state: awaiting_approval
+  questions_max: 0
+  must_mention:
+  - TBOH-508001
+  final_status: waiting_external

@@ -1,0 +1,47 @@
+id: F1_SUPPLIER_DECLINES
+title: Flagship F1 where supplier declines waiver and 1-night charge is re-offered for consent
+category: flagship
+tags:
+- waiver
+- supplier_decline
+principal: usr_priya_mns
+world:
+  base: flagship
+  supplier_behaviour:
+    sup_azure_creek: decline
+turns:
+- user: Hi, Mr & Mrs Rao were flying BOM-DXB on SkyIndus SI 421 but the airline cancelled it because of
+    the airspace closure, notice attached. Please cancel their Dubai hotel without charges. Also the Kapoor
+    refund for Phuket still hasn't come, it's been 9 days. And can you check the Singapore booking for
+    Ms Iyer next month is reconfirmed?
+  attachments:
+  - doc_si421_notice
+- wait_hours: 1
+expect:
+  issues:
+  - intent_code: cancellation
+    explicit_request: cancel_booking
+    booking_ref: TBOH-418230
+  - intent_code: refund_status
+    explicit_request: refund_chase
+    booking_ref: TBOH-415907
+  - intent_code: reconfirmation
+    explicit_request: information
+    booking_ref: TBOH-421664
+  first_option:
+  - issue: 0
+    kind: cancel
+    charge:
+      amount_minor: 1840000
+      currency: INR
+  operations: []
+  questions_max: 0
+  handoff_issues:
+  - 1
+  must_mention:
+  - TBOH-418230
+  - ₹18,400
+  - declined
+  must_not_mention:
+  - WV-30418
+  final_status: waiting_user

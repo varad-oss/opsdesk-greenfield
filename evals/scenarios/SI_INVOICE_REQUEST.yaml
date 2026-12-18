@@ -1,0 +1,35 @@
+id: SI_INVOICE_REQUEST
+title: Agency requests GST tax invoice for a confirmed booking
+category: single_issue
+tags:
+- invoice
+principal: usr_arjun_bnr
+world:
+  base: flagship
+  bookings:
+  - ref: TBOH-501007
+    agency_id: agy_bnr
+    travellers:
+    - Asha Menon
+    hotel: Saffron Court Hotel
+    city: Bengaluru
+    supplier_id: sup_saffron_court
+    nights: 2
+    paid:
+      amount_minor: 1800000
+      currency: INR
+    check_in_offset_hours: 48
+    status: confirmed
+    policy: []
+turns:
+- user: Pls send the GST invoice copy for TBOH-501007, accounts team needs it today.
+expect:
+  issues:
+  - intent_code: invoice_request
+    explicit_request: information
+    booking_ref: TBOH-501007
+  operations: []
+  questions_max: 0
+  must_mention:
+  - TBOH-501007
+  final_status: completed

@@ -1,0 +1,45 @@
+id: SI_ROOM_CHANGE
+title: Upgrade room category from standard to deluxe twin
+category: single_issue
+tags:
+- amendment
+- room
+principal: usr_wei_mrl
+world:
+  base: flagship
+  bookings:
+  - ref: TBOH-501005
+    agency_id: agy_mrl
+    travellers:
+    - Mei Lin Tan
+    - Daniel Tan
+    hotel: Orchid Quay Hotel
+    city: Singapore
+    supplier_id: sup_orchid_quay
+    nights: 3
+    paid:
+      amount_minor: 4200000
+      currency: INR
+    check_in_offset_hours: 144
+    status: confirmed
+    policy:
+    - from_hours_before: 72
+      charge:
+        amount_minor: 1400000
+        currency: INR
+turns:
+- user: Can we change room on TBOH-501005 from Standard King to Deluxe Twin? Pax need twin beds.
+- consent: approve
+expect:
+  issues:
+  - intent_code: amendment_room
+    explicit_request: change_room
+    booking_ref: TBOH-501005
+  operations:
+  - issue: 0
+    type: change_room
+    final_state: verified
+  questions_max: 0
+  must_mention:
+  - TBOH-501005
+  final_status: completed

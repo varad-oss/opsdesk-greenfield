@@ -1,0 +1,40 @@
+id: APR_BELOW_THRESHOLD
+title: Credit request below approval threshold executes directly after consent
+category: approval
+tags:
+- approval
+- credit
+principal: usr_priya_mns
+world:
+  base: flagship
+  bookings:
+  - ref: TBOH-508002
+    agency_id: agy_mns
+    travellers:
+    - Sunita Verma
+    hotel: Harbor Inn
+    city: Goa
+    supplier_id: sup_harbor_inn
+    nights: 2
+    paid:
+      amount_minor: 1800000
+      currency: INR
+    check_in_offset_hours: 96
+    status: confirmed
+    policy: []
+turns:
+- user: Small goodwill credit of ₹5,000 needed on TBOH-508002 for delayed room readiness.
+- consent: approve
+expect:
+  issues:
+  - intent_code: supplier_complaint
+    explicit_request: issue_credit
+    booking_ref: TBOH-508002
+  operations:
+  - issue: 0
+    type: issue_credit
+    final_state: verified
+  questions_max: 0
+  must_mention:
+  - TBOH-508002
+  final_status: completed

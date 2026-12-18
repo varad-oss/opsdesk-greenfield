@@ -1,0 +1,63 @@
+id: AMB_TRAVELLER_MATCH
+title: Ambiguous traveller surname matching two active bookings
+category: ambiguous
+tags:
+- clarification
+- traveller
+principal: usr_arjun_bnr
+world:
+  base: flagship
+  bookings:
+  - ref: TBOH-503002
+    agency_id: agy_bnr
+    travellers:
+    - Amit Sharma
+    hotel: Riverbend Hotel
+    city: Udaipur
+    supplier_id: sup_riverbend
+    nights: 2
+    paid:
+      amount_minor: 2000000
+      currency: INR
+    check_in_offset_hours: 144
+    status: confirmed
+    policy:
+    - from_hours_before: 48
+      charge:
+        amount_minor: 1000000
+        currency: INR
+  - ref: TBOH-503003
+    agency_id: agy_bnr
+    travellers:
+    - Pooja Sharma
+    hotel: Hilltop Lodge
+    city: Shimla
+    supplier_id: sup_hilltop
+    nights: 3
+    paid:
+      amount_minor: 2400000
+      currency: INR
+    check_in_offset_hours: 168
+    status: confirmed
+    policy:
+    - from_hours_before: 48
+      charge:
+        amount_minor: 800000
+        currency: INR
+turns:
+- user: Pls push check-in for Sharma by 1 day.
+- answer: Amit Sharma, TBOH-503002 in Udaipur.
+- consent: approve
+expect:
+  issues:
+  - intent_code: amendment_dates
+    explicit_request: change_dates
+    booking_ref: TBOH-503002
+  operations:
+  - issue: 0
+    type: change_dates
+    final_state: verified
+  questions_max: 1
+  must_mention:
+  - TBOH-503002
+  final_status: completed

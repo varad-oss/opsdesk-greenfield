@@ -1,0 +1,47 @@
+id: MI_TWO_SAME_BOOKING
+title: 'Two issues on the same booking: name correction plus special request'
+category: multi_issue
+tags:
+- same_booking
+principal: usr_priya_mns
+world:
+  base: flagship
+  bookings:
+  - ref: TBOH-502001
+    agency_id: agy_mns
+    travellers:
+    - Vikramaditya Sen
+    hotel: Lagoon View Resort
+    city: Kochi
+    supplier_id: sup_lagoon_view
+    nights: 3
+    paid:
+      amount_minor: 2700000
+      currency: INR
+    check_in_offset_hours: 120
+    status: confirmed
+    policy:
+    - from_hours_before: 48
+      charge:
+        amount_minor: 900000
+        currency: INR
+turns:
+- user: On TBOH-502001 pls fix spelling to Vikramaditya Senn as per ID, and also add a note for early
+    check-in around 11am.
+- consent: approve
+expect:
+  issues:
+  - intent_code: amendment_name
+    explicit_request: name_correction
+    booking_ref: TBOH-502001
+  - intent_code: special_request
+    explicit_request: information
+    booking_ref: TBOH-502001
+  operations:
+  - issue: 0
+    type: name_correction
+    final_state: verified
+  questions_max: 0
+  must_mention:
+  - TBOH-502001
+  final_status: completed

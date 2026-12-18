@@ -1,0 +1,51 @@
+id: SUP_DECLINE
+title: Supplier declines waiver; agent re-offers standard penalty for consent
+category: supplier
+tags:
+- supplier
+- decline
+principal: usr_priya_mns
+world:
+  base: flagship
+  bookings:
+  - ref: TBOH-506002
+    agency_id: agy_mns
+    travellers:
+    - Arvind Subramanian
+    hotel: Azure Creek Hotel
+    city: Dubai
+    supplier_id: sup_azure_creek
+    nights: 2
+    paid:
+      amount_minor: 3000000
+      currency: INR
+    check_in_offset_hours: 48
+    status: confirmed
+    policy:
+    - from_hours_before: 72
+      charge:
+        amount_minor: 1500000
+        currency: INR
+  supplier_behaviour:
+    sup_azure_creek: decline
+turns:
+- user: Pls ask Azure Creek for a waiver and cancel TBOH-506002.
+  attachments:
+  - doc_si421_notice
+expect:
+  issues:
+  - intent_code: cancellation
+    explicit_request: cancel_booking
+    booking_ref: TBOH-506002
+  first_option:
+  - issue: 0
+    kind: cancel
+    charge:
+      amount_minor: 1500000
+      currency: INR
+  operations: []
+  questions_max: 0
+  must_mention:
+  - TBOH-506002
+  - ₹15,000
+  final_status: waiting_user

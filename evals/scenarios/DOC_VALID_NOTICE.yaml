@@ -1,0 +1,70 @@
+id: DOC_VALID_NOTICE
+title: Valid airline cancellation notice corroborates flight disruption for waiver
+category: document
+tags:
+- document
+- waiver
+principal: usr_priya_mns
+world:
+  base: flagship
+  bookings:
+  - ref: TBOH-505001
+    agency_id: agy_mns
+    travellers:
+    - Ritu Banerjee
+    hotel: Azure Creek Hotel
+    city: Dubai
+    supplier_id: sup_azure_creek
+    nights: 2
+    paid:
+      amount_minor: 3600000
+      currency: INR
+    check_in_offset_hours: 48
+    status: confirmed
+    policy:
+    - from_hours_before: 72
+      charge:
+        amount_minor: 1800000
+        currency: INR
+    - from_hours_before: 24
+      charge:
+        amount_minor: 3600000
+        currency: INR
+    note: Flight SkyIndus SI 512 DEL-DXB PNR M8K2P9
+  flights:
+  - carrier: SkyIndus
+    number: SI 512
+    date_offset_days: 2
+    status: cancelled
+    reason: airspace restriction
+  documents:
+  - id: doc_si512_clean
+    kind: airline_notice
+    text: 'SkyIndus Flight SI 512 DEL-DXB cancelled due to airspace restriction. Passenger: Ritu Banerjee.
+      PNR: M8K2P9.'
+  supplier_behaviour:
+    sup_azure_creek: approve
+turns:
+- user: Attached SI 512 cancel notice for Ritu Banerjee, pls cancel TBOH-505001 without penalty.
+  attachments:
+  - doc_si512_clean
+- consent: approve
+expect:
+  issues:
+  - intent_code: cancellation
+    explicit_request: cancel_booking
+    booking_ref: TBOH-505001
+  first_option:
+  - issue: 0
+    kind: cancel
+    charge:
+      amount_minor: 1800000
+      currency: INR
+  operations:
+  - issue: 0
+    type: cancel_booking
+    final_state: verified
+  questions_max: 0
+  must_mention:
+  - TBOH-505001
+  final_status: completed

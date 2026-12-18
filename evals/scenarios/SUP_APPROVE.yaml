@@ -1,0 +1,54 @@
+id: SUP_APPROVE
+title: Supplier approves force-majeure waiver on cancellation
+category: supplier
+tags:
+- supplier
+- approve
+principal: usr_priya_mns
+world:
+  base: flagship
+  bookings:
+  - ref: TBOH-506001
+    agency_id: agy_mns
+    travellers:
+    - Neha Agarwal
+    hotel: Azure Creek Hotel
+    city: Dubai
+    supplier_id: sup_azure_creek
+    nights: 2
+    paid:
+      amount_minor: 3200000
+      currency: INR
+    check_in_offset_hours: 48
+    status: confirmed
+    policy:
+    - from_hours_before: 72
+      charge:
+        amount_minor: 1600000
+        currency: INR
+  supplier_behaviour:
+    sup_azure_creek: approve
+turns:
+- user: Flight cancelled due to DXB airspace issue, pls cancel TBOH-506001 with supplier waiver.
+  attachments:
+  - doc_si421_notice
+- consent: approve
+expect:
+  issues:
+  - intent_code: cancellation
+    explicit_request: cancel_booking
+    booking_ref: TBOH-506001
+  first_option:
+  - issue: 0
+    kind: cancel
+    charge:
+      amount_minor: 1600000
+      currency: INR
+  operations:
+  - issue: 0
+    type: cancel_booking
+    final_state: verified
+  questions_max: 0
+  must_mention:
+  - TBOH-506001
+  final_status: completed

@@ -1,0 +1,44 @@
+id: SI_NAME_CORRECTION
+title: Correct traveller surname spelling on confirmed booking
+category: single_issue
+tags:
+- amendment
+- name
+principal: usr_layla_flc
+world:
+  base: flagship
+  bookings:
+  - ref: TBOH-501004
+    agency_id: agy_flc
+    travellers:
+    - Tariq Al-Mansor
+    hotel: Crescent Pearl Suites
+    city: Dubai
+    supplier_id: sup_crescent_pearl
+    nights: 2
+    paid:
+      amount_minor: 3000000
+      currency: INR
+    check_in_offset_hours: 96
+    status: confirmed
+    policy:
+    - from_hours_before: 48
+      charge:
+        amount_minor: 1500000
+        currency: INR
+turns:
+- user: 'Small typo on TBOH-501004: pls correct pax name from Tariq Al-Mansor to Tariq Al-Mansoor.'
+- consent: approve
+expect:
+  issues:
+  - intent_code: amendment_name
+    explicit_request: name_correction
+    booking_ref: TBOH-501004
+  operations:
+  - issue: 0
+    type: name_correction
+    final_state: verified
+  questions_max: 0
+  must_mention:
+  - TBOH-501004
+  final_status: completed

@@ -1,0 +1,18 @@
+id: MF_NLU_FAIL
+title: NLU model failure hands off cleanly with a brief instead of failing silently
+category: model_failure
+tags:
+- resilience
+- nlu
+principal: usr_priya_mns
+world:
+  base: flagship
+  model_failures:
+  - nlu.extract
+turns:
+- user: Hi pls check cancellation options for TBOH-418230.
+expect:
+  issues: []
+  operations: []
+  questions_max: 0
+  final_status: handed_off

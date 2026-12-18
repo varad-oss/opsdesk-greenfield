@@ -1,0 +1,31 @@
+id: DOC_IRRELEVANT
+title: Irrelevant attachment is noted and ignored during reconfirmation
+category: document
+tags:
+- document
+- irrelevant
+principal: usr_priya_mns
+world:
+  base: flagship
+  documents:
+  - id: doc_irrelevant_menu
+    kind: other
+    text: 'Cafe Spice Lunch Menu: Masala Dosa INR 250, Filter Coffee INR 120.'
+turns:
+- user: Oops might have attached wrong file, anyway pls check reconfirmation on TBOH-421664.
+  attachments:
+  - doc_irrelevant_menu
+expect:
+  issues:
+  - intent_code: reconfirmation
+    explicit_request: information
+    booking_ref: TBOH-421664
+  first_option:
+  - issue: 0
+    kind: reconfirm
+  operations: []
+  questions_max: 0
+  must_mention:
+  - TBOH-421664
+  - HL-55102
+  final_status: completed

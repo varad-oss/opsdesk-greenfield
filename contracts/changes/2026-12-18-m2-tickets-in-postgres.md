@@ -19,6 +19,7 @@
   `items[].{id, check_in_at, hotel.region, hotel.timezone}` from the booking, and `lcd_at` and `lcd_local` from the
   policy. We call them as the current principal; seeding calls them as `system` with the ticket's agency.
 - `cases.seed.seed` reads bookings in a separate transaction, so commit the travel section before the cases section.
+  Call it once, after transactions: the earlier "cases (intents)" step in section 16.5 is not needed.
 - `sections["cases"]` is validated by `cases.seed.CasesSection`. `archive_rows` is accepted and ignored until M2-14.
 
 **Tests**

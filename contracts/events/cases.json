@@ -1,3 +1,239 @@
 {
-  "events": {}
+  "events": {
+    "cases.message.added": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "public",
+            "internal",
+            "system"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "message_id": {
+          "title": "Message Id",
+          "type": "string"
+        },
+        "ticket_id": {
+          "title": "Ticket Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ticket_id",
+        "message_id",
+        "kind"
+      ],
+      "title": "MessageAdded",
+      "type": "object"
+    },
+    "cases.ticket.assigned": {
+      "additionalProperties": false,
+      "properties": {
+        "assignee_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Assignee Id"
+        },
+        "queue": {
+          "title": "Queue",
+          "type": "string"
+        },
+        "routing_decision_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Routing Decision Id"
+        },
+        "ticket_id": {
+          "title": "Ticket Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ticket_id",
+        "queue"
+      ],
+      "title": "TicketAssigned",
+      "type": "object"
+    },
+    "cases.ticket.created": {
+      "additionalProperties": false,
+      "properties": {
+        "agency_id": {
+          "title": "Agency Id",
+          "type": "string"
+        },
+        "booking_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Booking Ref"
+        },
+        "created_via": {
+          "enum": [
+            "portal",
+            "assistant",
+            "ops",
+            "system"
+          ],
+          "title": "Created Via",
+          "type": "string"
+        },
+        "intent_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Intent Code"
+        },
+        "priority": {
+          "enum": [
+            "p1",
+            "p2",
+            "p3",
+            "p4"
+          ],
+          "title": "Priority",
+          "type": "string"
+        },
+        "ticket_id": {
+          "title": "Ticket Id",
+          "type": "string"
+        },
+        "ticket_number": {
+          "title": "Ticket Number",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ticket_id",
+        "ticket_number",
+        "agency_id",
+        "priority",
+        "created_via"
+      ],
+      "title": "TicketCreated",
+      "type": "object"
+    },
+    "cases.ticket.escalated": {
+      "additionalProperties": false,
+      "properties": {
+        "escalation_id": {
+          "title": "Escalation Id",
+          "type": "string"
+        },
+        "ticket_id": {
+          "title": "Ticket Id",
+          "type": "string"
+        },
+        "to_user_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "To User Id"
+        }
+      },
+      "required": [
+        "ticket_id",
+        "escalation_id"
+      ],
+      "title": "TicketEscalated",
+      "type": "object"
+    },
+    "cases.ticket.status_changed": {
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "enum": [
+            "new",
+            "open",
+            "pending",
+            "escalated",
+            "resolved",
+            "closed"
+          ],
+          "title": "From",
+          "type": "string"
+        },
+        "ticket_id": {
+          "title": "Ticket Id",
+          "type": "string"
+        },
+        "to": {
+          "enum": [
+            "new",
+            "open",
+            "pending",
+            "escalated",
+            "resolved",
+            "closed"
+          ],
+          "title": "To",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ticket_id",
+        "from",
+        "to"
+      ],
+      "title": "TicketStatusChanged",
+      "type": "object"
+    },
+    "cases.ticket.updated": {
+      "additionalProperties": false,
+      "properties": {
+        "changed": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Changed",
+          "type": "array"
+        },
+        "ticket_id": {
+          "title": "Ticket Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ticket_id",
+        "changed"
+      ],
+      "title": "TicketUpdated",
+      "type": "object"
+    }
+  }
 }

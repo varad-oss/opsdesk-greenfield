@@ -1,3 +1,59 @@
 {
-  "events": {}
+  "events": {
+    "sla.ticket.at_risk": {
+      "additionalProperties": false,
+      "properties": {
+        "due_at": {
+          "format": "date-time",
+          "title": "Due At",
+          "type": "string"
+        },
+        "due_reason": {
+          "enum": [
+            "priority",
+            "lcd",
+            "check_in"
+          ],
+          "title": "Due Reason",
+          "type": "string"
+        },
+        "minutes_remaining": {
+          "title": "Minutes Remaining",
+          "type": "integer"
+        },
+        "ticket_id": {
+          "title": "Ticket Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ticket_id",
+        "due_at",
+        "minutes_remaining",
+        "due_reason"
+      ],
+      "title": "TicketAtRisk",
+      "type": "object"
+    },
+    "sla.ticket.breached": {
+      "additionalProperties": false,
+      "properties": {
+        "due_at": {
+          "format": "date-time",
+          "title": "Due At",
+          "type": "string"
+        },
+        "ticket_id": {
+          "title": "Ticket Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ticket_id",
+        "due_at"
+      ],
+      "title": "TicketBreached",
+      "type": "object"
+    }
+  }
 }

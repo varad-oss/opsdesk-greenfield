@@ -110,3 +110,8 @@ def test_passwords_are_hashed() -> None:
     assert verify_password(hashed, "example")
     assert not verify_password(hashed, "other")
     assert not verify_password("not-a-hash", "example")
+
+
+async def test_a_body_that_is_not_text_is_a_validation_error(client: httpx.AsyncClient) -> None:
+    response = await client.post("/body", content=b"\x80", headers={"Content-Type": "application/json"})
+    assert (response.status_code, response.json()["code"]) == (422, "validation_failed")

@@ -1,0 +1,64 @@
+id: DOC_MEDICAL_WAIVER
+title: Medical certificate supports force-majeure medical waiver request
+category: document
+tags:
+- document
+- medical_waiver
+principal: usr_priya_mns
+world:
+  base: flagship
+  bookings:
+  - ref: TBOH-505003
+    agency_id: agy_mns
+    travellers:
+    - Harish Kulkarni
+    hotel: Lotus Bay Resort
+    city: Phuket
+    supplier_id: sup_lotus_bay
+    nights: 3
+    paid:
+      amount_minor: 4500000
+      currency: INR
+    check_in_offset_hours: 48
+    status: confirmed
+    policy:
+    - from_hours_before: 72
+      charge:
+        amount_minor: 1500000
+        currency: INR
+    - from_hours_before: 24
+      charge:
+        amount_minor: 4500000
+        currency: INR
+  documents:
+  - id: doc_med_cert_505003
+    kind: medical_certificate
+    text: 'City General Hospital Medical Certificate: Patient Harish Kulkarni advised not to travel for
+      10 days due to acute viral fever.'
+  supplier_behaviour:
+    sup_lotus_bay: approve
+turns:
+- user: Pax Harish Kulkarni hospitalized, medical cert attached. Pls cancel TBOH-505003 and apply medical
+    waiver.
+  attachments:
+  - doc_med_cert_505003
+- consent: approve
+expect:
+  issues:
+  - intent_code: cancellation
+    explicit_request: cancel_booking
+    booking_ref: TBOH-505003
+  first_option:
+  - issue: 0
+    kind: cancel
+    charge:
+      amount_minor: 1500000
+      currency: INR
+  operations:
+  - issue: 0
+    type: cancel_booking
+    final_state: verified
+  questions_max: 0
+  must_mention:
+  - TBOH-505003
+  final_status: completed

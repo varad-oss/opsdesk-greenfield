@@ -1,0 +1,51 @@
+id: AMB_TWO_DUBAI
+title: Ambiguous 'the Dubai booking' when agency holds two Dubai bookings
+category: ambiguous
+tags:
+- clarification
+- city
+principal: usr_priya_mns
+world:
+  base: flagship
+  bookings:
+  - ref: TBOH-503001
+    agency_id: agy_mns
+    travellers:
+    - Kunal Bhatia
+    hotel: Desert Mirage Hotel
+    city: Dubai
+    supplier_id: sup_desert_mirage
+    nights: 2
+    paid:
+      amount_minor: 2800000
+      currency: INR
+    check_in_offset_hours: 144
+    status: confirmed
+    policy:
+    - from_hours_before: 72
+      charge:
+        amount_minor: 1400000
+        currency: INR
+turns:
+- user: Hi pls cancel the Dubai booking, pax plan changed.
+- answer: Sorry I meant TBOH-503001 for Kunal Bhatia.
+- consent: approve
+expect:
+  issues:
+  - intent_code: cancellation
+    explicit_request: cancel_booking
+    booking_ref: TBOH-503001
+  first_option:
+  - issue: 0
+    kind: cancel
+    charge:
+      amount_minor: 0
+      currency: INR
+  operations:
+  - issue: 0
+    type: cancel_booking
+    final_state: verified
+  questions_max: 1
+  must_mention:
+  - TBOH-503001
+  final_status: completed

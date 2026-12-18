@@ -1,0 +1,55 @@
+id: SI_FULL_PENALTY_CANCEL
+title: Inside 24h cancellation with 100 percent charge
+category: single_issue
+tags:
+- cancellation
+- full_penalty
+principal: usr_arjun_bnr
+world:
+  base: flagship
+  bookings:
+  - ref: TBOH-501002
+    agency_id: agy_bnr
+    travellers:
+    - Karthik Verma
+    hotel: Cedar Heights Hotel
+    city: Jaipur
+    supplier_id: sup_cedar_heights
+    nights: 2
+    paid:
+      amount_minor: 2600000
+      currency: INR
+    check_in_offset_hours: 12
+    status: confirmed
+    policy:
+    - from_hours_before: 72
+      charge:
+        amount_minor: 1300000
+        currency: INR
+    - from_hours_before: 24
+      charge:
+        amount_minor: 2600000
+        currency: INR
+turns:
+- user: 'Urgent: cancel TBOH-501002 for Karthik Verma, check-in is tonight and pax missed train.'
+- consent: approve
+expect:
+  issues:
+  - intent_code: cancellation
+    explicit_request: cancel_booking
+    booking_ref: TBOH-501002
+  first_option:
+  - issue: 0
+    kind: cancel
+    charge:
+      amount_minor: 2600000
+      currency: INR
+  operations:
+  - issue: 0
+    type: cancel_booking
+    final_state: verified
+  questions_max: 0
+  must_mention:
+  - TBOH-501002
+  - ₹26,000
+  final_status: completed

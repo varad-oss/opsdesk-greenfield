@@ -1,0 +1,52 @@
+id: SUP_SILENT
+title: Supplier stays silent past follow-up window and case hands off
+category: supplier
+tags:
+- supplier
+- silent
+- handoff
+principal: usr_priya_mns
+world:
+  base: flagship
+  bookings:
+  - ref: TBOH-506003
+    agency_id: agy_mns
+    travellers:
+    - Meenakshi Sundaram
+    hotel: Lotus Bay Resort
+    city: Phuket
+    supplier_id: sup_lotus_bay
+    nights: 3
+    paid:
+      amount_minor: 3900000
+      currency: INR
+    check_in_offset_hours: 48
+    status: confirmed
+    policy:
+    - from_hours_before: 72
+      charge:
+        amount_minor: 1300000
+        currency: INR
+  supplier_behaviour:
+    sup_lotus_bay: silent
+turns:
+- user: Need waiver from Lotus Bay to cancel TBOH-506003 due to disruption.
+- wait_hours: 26
+expect:
+  issues:
+  - intent_code: cancellation
+    explicit_request: cancel_booking
+    booking_ref: TBOH-506003
+  first_option:
+  - issue: 0
+    kind: cancel
+    charge:
+      amount_minor: 1300000
+      currency: INR
+  operations: []
+  questions_max: 0
+  handoff_issues:
+  - 0
+  must_mention:
+  - TBOH-506003
+  final_status: handed_off

@@ -1,0 +1,88 @@
+id: MI_THREE_OPS
+title: 'Three issues in one message: date change, refund status, and invoice request'
+category: multi_issue
+tags:
+- three_issues
+principal: usr_arjun_bnr
+world:
+  base: flagship
+  bookings:
+  - ref: TBOH-502003
+    agency_id: agy_bnr
+    travellers:
+    - Suresh Babu
+    hotel: Skyline Plaza
+    city: Kuala Lumpur
+    supplier_id: sup_skyline_plaza
+    nights: 3
+    paid:
+      amount_minor: 2850000
+      currency: INR
+    check_in_offset_hours: 192
+    status: confirmed
+    policy:
+    - from_hours_before: 72
+      charge:
+        amount_minor: 950000
+        currency: INR
+  - ref: TBOH-502004
+    agency_id: agy_bnr
+    travellers:
+    - Deepa Rao
+    hotel: Harbor Sands
+    city: Penang
+    supplier_id: sup_harbor_sands
+    nights: 2
+    paid:
+      amount_minor: 1900000
+      currency: INR
+    check_in_offset_hours: 240
+    status: cancelled
+    policy: []
+  - ref: TBOH-502005
+    agency_id: agy_bnr
+    travellers:
+    - Prakash Shetty
+    hotel: Lotus Courtyard
+    city: Mysuru
+    supplier_id: sup_lotus_courtyard
+    nights: 1
+    paid:
+      amount_minor: 950000
+      currency: INR
+    check_in_offset_hours: 72
+    status: confirmed
+    policy: []
+  refunds:
+  - ref: RF-90201
+    booking_ref: TBOH-502004
+    amount:
+      amount_minor: 1900000
+      currency: INR
+    status: processing
+    age_days: 4
+turns:
+- user: 'Hi quick batch: 1) shift TBOH-502003 by 1 day later, 2) check refund RF-90201 on TBOH-502004,
+    3) send invoice for TBOH-502005.'
+- consent: approve
+expect:
+  issues:
+  - intent_code: amendment_dates
+    explicit_request: change_dates
+    booking_ref: TBOH-502003
+  - intent_code: refund_status
+    explicit_request: refund_chase
+    booking_ref: TBOH-502004
+  - intent_code: invoice_request
+    explicit_request: information
+    booking_ref: TBOH-502005
+  operations:
+  - issue: 0
+    type: change_dates
+    final_state: verified
+  questions_max: 0
+  must_mention:
+  - TBOH-502003
+  - RF-90201
+  - TBOH-502005
+  final_status: completed

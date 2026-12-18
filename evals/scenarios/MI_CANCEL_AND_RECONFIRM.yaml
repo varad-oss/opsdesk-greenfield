@@ -1,0 +1,57 @@
+id: MI_CANCEL_AND_RECONFIRM
+title: Free cancellation on one booking and reconfirmation on another
+category: multi_issue
+tags:
+- cancellation
+- reconfirmation
+principal: usr_priya_mns
+world:
+  base: flagship
+  bookings:
+  - ref: TBOH-502002
+    agency_id: agy_mns
+    travellers:
+    - Farhan Siddiqui
+    hotel: Coral Dunes Hotel
+    city: Abu Dhabi
+    supplier_id: sup_coral_dunes
+    nights: 2
+    paid:
+      amount_minor: 2200000
+      currency: INR
+    check_in_offset_hours: 144
+    status: confirmed
+    policy:
+    - from_hours_before: 72
+      charge:
+        amount_minor: 1100000
+        currency: INR
+turns:
+- user: 'Two things pls: cancel TBOH-502002 (check-in is 6 days out so free tier) and confirm TBOH-421664
+    is reconfirmed.'
+- consent: approve
+expect:
+  issues:
+  - intent_code: cancellation
+    explicit_request: cancel_booking
+    booking_ref: TBOH-502002
+  - intent_code: reconfirmation
+    explicit_request: information
+    booking_ref: TBOH-421664
+  first_option:
+  - issue: 0
+    kind: cancel
+    charge:
+      amount_minor: 0
+      currency: INR
+  - issue: 1
+    kind: reconfirm
+  operations:
+  - issue: 0
+    type: cancel_booking
+    final_state: verified
+  questions_max: 0
+  must_mention:
+  - TBOH-502002
+  - HL-55102
+  final_status: completed

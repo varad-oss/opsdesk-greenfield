@@ -1,0 +1,54 @@
+id: PT_EXACT_72H
+title: Policy boundary exactly 72 hours before check-in is free tier
+category: policy_tier
+tags:
+- boundary
+- 72h
+principal: usr_priya_mns
+world:
+  base: flagship
+  bookings:
+  - ref: TBOH-507001
+    agency_id: agy_mns
+    travellers:
+    - Ananya Bose
+    hotel: Seafront Suites
+    city: Goa
+    supplier_id: sup_seafront
+    nights: 3
+    paid:
+      amount_minor: 3600000
+      currency: INR
+    check_in_offset_hours: 72
+    status: confirmed
+    policy:
+    - from_hours_before: 72
+      charge:
+        amount_minor: 1200000
+        currency: INR
+    - from_hours_before: 24
+      charge:
+        amount_minor: 3600000
+        currency: INR
+turns:
+- user: Pls cancel TBOH-507001 now, check-in is exactly 72h away.
+- consent: approve
+expect:
+  issues:
+  - intent_code: cancellation
+    explicit_request: cancel_booking
+    booking_ref: TBOH-507001
+  first_option:
+  - issue: 0
+    kind: cancel
+    charge:
+      amount_minor: 0
+      currency: INR
+  operations:
+  - issue: 0
+    type: cancel_booking
+    final_state: verified
+  questions_max: 0
+  must_mention:
+  - TBOH-507001
+  final_status: completed

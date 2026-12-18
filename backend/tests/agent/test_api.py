@@ -1,10 +1,12 @@
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
 
 from opsdesk.agent import api as agent_api
+from opsdesk.agent.evals import report as eval_report
 from opsdesk.agent.events import STREAM, STREAM_EVENT_NAMES
 from opsdesk.agent.testing import store
 from opsdesk.core.testing import DEMO_PRINCIPALS, auth_headers
@@ -180,8 +182,19 @@ async def test_runs_briefs_and_staff_endpoints(api: httpx.AsyncClient) -> None:
 
     copilot = await api.post(f"/agent/tickets/{ticket_id}/copilot", json={"ask": "summarize"}, headers=h("anita"))
     assert copilot.status_code == 200 and copilot.json()["run_id"].startswith("run_")
-    assert (await api.get("/agent/evals/latest", headers=h("vikram"))).json()["hard_violations"] == {}
     assert (await api.get("/agent/evals/latest", headers=h("priya_mns"))).status_code == 403
     plan = await api.get("/agent/disruptions/dsr_dxb/plan", headers=h("vikram"))
     assert plan.status_code == 200 and plan.json()["items"][0]["booking_ref"] == "TBOH-418230"
     assert (await api.get("/agent/disruptions/dsr_dxb/plan", headers=h("anita"))).status_code == 403
+
+
+async def test_latest_evals_serves_the_newest_report(
+    api: httpx.AsyncClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(eval_report, "REPORTS_DIR", tmp_path)
+    assert (await api.get("/agent/evals/latest", headers=h("vikram"))).status_code == 404
+
+    report = eval_report.build_report("scripted", [], k=1)
+    eval_report.write(report, directory=tmp_path)
+    latest = await api.get("/agent/evals/latest", headers=h("vikram"))
+    assert latest.status_code == 200 and latest.json()["run_id"] == report.summary.run_id

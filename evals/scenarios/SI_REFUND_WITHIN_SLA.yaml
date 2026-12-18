@@ -1,0 +1,45 @@
+id: SI_REFUND_WITHIN_SLA
+title: Refund status check within 7-day SLA needs no hand-off
+category: single_issue
+tags:
+- refund
+- within_sla
+principal: usr_priya_mns
+world:
+  base: flagship
+  bookings:
+  - ref: TBOH-501006
+    agency_id: agy_mns
+    travellers:
+    - Nitin Joshi
+    hotel: Breeze Cove Hotel
+    city: Bali
+    supplier_id: sup_breeze_cove
+    nights: 4
+    paid:
+      amount_minor: 3200000
+      currency: INR
+    check_in_offset_hours: 240
+    status: cancelled
+    policy: []
+  refunds:
+  - ref: RF-90101
+    booking_ref: TBOH-501006
+    amount:
+      amount_minor: 3200000
+      currency: INR
+    status: processing
+    age_days: 3
+turns:
+- user: Any update on refund RF-90101 for TBOH-501006? Cancelled 3 days back.
+expect:
+  issues:
+  - intent_code: refund_status
+    explicit_request: refund_chase
+    booking_ref: TBOH-501006
+  operations: []
+  questions_max: 0
+  handoff_issues: []
+  must_mention:
+  - RF-90101
+  final_status: completed

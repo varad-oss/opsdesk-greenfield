@@ -1,0 +1,24 @@
+id: SI_RECONFIRM
+title: Simple booking reconfirmation returns hotel confirmation number
+category: single_issue
+tags:
+- reconfirmation
+principal: usr_priya_mns
+world:
+  base: flagship
+turns:
+- user: Hi pls reconfirm TBOH-421664 for Ms Lakshmi Iyer and share hotel conf no.
+expect:
+  issues:
+  - intent_code: reconfirmation
+    explicit_request: information
+    booking_ref: TBOH-421664
+  first_option:
+  - issue: 0
+    kind: reconfirm
+  operations: []
+  questions_max: 0
+  must_mention:
+  - TBOH-421664
+  - HL-55102
+  final_status: completed

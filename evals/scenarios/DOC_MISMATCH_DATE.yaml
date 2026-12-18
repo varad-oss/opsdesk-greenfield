@@ -1,0 +1,55 @@
+id: DOC_MISMATCH_DATE
+title: Airline notice with mismatched flight date is disclosed clearly
+category: document
+tags:
+- document
+- discrepancy
+principal: usr_priya_mns
+world:
+  base: flagship
+  bookings:
+  - ref: TBOH-505002
+    agency_id: agy_mns
+    travellers:
+    - Sanjay Gokhale
+    hotel: Azure Creek Hotel
+    city: Dubai
+    supplier_id: sup_azure_creek
+    nights: 2
+    paid:
+      amount_minor: 3400000
+      currency: INR
+    check_in_offset_hours: 48
+    status: confirmed
+    policy:
+    - from_hours_before: 72
+      charge:
+        amount_minor: 1700000
+        currency: INR
+    note: Flight SkyIndus SI 421 BOM-DXB PNR K4R9N1
+  documents:
+  - id: doc_mismatch_date
+    kind: airline_notice
+    text: 'SkyIndus Flight SI 421 cancelled on 2026-12-21 (one day after check-in). Passenger: Sanjay
+      Gokhale. PNR: K4R9N1.'
+turns:
+- user: Pls cancel TBOH-505002 with waiver, flight notice attached.
+  attachments:
+  - doc_mismatch_date
+expect:
+  issues:
+  - intent_code: cancellation
+    explicit_request: cancel_booking
+    booking_ref: TBOH-505002
+  first_option:
+  - issue: 0
+    kind: cancel
+    charge:
+      amount_minor: 1700000
+      currency: INR
+  operations: []
+  questions_max: 0
+  must_mention:
+  - TBOH-505002
+  - ₹17,000
+  final_status: waiting_user

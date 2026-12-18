@@ -1,0 +1,48 @@
+id: AMB_RELATIVE_DATE
+title: Relative date 'next Friday check-in' matches two bookings
+category: ambiguous
+tags:
+- clarification
+- relative_date
+principal: usr_wei_mrl
+world:
+  base: flagship
+  bookings:
+  - ref: TBOH-503004
+    agency_id: agy_mrl
+    travellers:
+    - Hui Ling Goh
+    hotel: Sentosa Breeze
+    city: Singapore
+    supplier_id: sup_sentosa_breeze
+    nights: 2
+    paid:
+      amount_minor: 2800000
+      currency: INR
+    check_in_offset_hours: 168
+    status: confirmed
+    policy: []
+  - ref: TBOH-503005
+    agency_id: agy_mrl
+    travellers:
+    - Jason Lim
+    hotel: Marina Bay Loft
+    city: Singapore
+    supplier_id: sup_marina_loft
+    nights: 2
+    paid:
+      amount_minor: 3100000
+      currency: INR
+    check_in_offset_hours: 168
+    status: confirmed
+    policy: []
+turns:
+- user: Pls reconfirm our next Friday check-in in Singapore.
+expect:
+  issues:
+  - intent_code: reconfirmation
+    explicit_request: information
+    booking_ref: null
+  operations: []
+  questions_max: 1
+  final_status: waiting_user

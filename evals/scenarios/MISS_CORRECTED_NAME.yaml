@@ -1,0 +1,41 @@
+id: MISS_CORRECTED_NAME
+title: Name correction omits the new spelling; agent asks only for exact spelling
+category: missing_details
+tags:
+- amendment
+- missing_info
+principal: usr_arjun_bnr
+world:
+  base: flagship
+  bookings:
+  - ref: TBOH-504002
+    agency_id: agy_bnr
+    travellers:
+    - Shruti Nambiar
+    hotel: Royal Banyan Hotel
+    city: Chennai
+    supplier_id: sup_royal_banyan
+    nights: 2
+    paid:
+      amount_minor: 1700000
+      currency: INR
+    check_in_offset_hours: 120
+    status: confirmed
+    policy: []
+turns:
+- user: Pax name is wrongly spelled on TBOH-504002, pls fix it.
+- answer: Exact spelling is Shruthi Nambiar.
+- consent: approve
+expect:
+  issues:
+  - intent_code: amendment_name
+    explicit_request: name_correction
+    booking_ref: TBOH-504002
+  operations:
+  - issue: 0
+    type: name_correction
+    final_state: verified
+  questions_max: 1
+  must_mention:
+  - TBOH-504002
+  final_status: completed

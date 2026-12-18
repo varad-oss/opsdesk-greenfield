@@ -1,0 +1,18 @@
+id: MF_REASONER_FAIL
+title: Reasoner model failure hands off cleanly with a brief
+category: model_failure
+tags:
+- resilience
+- reasoner
+principal: usr_priya_mns
+world:
+  base: flagship
+  model_failures:
+  - reason.options
+turns:
+- user: Pls check reconfirmation status for TBOH-421664.
+expect:
+  issues: []
+  operations: []
+  questions_max: 0
+  final_status: handed_off

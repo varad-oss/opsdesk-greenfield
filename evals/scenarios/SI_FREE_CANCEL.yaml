@@ -1,0 +1,54 @@
+id: SI_FREE_CANCEL
+title: Free-tier hotel cancellation with zero penalty
+category: single_issue
+tags:
+- cancellation
+- free_tier
+principal: usr_priya_mns
+world:
+  base: flagship
+  bookings:
+  - ref: TBOH-501001
+    agency_id: agy_mns
+    travellers:
+    - Devika Nair
+    hotel: Palm Terrace Suites
+    city: Goa
+    supplier_id: sup_palm_terrace
+    nights: 2
+    paid:
+      amount_minor: 2400000
+      currency: INR
+    check_in_offset_hours: 120
+    status: confirmed
+    policy:
+    - from_hours_before: 72
+      charge:
+        amount_minor: 1200000
+        currency: INR
+    - from_hours_before: 24
+      charge:
+        amount_minor: 2400000
+        currency: INR
+turns:
+- user: Hi pls cancel TBOH-501001 for Devika Nair, pax dropped the Goa plan. Should be free cancel.
+- consent: approve
+expect:
+  issues:
+  - intent_code: cancellation
+    explicit_request: cancel_booking
+    booking_ref: TBOH-501001
+  first_option:
+  - issue: 0
+    kind: cancel
+    charge:
+      amount_minor: 0
+      currency: INR
+  operations:
+  - issue: 0
+    type: cancel_booking
+    final_state: verified
+  questions_max: 0
+  must_mention:
+  - TBOH-501001
+  final_status: completed

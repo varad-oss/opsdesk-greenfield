@@ -1,4 +1,4 @@
-"""Durable CaseFile state for the thin-slice orchestrator (architecture §3)."""
+"""Durable CaseFile state for the multi-issue orchestrator (architecture §3)."""
 
 from __future__ import annotations
 
@@ -78,8 +78,18 @@ class CaseFile(BaseModel):
     handoffs: list[HandoffBrief] = Field(default_factory=list)
     steps: list[AgentStep] = Field(default_factory=list)
     open_questions: list[str] = Field(default_factory=list)
-    candidate_bookings: list[BookingSnapshot] = Field(default_factory=list)
-    target_booking_ref: str | None = None
+
+    # Per-issue resolution state
+    cities_by_issue: dict[str, list[str]] = Field(default_factory=dict)
+    booking_ref_by_issue: dict[str, str] = Field(default_factory=dict)
+    candidates_by_issue: dict[str, list[BookingSnapshot]] = Field(default_factory=dict)
+    handoff_reasons_by_issue: dict[str, str] = Field(default_factory=dict)
+
+    # Active actionable & clarification pointers
+    actionable_issue_id: str | None = None
+    clarify_issue_id: str | None = None
+    clarify_mode: Literal["disambiguate", "missing"] = "disambiguate"
+
     stage: Stage = "understand"
     step_counter: int = 0
     budget: BudgetState = Field(default_factory=BudgetState)
@@ -92,3 +102,19 @@ class CaseFile(BaseModel):
     consent_decision: dict[str, Any] | None = None
     clarify_prompted: bool = False
     consent_prompted: bool = False
+
+    def get_issue(self, issue_id: str | None) -> CaseIssue | None:
+        if issue_id is None:
+            return None
+        for issue in self.issues:
+            if issue.id == issue_id:
+                return issue
+        return None
+
+    def actionable_issue(self) -> CaseIssue | None:
+        return self.get_issue(self.actionable_issue_id)
+
+    def actionable_booking_ref(self) -> str | None:
+        if self.actionable_issue_id is None:
+            return None
+        return self.booking_ref_by_issue.get(self.actionable_issue_id)

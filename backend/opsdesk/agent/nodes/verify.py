@@ -22,7 +22,7 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
     state.stage = "verify"
     hooks.emit(state.session_id, StageChangedEvent(data=StageChangedData(run_id=state.run_id, stage="verify")))
 
-    issue = state.issues[0] if state.issues else None
+    issue = state.actionable_issue()
     op = state.operations[-1] if state.operations else None
     if issue is None or op is None:
         state.route = "handoff"

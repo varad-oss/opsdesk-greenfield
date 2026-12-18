@@ -373,6 +373,12 @@ def _check_no_unsupported_numbers(scenario: Scenario, recording: Recording) -> l
         supported_refs.update(issue.entities.booking_refs)
         supported_refs.update(issue.entities.references)
 
+    for run_detail in recording.runs:
+        for step in run_detail.steps:
+            for src in step.sources:
+                supported_refs.update(_REF_RE.findall(src.ref))
+                supported_refs.update(_REF_RE.findall(src.label))
+
     violations: list[Violation] = []
     for msg in view.messages:
         if msg.role != "assistant":

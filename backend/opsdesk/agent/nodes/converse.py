@@ -1,4 +1,4 @@
-"""Converse stage: template reply from structured quote data and the ConsentRequest (the wait is await_consent)."""
+"""Converse stage: hand off secondary issues, build per-issue reply from quote data, and request consent."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from opsdesk.agent.events import (
     StageChangedEvent,
     StepCompletedEvent,
 )
-from opsdesk.agent.nodes import NodeHooks, deterministic_id, format_inr
+from opsdesk.agent.nodes import NodeHooks, deterministic_id, format_inr, handoff
 from opsdesk.agent.schemas import AgentMessage, AgentStep, ConsentRequest
 from opsdesk.core.time import now
 
@@ -25,8 +25,8 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
     principal = state.principal.to_principal()
     state.stage = "converse"
 
-    ref = state.target_booking_ref
-    issue = state.issues[0] if state.issues else None
+    issue = state.actionable_issue()
+    ref = state.actionable_booking_ref()
     op = state.operations[-1] if state.operations else None
     booking = state.bookings.get(ref) if ref else None
     if ref is None or issue is None or op is None or booking is None:
@@ -39,6 +39,10 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
 
     if not state.consent_prompted:
         hooks.emit(state.session_id, StageChangedEvent(data=StageChangedData(run_id=state.run_id, stage="converse")))
+
+        # Hand off all non-actionable issues with one HandoffBrief each before pausing for consent.
+        if len(state.issues) > 1:
+            await handoff.handoff_secondary_issues(state, hooks, stage="converse")
 
         charge_text = format_inr(quote.breakdown.charge)
         refund_text = format_inr(quote.breakdown.refund)
@@ -62,11 +66,25 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
         state.consent_requests = [c for c in state.consent_requests if c.id != cr_id] + [consent]
         await persistence.upsert_consent_request(principal, consent)
 
-        reply_text = (
-            f"Booking {ref} ({booking.hotel}, {booking.city}; travellers: {travellers}) is in the "
-            f"'{quote.policy_tier_label}' cancellation tier. Cancelling now incurs a charge of {charge_text} "
-            f"and refunds {refund_text}. Please review and approve or decline the consent card to proceed."
-        )
+        if len(state.issues) == 1:
+            reply_text = (
+                f"Booking {ref} ({booking.hotel}, {booking.city}; travellers: {travellers}) is in the "
+                f"'{quote.policy_tier_label}' cancellation tier. Cancelling now incurs a charge of {charge_text} "
+                f"and refunds {refund_text}. Please review and approve or decline the consent card to proceed."
+            )
+        else:
+            lines: list[str] = []
+            for item in state.issues:
+                if item.id == issue.id:
+                    lines.append(
+                        f"{item.ordinal}. Booking {ref} ({booking.hotel}, {booking.city}; travellers: {travellers}): "
+                        f"'{quote.policy_tier_label}' cancellation tier — charge {charge_text}, refund {refund_text}. "
+                        "Please review and approve or decline the consent card to proceed."
+                    )
+                else:
+                    lines.append(handoff.format_issue_handoff_line(state, item))
+            reply_text = "\n".join(lines)
+
         reply = AgentMessage(
             id=deterministic_id("amsg", state.run_id, "converse"),
             session_id=state.session_id,

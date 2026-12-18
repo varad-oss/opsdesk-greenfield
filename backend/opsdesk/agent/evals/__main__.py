@@ -12,8 +12,9 @@ import httpx
 
 from opsdesk.agent.evals.metrics import ScenarioResult, score
 from opsdesk.agent.evals.report import REPORTS_DIR, build_report, write
-from opsdesk.agent.evals.runner import MODE_PROVIDER, Mode, NoWorld, play
+from opsdesk.agent.evals.runner import MODE_PROVIDER, Mode, play
 from opsdesk.agent.evals.scenario import SCENARIOS_DIR, Scenario, load_all
+from opsdesk.agent.evals.world import StandinWorld
 
 
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -117,7 +118,7 @@ async def _run_suite(scenarios: list[Scenario], mode: Mode, k: int) -> list[Scen
     agent_api.STREAM_DELAY_S = 0.0
     agent_api.STREAM_FOLLOW = False
     app = create_app()
-    world = NoWorld()
+    world = StandinWorld()
     results: list[ScenarioResult] = []
 
     transport = httpx.ASGITransport(app=app)

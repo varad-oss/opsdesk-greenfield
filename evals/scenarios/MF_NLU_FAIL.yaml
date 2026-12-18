@@ -8,7 +8,7 @@ principal: usr_priya_mns
 world:
   base: flagship
   model_failures:
-  - nlu.extract
+  - nlu.parse
 turns:
 - user: Hi pls check cancellation options for TBOH-418230.
 expect:

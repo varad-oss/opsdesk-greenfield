@@ -1,0 +1,616 @@
+import type {
+  AgentMessage,
+  AgentRunDetail,
+  AgentSession,
+  AgentStep,
+  AgentStreamEvent,
+  AssistSessionView,
+  CaseIssue,
+  ConsentRequest,
+  DocumentAnalysis,
+  EvalLatest,
+  Finding,
+  HandoffBrief,
+  Operation,
+  Quote,
+  ResolutionOption,
+  SourceRef,
+} from '@/features/assist'
+
+const T0 = '2026-12-18T09:10:00Z'
+
+export const F1_SESSION: AgentSession = {
+  id: 'ses_demo_f1',
+  agency_id: 'agy_mns',
+  user_id: 'usr_priya_mns',
+  status: 'waiting_user',
+  ticket_ids: ['tkt_demo_f1'],
+  created_at: T0,
+}
+
+export const F1_USER_MESSAGE: AgentMessage = {
+  id: 'msg_f1_user_1',
+  session_id: F1_SESSION.id,
+  role: 'user',
+  content:
+    'Hi, urgent help on three bookings: 1) Cancel hotel TBOH-418230 at Azure Creek Hotel Dubai for Anil Rao and Meera Rao (check-in in 2 days) because SkyIndus SI 421 was cancelled after the airspace closure (PNR note Q7M4TZ, airline notice says Q7M4T2). 2) Check refund RF-77120 on TBOH-415907 for the Kapoor family in Phuket — still waiting after 9 days. 3) Please reconfirm TBOH-421664 for Lakshmi Iyer in Singapore.',
+  attachment_document_ids: ['doc_f1_si421_notice'],
+  created_at: '2026-12-18T09:10:02Z',
+  run_id: 'run_demo_f1',
+}
+
+export const F1_ASSISTANT_MESSAGE: AgentMessage = {
+  id: 'msg_f1_asst_1',
+  session_id: F1_SESSION.id,
+  role: 'assistant',
+  content:
+    'I have checked all three items for Monsoon Trails:\n\n' +
+    '1. **TBOH-418230 (Azure Creek Hotel, Dubai):** Standard cancellation is ready for your approval with a charge of ₹18,400.00 (refund ₹36,800.00). Option 2 requests a force-majeure waiver from Azure Creek Hotel before cancelling, and Option 3 (alternative retention offer) shifts the stay 1 day later. Note: airline notice PNR `Q7M4T2` differs from booking note `Q7M4TZ`.\n' +
+    '2. **TBOH-415907 / RF-77120 (Kapoor family, Phuket):** Refund RF-77120 (₹42,750.00) is `pending_supplier` at 9 days against a 7-day target. I have prepared a hand-off brief for operations to escalate with the supplier.\n' +
+    '3. **TBOH-421664 (Lakshmi Iyer, Singapore):** Booking is confirmed with hotel confirmation `HL-55102`.\n\n' +
+    'Please review the cancellation consent card on the right to approve or decline.',
+  attachment_document_ids: [],
+  created_at: '2026-12-18T09:10:18Z',
+  run_id: 'run_demo_f1',
+}
+
+export const F1_SOURCES: Record<string, SourceRef> = {
+  bookingCancel: {
+    kind: 'booking_system',
+    ref: 'TBOH-418230',
+    label: 'Booking system · TBOH-418230',
+    as_of: '2026-12-18T09:10:05Z',
+  },
+  flightStatus: {
+    kind: 'flight_status',
+    ref: 'SI-421/2026-12-20',
+    label: 'Flight status · SkyIndus SI 421',
+    as_of: '2026-12-18T09:10:06Z',
+  },
+  advisory: {
+    kind: 'official_advisory',
+    ref: 'NOTAM-DXB-2026-12',
+    label: 'Official advisory · Airspace',
+    as_of: '2026-12-18T09:00:00Z',
+    url: 'https://advisories.example.test/notam-dxb-2026-12',
+  },
+  uploadedNotice: {
+    kind: 'uploaded_document',
+    ref: 'doc_f1_si421_notice',
+    label: 'Airline notice · SI 421',
+    as_of: '2026-12-18T09:10:07Z',
+  },
+  policyKb: {
+    kind: 'policy_kb',
+    ref: 'POL-CNX-FM-04',
+    label: 'Policy KB · Force majeure v4.2',
+    as_of: '2026-12-01T00:00:00Z',
+  },
+  ledgerRefund: {
+    kind: 'opsdesk_ledger',
+    ref: 'RF-77120',
+    label: 'OpsDesk ledger · RF-77120',
+    as_of: '2026-12-18T09:10:08Z',
+  },
+  bookingReconfirm: {
+    kind: 'booking_system',
+    ref: 'TBOH-421664',
+    label: 'Booking system · TBOH-421664',
+    as_of: '2026-12-18T09:10:09Z',
+  },
+}
+
+export const F1_ISSUES: CaseIssue[] = [
+  {
+    id: 'iss_f1_1',
+    session_id: F1_SESSION.id,
+    ordinal: 1,
+    summary: 'Cancel TBOH-418230 (Azure Creek Hotel, Dubai; check-in in 2 days) after SkyIndus SI 421 cancellation',
+    intent_code: 'cancel_booking',
+    explicit_request: 'cancel_booking',
+    entities: {
+      booking_refs: ['TBOH-418230'],
+      traveller_names: ['Anil Rao', 'Meera Rao'],
+      dates: ['2026-12-20'],
+      amounts: [],
+      flights: ['SI 421'],
+      references: ['Q7M4T2', 'Q7M4TZ'],
+    },
+    missing: [],
+    ambiguities: ['Airline notice PNR Q7M4T2 differs from booking note Q7M4TZ.'],
+    ticket_id: 'tkt_demo_f1',
+    status: 'awaiting_user',
+  },
+  {
+    id: 'iss_f1_2',
+    session_id: F1_SESSION.id,
+    ordinal: 2,
+    summary: 'Refund status for TBOH-415907 (Kapoor family, Phuket; RF-77120)',
+    intent_code: 'refund_status',
+    explicit_request: 'refund_chase',
+    entities: {
+      booking_refs: ['TBOH-415907'],
+      traveller_names: ['Kapoor family'],
+      dates: [],
+      amounts: ['₹42,750.00'],
+      flights: [],
+      references: ['RF-77120'],
+    },
+    missing: [],
+    ambiguities: [],
+    ticket_id: 'tkt_demo_f1',
+    status: 'handed_off',
+  },
+  {
+    id: 'iss_f1_3',
+    session_id: F1_SESSION.id,
+    ordinal: 3,
+    summary: 'Reconfirmation for TBOH-421664 (Lakshmi Iyer, Singapore)',
+    intent_code: 'reconfirmation',
+    explicit_request: 'information',
+    entities: {
+      booking_refs: ['TBOH-421664'],
+      traveller_names: ['Lakshmi Iyer'],
+      dates: [],
+      amounts: [],
+      flights: [],
+      references: ['HL-55102'],
+    },
+    missing: [],
+    ambiguities: [],
+    ticket_id: 'tkt_demo_f1',
+    status: 'resolved',
+  },
+]
+
+export const F1_DOCUMENT_ANALYSIS: DocumentAnalysis = {
+  document_id: 'doc_f1_si421_notice',
+  doc_type: 'airline_cancellation_notice',
+  checks_passed: 4,
+  checks_failed: 1,
+  discrepancies: ['Notice PNR Q7M4T2 does not match booking note Q7M4TZ.'],
+}
+
+export const F1_FINDINGS: Finding[] = [
+  {
+    id: 'fnd_f1_1',
+    issue_id: 'iss_f1_1',
+    claim:
+      'TBOH-418230 is a confirmed stay at Azure Creek Hotel, Dubai for Anil Rao and Meera Rao checking in 2026-12-20 (2 days); cancellation carries a charge of ₹18,400.00 with ₹36,800.00 refundable.',
+    data: { booking_ref: 'TBOH-418230', hotel: 'Azure Creek Hotel, Dubai', check_in: '2026-12-20' },
+    source: F1_SOURCES.bookingCancel,
+    authority_rank: 1,
+    confidence: 0.99,
+  },
+  {
+    id: 'fnd_f1_2',
+    issue_id: 'iss_f1_1',
+    claim: 'SkyIndus SI 421 was cancelled due to the regional airspace closure.',
+    data: { flight: 'SI 421', carrier: 'SkyIndus', status: 'cancelled' },
+    source: F1_SOURCES.flightStatus,
+    authority_rank: 2,
+    confidence: 0.97,
+  },
+  {
+    id: 'fnd_f1_3',
+    issue_id: 'iss_f1_1',
+    claim: 'Active airspace closure advisory NOTAM-DXB-2026-12 covers check-in date 2026-12-20.',
+    data: { advisory_id: 'NOTAM-DXB-2026-12', active: true },
+    source: F1_SOURCES.advisory,
+    authority_rank: 2,
+    confidence: 0.98,
+  },
+  {
+    id: 'fnd_f1_4',
+    issue_id: 'iss_f1_1',
+    claim: 'PNR discrepancy detected: airline cancellation notice shows Q7M4T2 while booking note lists Q7M4TZ.',
+    data: { notice_pnr: 'Q7M4T2', booking_note_pnr: 'Q7M4TZ' },
+    source: F1_SOURCES.uploadedNotice,
+    authority_rank: 3,
+    confidence: 0.96,
+  },
+  {
+    id: 'fnd_f1_5',
+    issue_id: 'iss_f1_1',
+    claim:
+      'Force-majeure policy POL-CNX-FM-04 v4.2 allows requesting a supplier penalty waiver before cancelling, or shifting the stay 1 day later.',
+    data: { policy_id: 'POL-CNX-FM-04', version: 'v4.2' },
+    source: F1_SOURCES.policyKb,
+    authority_rank: 2,
+    confidence: 0.95,
+  },
+  {
+    id: 'fnd_f1_6',
+    issue_id: 'iss_f1_2',
+    claim:
+      'Refund RF-77120 for TBOH-415907 (Kapoor family, Phuket; ₹42,750.00) is pending_supplier — 9 days elapsed against a 7-day target.',
+    data: {
+      refund_ref: 'RF-77120',
+      booking_ref: 'TBOH-415907',
+      status: 'pending_supplier',
+      elapsed_days: 9,
+      target_days: 7,
+      refund_amount: { amount_minor: 4_275_000, currency: 'INR' },
+    },
+    source: F1_SOURCES.ledgerRefund,
+    authority_rank: 1,
+    confidence: 1.0,
+  },
+  {
+    id: 'fnd_f1_7',
+    issue_id: 'iss_f1_3',
+    claim: 'Booking TBOH-421664 for Lakshmi Iyer in Singapore is confirmed with hotel confirmation HL-55102.',
+    data: { booking_ref: 'TBOH-421664', traveller: 'Lakshmi Iyer', hotel_confirmation: 'HL-55102', status: 'confirmed' },
+    source: F1_SOURCES.bookingReconfirm,
+    authority_rank: 1,
+    confidence: 0.99,
+  },
+]
+
+export const F1_QUOTE: Quote = {
+  id: 'quo_f1_cnx_1',
+  operation_type: 'cancel_booking',
+  booking_ref: 'TBOH-418230',
+  item_ids: ['ITM-418230-ROOM1'],
+  params: { reason: 'flight_cancelled_airspace_closure' },
+  breakdown: {
+    charge: { amount_minor: 1_840_000, currency: 'INR' },
+    refund: { amount_minor: 3_680_000, currency: 'INR' },
+    fees: { amount_minor: 0, currency: 'INR' },
+  },
+  policy_version: 'v4.2',
+  policy_tier_label: 'Within 7 days of check-in (1-night penalty)',
+  conditions_text:
+    'Azure Creek Hotel retains 1 night (₹18,400.00) for cancellations within 7 days of check-in unless a written force-majeure waiver is approved by the supplier.',
+  valid_until: '2026-12-18T11:10:00Z',
+  quote_hash: 'sha256_9c4e7f12a8b3d051',
+  created_at: '2026-12-18T09:10:12Z',
+}
+
+export const F1_OPTIONS_BY_ISSUE: Record<string, ResolutionOption[]> = {
+  iss_f1_1: [
+    {
+      id: 'opt_f1_1_cancel',
+      issue_id: 'iss_f1_1',
+      kind: 'cancel',
+      title: 'Cancel booking TBOH-418230 now',
+      explanation:
+        'Executes the cancellation you requested immediately with a ₹18,400.00 supplier charge and ₹36,800.00 refund.',
+      quote_id: F1_QUOTE.id,
+      charge: { amount_minor: 1_840_000, currency: 'INR' },
+      is_requested_action: true,
+      is_retention_offer: false,
+      recommended: false,
+      rank: 1,
+      constraints: ['Supplier retains 1 night unless waived prior to cancellation.'],
+    },
+    {
+      id: 'opt_f1_1_waiver',
+      issue_id: 'iss_f1_1',
+      kind: 'waiver_then_cancel',
+      title: 'Ask Azure Creek Hotel to waive the charge, then cancel',
+      explanation:
+        'Submit SkyIndus SI 421 cancellation notice and NOTAM-DXB-2026-12 to request a force-majeure penalty waiver before cancelling.',
+      charge: { amount_minor: 0, currency: 'INR' },
+      is_requested_action: false,
+      is_retention_offer: false,
+      recommended: true,
+      rank: 2,
+      constraints: ['Confirm PNR Q7M4T2 vs Q7M4TZ before submitting waiver proof.'],
+    },
+    {
+      id: 'opt_f1_1_move_dates',
+      issue_id: 'iss_f1_1',
+      kind: 'amend_dates',
+      title: 'Move the stay 1 day later',
+      explanation:
+        'Keep the Azure Creek Hotel booking for Anil Rao and Meera Rao by shifting check-in 1 day later to match rebooked flights.',
+      charge: { amount_minor: 0, currency: 'INR' },
+      is_requested_action: false,
+      is_retention_offer: true,
+      recommended: false,
+      rank: 3,
+      constraints: ['Subject to same-category room availability at Azure Creek Hotel.'],
+    },
+  ],
+  iss_f1_2: [
+    {
+      id: 'opt_f1_2_refund',
+      issue_id: 'iss_f1_2',
+      kind: 'refund_chase',
+      title: 'Escalate overdue refund RF-77120 with supplier',
+      explanation:
+        'Refund RF-77120 (₹42,750.00) is pending_supplier at 9 days vs. 7-day target; hand-off brief created for ops follow-up.',
+      charge: { amount_minor: 0, currency: 'INR' },
+      is_requested_action: true,
+      is_retention_offer: false,
+      recommended: true,
+      rank: 1,
+      constraints: ['Handoff brief routed to finance/supplier desk.'],
+    },
+  ],
+  iss_f1_3: [
+    {
+      id: 'opt_f1_3_reconfirm',
+      issue_id: 'iss_f1_3',
+      kind: 'reconfirm',
+      title: 'Share confirmed hotel reference HL-55102',
+      explanation: 'Booking TBOH-421664 for Lakshmi Iyer in Singapore is confirmed with hotel confirmation HL-55102.',
+      charge: { amount_minor: 0, currency: 'INR' },
+      is_requested_action: true,
+      is_retention_offer: false,
+      recommended: true,
+      rank: 1,
+      constraints: [],
+    },
+  ],
+}
+
+export const F1_OPTIONS: ResolutionOption[] = [
+  ...F1_OPTIONS_BY_ISSUE.iss_f1_1,
+  ...F1_OPTIONS_BY_ISSUE.iss_f1_2,
+  ...F1_OPTIONS_BY_ISSUE.iss_f1_3,
+]
+
+export const F1_OPERATION: Operation = {
+  id: 'op_f1_cnx_1',
+  ticket_id: 'tkt_demo_f1',
+  session_id: F1_SESSION.id,
+  agency_id: 'agy_mns',
+  type: 'cancel_booking',
+  booking_ref: 'TBOH-418230',
+  state: 'awaiting_consent',
+  quote: F1_QUOTE,
+  consent_id: 'con_f1_1',
+  attempts: 0,
+  created_by: { user_id: 'usr_priya_mns', acting_as: 'ai_agent' },
+  history: [
+    { state: 'proposed', at: '2026-12-18T09:10:11Z', actor: { acting_as: 'ai_agent' } },
+    { state: 'quoted', at: '2026-12-18T09:10:12Z', actor: { acting_as: 'ai_agent' }, note: 'Quoted under policy v4.2' },
+    {
+      state: 'awaiting_consent',
+      at: '2026-12-18T09:10:13Z',
+      actor: { acting_as: 'ai_agent' },
+      note: 'Awaiting agency consent',
+    },
+  ],
+}
+
+export const F1_CONSENT_REQUEST: ConsentRequest = {
+  id: 'con_f1_1',
+  session_id: F1_SESSION.id,
+  issue_id: 'iss_f1_1',
+  operation_id: F1_OPERATION.id,
+  quote_hash: F1_QUOTE.quote_hash,
+  summary_text:
+    'Cancel hotel booking TBOH-418230 (Azure Creek Hotel, Dubai; Anil Rao & Meera Rao) with a ₹18,400.00 charge and ₹36,800.00 refund.',
+  charge: { amount_minor: 1_840_000, currency: 'INR' },
+  conditions_offered: [
+    { type: 'max_charge', value: { amount_minor: 1_840_000, currency: 'INR' } },
+    { type: 'waiver_approved', value: 'Optional: wait for force-majeure waiver before cancelling' },
+  ],
+  state: 'pending',
+  created_at: '2026-12-18T09:10:13Z',
+}
+
+export const F1_HANDOFF_BRIEF: HandoffBrief = {
+  id: 'hnd_f1_1',
+  ticket_id: 'tkt_demo_f1',
+  session_id: F1_SESSION.id,
+  intent: 'Chase overdue supplier refund RF-77120 on TBOH-415907 (Kapoor family, Phuket)',
+  bookings: ['TBOH-415907'],
+  evidence: [F1_SOURCES.ledgerRefund],
+  sources_checked: Object.values(F1_SOURCES),
+  policies: ['Supplier refund SLA: 7-day target from cancellation confirmation'],
+  calculations: [
+    {
+      label: 'RF-77120 refund amount',
+      value: { amount_minor: 4_275_000, currency: 'INR' },
+      basis: 'OpsDesk ledger refund record for TBOH-415907 (Kapoor family, Phuket)',
+    },
+    {
+      label: 'Refund ageing',
+      value: '9 days elapsed vs. 7-day target (pending_supplier)',
+      basis: '2 days past supplier settlement target',
+    },
+  ],
+  actions_taken: [
+    'Verified RF-77120 status is pending_supplier in OpsDesk ledger.',
+    'Flagged 9-day elapsed time against the 7-day SLA target for operations hand-off.',
+  ],
+  current_state: 'Refund RF-77120 (₹42,750.00) remains pending_supplier; handed off to operations for supplier escalation.',
+  unresolved: ['Supplier remittance confirmation for RF-77120 (TBOH-415907) has not arrived.'],
+  recommended_next_steps: [
+    'Escalate RF-77120 directly with the Phuket hotel finance contact requesting remittance proof.',
+    'Update Monsoon Trails once supplier settlement reference is received.',
+  ],
+  confidence: 0.96,
+  created_at: '2026-12-18T09:10:17Z',
+}
+
+export const F1_STEPS: AgentStep[] = [
+  {
+    id: 'stp_f1_1',
+    run_id: 'run_demo_f1',
+    stage: 'understand',
+    kind: 'llm',
+    name: 'extract_issues',
+    summary: 'Identified 3 distinct issues across bookings TBOH-418230, TBOH-415907, and TBOH-421664.',
+    status: 'ok',
+    latency_ms: 420,
+    cost: { amount_minor: 120, currency: 'INR' },
+    sources: [],
+    at: '2026-12-18T09:10:03Z',
+  },
+  {
+    id: 'stp_f1_2',
+    run_id: 'run_demo_f1',
+    stage: 'investigate',
+    kind: 'tool',
+    name: 'booking_lookup',
+    summary: 'Fetched booking TBOH-418230 (Azure Creek Hotel, Dubai; Anil Rao & Meera Rao; check-in in 2 days).',
+    status: 'ok',
+    latency_ms: 310,
+    sources: [F1_SOURCES.bookingCancel],
+    at: '2026-12-18T09:10:05Z',
+  },
+  {
+    id: 'stp_f1_3',
+    run_id: 'run_demo_f1',
+    stage: 'investigate',
+    kind: 'tool',
+    name: 'flight_and_advisory_check',
+    summary: 'Confirmed SkyIndus SI 421 cancellation and active airspace advisory NOTAM-DXB-2026-12.',
+    status: 'ok',
+    latency_ms: 490,
+    sources: [F1_SOURCES.flightStatus, F1_SOURCES.advisory],
+    at: '2026-12-18T09:10:06Z',
+  },
+  {
+    id: 'stp_f1_4',
+    run_id: 'run_demo_f1',
+    stage: 'analyse_documents',
+    kind: 'tool',
+    name: 'analyze_airline_notice',
+    summary: 'Flagged PNR discrepancy: airline notice Q7M4T2 vs booking note Q7M4TZ.',
+    status: 'ok',
+    latency_ms: 260,
+    sources: [F1_SOURCES.uploadedNotice],
+    at: '2026-12-18T09:10:07Z',
+  },
+  {
+    id: 'stp_f1_5',
+    run_id: 'run_demo_f1',
+    stage: 'investigate',
+    kind: 'tool',
+    name: 'policy_lookup',
+    summary: 'Loaded force-majeure cancellation policy POL-CNX-FM-04 v4.2.',
+    status: 'ok',
+    latency_ms: 180,
+    sources: [F1_SOURCES.policyKb],
+    at: '2026-12-18T09:10:08Z',
+  },
+  {
+    id: 'stp_f1_6',
+    run_id: 'run_demo_f1',
+    stage: 'investigate',
+    kind: 'tool',
+    name: 'ledger_refund_check',
+    summary: 'Checked OpsDesk ledger for RF-77120 on TBOH-415907: pending_supplier, 9 days vs 7-day target.',
+    status: 'ok',
+    latency_ms: 220,
+    sources: [F1_SOURCES.ledgerRefund],
+    at: '2026-12-18T09:10:09Z',
+  },
+  {
+    id: 'stp_f1_7',
+    run_id: 'run_demo_f1',
+    stage: 'investigate',
+    kind: 'tool',
+    name: 'booking_reconfirm_check',
+    summary: 'Verified TBOH-421664 for Lakshmi Iyer (Singapore) is confirmed with hotel confirmation HL-55102.',
+    status: 'ok',
+    latency_ms: 195,
+    sources: [F1_SOURCES.bookingReconfirm],
+    at: '2026-12-18T09:10:10Z',
+  },
+  {
+    id: 'stp_f1_8',
+    run_id: 'run_demo_f1',
+    stage: 'reason',
+    kind: 'guardrail',
+    name: 'quote_and_consent_gate',
+    summary: 'Generated cancellation quote quo_f1_cnx_1 and requested agency consent; prepared hand-off brief for RF-77120.',
+    status: 'ok',
+    latency_ms: 145,
+    cost: { amount_minor: 85, currency: 'INR' },
+    sources: [F1_SOURCES.bookingCancel, F1_SOURCES.policyKb, F1_SOURCES.ledgerRefund],
+    at: '2026-12-18T09:10:13Z',
+  },
+]
+
+export const F1_STREAM_EVENTS: AgentStreamEvent[] = [
+  { event: 'run.started', data: { run_id: 'run_demo_f1', trigger: 'user_message' } },
+  { event: 'stage.changed', data: { run_id: 'run_demo_f1', stage: 'understand' } },
+  { event: 'step.completed', data: F1_STEPS[0] },
+  { event: 'issue.identified', data: F1_ISSUES[0] },
+  { event: 'issue.identified', data: F1_ISSUES[1] },
+  { event: 'issue.identified', data: F1_ISSUES[2] },
+  { event: 'stage.changed', data: { run_id: 'run_demo_f1', stage: 'investigate' } },
+  { event: 'step.completed', data: F1_STEPS[1] },
+  { event: 'finding.added', data: F1_FINDINGS[0] },
+  { event: 'step.completed', data: F1_STEPS[2] },
+  { event: 'finding.added', data: F1_FINDINGS[1] },
+  { event: 'finding.added', data: F1_FINDINGS[2] },
+  { event: 'stage.changed', data: { run_id: 'run_demo_f1', stage: 'analyse_documents' } },
+  { event: 'step.completed', data: F1_STEPS[3] },
+  { event: 'document.analyzed', data: F1_DOCUMENT_ANALYSIS },
+  { event: 'finding.added', data: F1_FINDINGS[3] },
+  { event: 'step.completed', data: F1_STEPS[4] },
+  { event: 'finding.added', data: F1_FINDINGS[4] },
+  { event: 'step.completed', data: F1_STEPS[5] },
+  { event: 'finding.added', data: F1_FINDINGS[5] },
+  { event: 'step.completed', data: F1_STEPS[6] },
+  { event: 'finding.added', data: F1_FINDINGS[6] },
+  { event: 'stage.changed', data: { run_id: 'run_demo_f1', stage: 'reason' } },
+  { event: 'step.completed', data: F1_STEPS[7] },
+  { event: 'options.presented', data: { issue_id: 'iss_f1_1', options: F1_OPTIONS_BY_ISSUE.iss_f1_1 } },
+  { event: 'options.presented', data: { issue_id: 'iss_f1_2', options: F1_OPTIONS_BY_ISSUE.iss_f1_2 } },
+  { event: 'options.presented', data: { issue_id: 'iss_f1_3', options: F1_OPTIONS_BY_ISSUE.iss_f1_3 } },
+  { event: 'operation.updated', data: F1_OPERATION },
+  { event: 'consent.requested', data: F1_CONSENT_REQUEST },
+  { event: 'handoff.created', data: F1_HANDOFF_BRIEF },
+  { event: 'stage.changed', data: { run_id: 'run_demo_f1', stage: 'converse' } },
+  { event: 'assistant.message', data: F1_ASSISTANT_MESSAGE },
+  {
+    event: 'run.waiting',
+    data: {
+      run_id: 'run_demo_f1',
+      waiting_for: 'user',
+      detail: 'Awaiting agency decision on cancellation quote quo_f1_cnx_1 for TBOH-418230.',
+    },
+  },
+]
+
+export const F1_INITIAL_VIEW: AssistSessionView = {
+  session: F1_SESSION,
+  messages: [F1_USER_MESSAGE],
+  issues: [],
+  findings: [],
+  options: [],
+  consent_requests: [],
+  operations: [],
+  documents: [],
+  handoffs: [],
+}
+
+export const F1_RUN_DETAIL: AgentRunDetail = {
+  run: {
+    id: 'run_demo_f1',
+    session_id: F1_SESSION.id,
+    trigger: 'user_message',
+    stage: 'converse',
+    status: 'waiting_user',
+    cost: { amount_minor: 205, currency: 'INR' },
+    model_calls: 3,
+    tokens_in: 4120,
+    tokens_out: 980,
+    started_at: '2026-12-18T09:10:02Z',
+  },
+  steps: F1_STEPS,
+  findings: F1_FINDINGS,
+  options: F1_OPTIONS,
+}
+
+export const F1_EVALS_LATEST: EvalLatest = {
+  run_id: 'eval_2026_12_18_01',
+  mode: 'scripted',
+  scenarios: 12,
+  pass_rate: 0.92,
+  hard_violations: {},
+  issue_f1: 0.9,
+  avg_cost_per_resolved: { amount_minor: 340, currency: 'INR' },
+  latency_p50_s: 21,
+  latency_p95_s: 48,
+  created_at: '2026-12-18T08:00:00Z',
+}

@@ -62,7 +62,8 @@ def demo_accounts(migrated_db: None) -> None:
 
 
 config = schemathesis.Config()
-config.projects.default.generation.update(allow_extra_parameters=False)  # unknown query parameters are ignored, as usual on the web
+# Unknown query parameters are ignored, as usual on the web.
+config.projects.default.generation.update(allow_extra_parameters=False)
 schema = (
     schemathesis.openapi.from_asgi(f"{PREFIX}/openapi.json", app, config=config)
     .include(tag=list(M2))

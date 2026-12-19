@@ -179,6 +179,15 @@ class TicketPatch(_Input):
     tags: Tags | None = None
 
 
+class ThemeActivity(BaseModel):
+    """How often a theme came up in two periods of the same length."""
+
+    theme_id: str
+    tickets: int
+    tickets_before: int
+    latest_ticket_ids: list[str]
+
+
 class TicketFilters(BaseModel):
     status: TicketStatus | None = None
     priority: Priority | None = None

@@ -3,10 +3,12 @@
 Each call is its own transaction. For tests without a database, use opsdesk.cases.testing.FakeCases.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from datetime import datetime, timedelta
 from typing import Any
 
 from opsdesk.cases import service
+from opsdesk.cases.rules import theme_id
 from opsdesk.cases.schemas import (
     CreatedVia,
     CreateTicket,
@@ -19,6 +21,7 @@ from opsdesk.cases.schemas import (
     LinkedTicket,
     LinkReason,
     MessageKind,
+    ThemeActivity,
     Ticket,
     TicketFilters,
     TicketLink,
@@ -26,6 +29,7 @@ from opsdesk.cases.schemas import (
     TicketStatus,
     TimelineEvent,
 )
+from opsdesk.core.pagination import Page, PageParams
 from opsdesk.core.types import ActorRef
 from opsdesk.sla.public import Priority, TicketSla
 
@@ -34,10 +38,11 @@ transaction = service.transaction
 
 __all__ = [
     "CreateTicket", "CreatedVia", "Escalation", "EscalationState", "EscalationSummary", "Intent", "IntentCode",
-    "IntentSource", "LinkReason", "LinkedTicket", "MessageKind", "Priority", "Ticket", "TicketFilters", "TicketLink",
-    "TicketMessage", "TicketSla", "TicketStatus", "TimelineEvent", "add_message", "agencies_with_open_tickets",
-    "append_timeline", "assign", "at_risk", "create_ticket", "escalate", "find_tickets", "get_ticket", "open_load",
-    "set_status", "transaction",
+    "IntentSource", "LinkReason", "LinkedTicket", "MessageKind", "Priority", "ThemeActivity", "Ticket",
+    "TicketFilters", "TicketLink", "TicketMessage", "TicketSla", "TicketStatus", "TimelineEvent", "add_message",
+    "agencies_with_open_tickets", "agencies_with_tickets_since", "append_timeline", "assign", "at_risk",
+    "create_ticket", "escalate", "find_tickets", "get_ticket", "open_load", "set_status", "set_themes",
+    "theme_activity", "theme_id", "tickets_since", "transaction",
 ]  # fmt: skip
 
 
@@ -112,3 +117,23 @@ async def agencies_with_open_tickets() -> list[str]:
 async def at_risk() -> list[Ticket]:
     """Every unfinished ticket that is at risk or breached, the most urgent first."""
     return await service.at_risk()
+
+
+async def agencies_with_tickets_since(since: datetime) -> list[str]:
+    """The ids of agencies that raised a ticket since then, so that a job can visit each of them."""
+    return await service.agencies_with_tickets_since(since)
+
+
+async def tickets_since(since: datetime, page: PageParams, theme_id: str | None = None) -> Page[Ticket]:
+    """Tickets raised since then, newest first, one page at a time. Used by insights."""
+    return await service.tickets_since(since, page, theme_id)
+
+
+async def theme_activity(since: datetime, length: timedelta) -> list[ThemeActivity]:
+    """Tickets per theme since then, and in the period of this length before it."""
+    return await service.theme_activity(since, length)
+
+
+async def set_themes(themes: Mapping[str, list[str]]) -> None:
+    """Replaces the themes of these tickets, by ticket id. Only insights, which owns themes, calls this."""
+    await service.set_themes(themes)

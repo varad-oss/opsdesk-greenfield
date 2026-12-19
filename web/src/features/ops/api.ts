@@ -3,10 +3,13 @@ import { api, useSse } from '@/api/client'
 import type { Page, Role, TicketStatus } from '@/api/common'
 import { STAFF } from '@/app/routes'
 import type { components as cases } from '@/api/generated/cases'
+import type { components as insights } from '@/api/generated/insights'
 
 export type Ticket = cases['schemas']['Ticket']
 export type TicketMessage = cases['schemas']['TicketMessage']
 export type LinkedTicket = cases['schemas']['LinkedTicket']
+export type Theme = insights['schemas']['Theme']
+export type ProductSystem = insights['schemas']['ProductLink']['system']
 export type MessageKind = Exclude<TicketMessage['kind'], 'system'>
 
 export type NewTicket = Omit<cases['schemas']['CreateTicket'], 'attachment_document_ids' | 'created_via' | 'tags'>
@@ -18,6 +21,7 @@ export type Queue = 'triage' | 'mine' | 'at_risk' | `region:${string}` | `intent
 export const ESCALATION_DESK: Role[] = ['escalation_manager', 'ops_lead', 'admin']
 
 const queueKey = ['ops', 'queue']
+const themesKey = ['ops', 'themes']
 const ticketKey = (id: string) => ['ops', 'ticket', id]
 const names = { staleTime: 5 * 60_000 }
 // Refetched on every visit, since events are missed while no ops screen is open, and each minute, since time
@@ -295,5 +299,42 @@ export function useSendMessage(id: string) {
         body: { kind, body, attachment_document_ids: [] },
       }),
     onSuccess: () => refresh(id),
+  })
+}
+
+/** This week's themes, the most frequent first. Read again when the job has sorted new tickets. */
+export function useThemes() {
+  const client = useQueryClient()
+  useSse('/api/v1/events/stream', {
+    'insights.themes.recomputed': () => void client.invalidateQueries({ queryKey: themesKey }),
+  })
+  return useQuery({
+    queryKey: themesKey,
+    queryFn: async () => (await api.GET('/api/v1/insights/themes')).data!,
+    ...live,
+  })
+}
+
+export const useThemeTickets = (id: string) =>
+  useInfiniteQuery({
+    queryKey: [...themesKey, id],
+    queryFn: async ({ pageParam }) => {
+      const params = { path: { theme_id: id }, query: { limit: 20, cursor: pageParam } }
+      return (await api.GET('/api/v1/insights/themes/{theme_id}/tickets', { params })).data!
+    },
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+    staleTime: 0,
+  })
+
+/** Only starts the job: useThemes hears when it is done. */
+export const useRecomputeThemes = () => useMutation({ mutationFn: () => api.POST('/api/v1/insights/recompute') })
+
+export function useLinkProduct(id: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (body: insights['schemas']['NewProductLink']) =>
+      api.POST('/api/v1/insights/themes/{theme_id}/product-link', { params: { path: { theme_id: id } }, body }),
+    onSuccess: () => client.invalidateQueries({ queryKey: themesKey }),
   })
 }

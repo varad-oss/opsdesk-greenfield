@@ -2,15 +2,19 @@
 
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from opsdesk.core.time import UtcDatetime
 from opsdesk.core.types import ActorRef
 
+ProductSystem = Literal["jira", "github", "url"]
+
 
 class ProductLink(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     theme_id: str
-    system: Literal["jira", "github", "url"]
+    system: ProductSystem
     key_or_url: str
     created_by: ActorRef
     created_at: UtcDatetime

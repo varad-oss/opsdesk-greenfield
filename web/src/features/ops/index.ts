@@ -5,6 +5,7 @@ import { AgencyTicketsPage } from './AgencyTicketsPage'
 import { ESCALATION_DESK } from './api'
 import { BrowsePage } from './BrowsePage'
 import { EscalationsPage } from './EscalationsPage'
+import { InsightsPage } from './InsightsPage'
 import { QueuePage } from './QueuePage'
 import { TicketPage } from './TicketPage'
 
@@ -39,6 +40,12 @@ export const routes: AppRoute[] = [
     element: createElement(EscalationsPage),
     roles: ESCALATION_DESK,
     nav: { label: 'Escalations', section: 'ops', order: 27 },
+  },
+  {
+    path: '/ops/insights',
+    element: createElement(InsightsPage),
+    roles: ESCALATION_DESK,
+    nav: { label: 'Insights', section: 'ops', order: 40 },
   },
   {
     path: '/ops/browse',

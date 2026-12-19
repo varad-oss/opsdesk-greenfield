@@ -130,4 +130,14 @@ async def advisories() -> list[Advisory]:
 
 async def disruptions() -> list[Disruption]:
     async with db.session() as session:
-        return [Disruption.model_validate(r.details) for r in await session.scalars(select(m.DisruptionRow))]
+        at = now()
+        query = (
+            select(m.DisruptionRow)
+            .where(
+                m.DisruptionRow.active_key.is_not(None),
+                m.DisruptionRow.window_from <= at,
+                m.DisruptionRow.window_to > at,
+            )
+            .order_by(m.DisruptionRow.created_at.desc(), m.DisruptionRow.id)
+        )
+        return [Disruption.model_validate(r.details) for r in await session.scalars(query)]

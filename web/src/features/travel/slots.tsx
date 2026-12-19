@@ -3,4 +3,3 @@ import { ComingSoon } from '@/design'
 
 export const OperationsPanel = (_: { ticketId: string; bookingRef?: string }) => <ComingSoon title="Operations" />
 export const DocumentList = (_: { ticketId?: string; sessionId?: string }) => <ComingSoon title="Documents" />
-export const DisruptionBanner = (_: Record<string, never>) => <ComingSoon title="Disruptions" />

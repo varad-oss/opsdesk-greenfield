@@ -179,10 +179,20 @@ class Alternative(BaseModel):
     source: SourceRef
 
 
+class FlightRecord(FlightStatus):
+    """Internal feed metadata. The public FlightStatus contract stays unchanged."""
+
+    airports: list[str] = Field(default_factory=list)
+
+
+class AdvisoryRecord(Advisory):
+    kind: Literal["airspace_closure", "weather", "strike"] = "airspace_closure"
+
+
 class TravelSection(BaseModel):
     bookings: list[Booking]
     policies: list[PolicyTerms]
     payments: list[Payment]
     refunds: list[Refund]
-    flights: list[FlightStatus]
-    advisories: list[Advisory]
+    flights: list[FlightRecord]
+    advisories: list[AdvisoryRecord]

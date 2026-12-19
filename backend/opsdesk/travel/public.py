@@ -14,17 +14,24 @@ from opsdesk.core.types import SourceRef
 from opsdesk.travel import policy, repository
 from opsdesk.travel.flagship import flagship_travel
 from opsdesk.travel.models import FlightStatusRow
+from opsdesk.travel.policy import charge
+from opsdesk.travel.provider import check_receipt as check_receipt
+from opsdesk.travel.provider import confirm_change as confirm_change
+from opsdesk.travel.provider import locked_snapshot as locked_snapshot
+from opsdesk.travel.provider import reserve_change as reserve_change
 from opsdesk.travel.schemas import (
     Advisory,
     Alternative,
     Booking,
-    BookingSnapshot,
     CancellationPolicy,
     FlightStatus,
     Payment,
     PolicyTerms,
     Refund,
 )
+from opsdesk.travel.schemas import BookingSnapshot as BookingSnapshot
+
+cancellation_charge = charge
 
 
 def visible(b: Booking) -> bool:

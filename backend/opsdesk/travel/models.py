@@ -23,6 +23,9 @@ class BookingRow(AgencyScoped, Timestamps, Base):
     total: Mapped[int] = mapped_column(sa.BigInteger())
     paid: Mapped[int] = mapped_column(sa.BigInteger())
     agency_notes: Mapped[str | None] = mapped_column(sa.String())
+    pending_operation_id: Mapped[str | None] = mapped_column(sa.String())
+    last_operation_id: Mapped[str | None] = mapped_column(sa.String())
+    external_ref: Mapped[str | None] = mapped_column(sa.String())
 
 
 class BookingItemRow(AgencyScoped, Timestamps, Base):

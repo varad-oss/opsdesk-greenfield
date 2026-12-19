@@ -26,6 +26,9 @@ async def seed(ctx: SeedContext, scenario: Scenario) -> None:
     for b in data.bookings:
         await save(
             m.BookingRow,
+            pending_operation_id=None,
+            last_operation_id=None,
+            external_ref=None,
             **b.model_dump(exclude={"travellers", "items", "total", "paid"}),
             total=b.total.amount_minor,
             paid=b.paid.amount_minor,

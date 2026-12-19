@@ -27,11 +27,13 @@ _PUNCT_EDGE_RE = re.compile(r"^[\s.,!;:–—-]+|[\s.,!;:–—-]+$")
 _APPROVE_RE = re.compile(
     r"^(?:"
     r"(?:yes|yep|yeah|yup|ok|okay|sure)(?:\s*,?\s*(?:please\s+)?(?:please|thanks|thank you|go ahead|proceed|"
-    r"approve|approved|confirm|confirmed|do it|cancel it|cancel the booking|go ahead and cancel(?: it)?|"
-    r"proceed with (?:the )?cancellation))?"
+    r"approve|approved|confirm|confirmed|do it|cancel it|cancel the booking|change the dates?|"
+    r"go ahead and (?:cancel(?: it)?|change(?: the)? dates?)|"
+    r"proceed with (?:the )?(?:cancellation|date change|amendment)))?"
     r"|(?:please\s+)?(?:go ahead|proceed|approve|confirm)"
-    r"(?:\s*,?\s*(?:please|now|and cancel(?: it)?|cancel it|with (?:the )?cancellation))?"
-    r"|(?:i\s+)?(?:approve|confirm)(?:\s+(?:this|it|the cancellation|the charge))?"
+    r"(?:\s*,?\s*(?:please|now|and (?:cancel(?: it)?|change(?: the)? dates?)|cancel it|change the dates?|"
+    r"with (?:the )?(?:cancellation|date change|amendment)))?"
+    r"|(?:i\s+)?(?:approve|confirm)(?:\s+(?:this|it|the cancellation|the date change|the amendment|the charge))?"
     r"|approved|confirmed|do it"
     r")$",
     re.IGNORECASE,
@@ -39,18 +41,20 @@ _APPROVE_RE = re.compile(
 
 _DECLINE_RE = re.compile(
     r"^(?:"
-    r"(?:no|nope|nah)(?:\s*,?\s*(?:please\s+)?(?:thanks|thank you|please|don'?t|do not|don'?t cancel(?: it)?|"
-    r"do not cancel(?: it)?|don'?t proceed|do not proceed|stop|decline|cancel that|"
-    r"keep it|keep the booking))?"
-    r"|(?:please\s+)?(?:don'?t|do not)(?:\s+(?:cancel(?: it)?|proceed|do it|go ahead))?"
-    r"|(?:i\s+)?(?:decline|reject)(?:\s+(?:this|it|the cancellation))?"
-    r"|declined|stop|abort|withdraw|never\s*mind|cancel that|cancel the request|keep (?:it|the booking)"
+    r"(?:no|nope|nah)(?:\s*,?\s*(?:please\s+)?(?:thanks|thank you|please|don'?t|do not|"
+    r"don'?t cancel(?: it)?|do not cancel(?: it)?|don'?t change(?: the)? dates?|do not change(?: the)? dates?|"
+    r"don'?t proceed|do not proceed|stop|decline|cancel that|"
+    r"keep it|keep the booking|keep the original dates?))?"
+    r"|(?:please\s+)?(?:don'?t|do not)(?:\s+(?:cancel(?: it)?|change(?: the)? dates?|proceed|do it|go ahead))?"
+    r"|(?:i\s+)?(?:decline|reject)(?:\s+(?:this|it|the cancellation|the date change|the amendment))?"
+    r"|declined|stop|abort|withdraw|never\s*mind|cancel that|cancel the request|"
+    r"keep (?:it|the booking|the original dates?)"
     r")$",
     re.IGNORECASE,
 )
 
 _OPERATION_CONTEXT_RE = re.compile(
-    r"\b(?:cancel|cancellation|amend|amendment|rebook|refund|charge|fee|booking|tier|TBOH-\d{6})\b",
+    r"\b(?:cancel|cancellation|amend|amendment|date change|rebook|refund|charge|fee|booking|tier|TBOH-\d{6})\b",
     re.IGNORECASE,
 )
 
@@ -80,11 +84,13 @@ def create_request(
     request_id: str,
     booking_label: str | None = None,
     created_at: UtcDatetime | None = None,
+    offer_waiver_condition: bool = False,
 ) -> ConsentRequest:
     """Build a pending ConsentRequest bound to `operation.quote.quote_hash`.
 
     Always offers `max_charge` equal to the quoted charge, offers `waiver_approved` when the quote
-    depends on a waiver, and includes `Quote.conditions_text` verbatim in `summary_text`.
+    depends on a waiver or an eligible waiver option is presented, and includes `Quote.conditions_text`
+    verbatim in `summary_text`.
     """
     quote = operation.quote
     charge = quote.breakdown.charge
@@ -94,21 +100,29 @@ def create_request(
         ConsentCondition(type="max_charge", value=charge),
     ]
     waiver_dependent = (
-        bool(quote.breakdown.waiver_applied)
+        offer_waiver_condition
+        or bool(quote.breakdown.waiver_applied)
         or bool(quote.params.get("waiver_id"))
         or bool(quote.params.get("requires_waiver"))
         or operation.type == "apply_waiver"
     )
     if waiver_dependent:
-        waiver_val = str(quote.breakdown.waiver_applied or quote.params.get("waiver_id") or "required")
+        waiver_val = str(
+            quote.breakdown.waiver_applied
+            or quote.params.get("waiver_id")
+            or ("waiver.force_majeure.airspace" if offer_waiver_condition else "required")
+        )
         conditions_offered.append(ConsentCondition(type="waiver_approved", value=waiver_val))
 
     target = booking_label or operation.booking_ref
     op_verb = operation.type.replace("_", " ").capitalize()
-    base_summary = (
-        f"{op_verb} {target} under '{quote.policy_tier_label}' tier: "
-        f"charge {_format_inr(charge)}, refund {_format_inr(refund)}."
-    )
+    if operation.type == "change_dates":
+        base_summary = f"{op_verb} {target} ({quote.policy_tier_label}): charge {_format_inr(charge)}."
+    else:
+        base_summary = (
+            f"{op_verb} {target} under '{quote.policy_tier_label}' tier: "
+            f"charge {_format_inr(charge)}, refund {_format_inr(refund)}."
+        )
     conditions_text = (quote.conditions_text or "").strip()
     if conditions_text and conditions_text not in base_summary:
         summary_text = f"{base_summary} Conditions: {conditions_text}"

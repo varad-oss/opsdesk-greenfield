@@ -30,6 +30,7 @@ NodeName = Literal[
     "consent_remind",
     "await_clarify",
     "await_consent",
+    "await_external",
     "execute",
     "verify",
     "handoff",
@@ -48,6 +49,7 @@ NODES: dict[NodeName, NodeFn] = {
     "consent_remind": converse.remind_consent,
     "await_clarify": await_user.clarify,
     "await_consent": await_user.consent,
+    "await_external": await_user.external,
     "execute": execute.run,
     "verify": verify.run,
     "handoff": handoff.run,
@@ -80,7 +82,9 @@ def route_after_reason(state: CaseFile) -> Literal["converse", "handoff"]:
     return "converse" if state.route == "continue" else "handoff"
 
 
-def route_after_converse(state: CaseFile) -> Literal["await_consent", "handoff", "end"]:
+def route_after_converse(state: CaseFile) -> Literal["await_consent", "execute", "handoff", "end"]:
+    if state.route == "execute":
+        return "execute"
     if state.route == "continue":
         return "await_consent"
     if state.route == "done":
@@ -98,11 +102,23 @@ def route_after_consent_remind(state: CaseFile) -> Literal["await_consent", "han
     return "await_consent" if state.route == "continue" else "handoff"
 
 
-def route_after_execute(state: CaseFile) -> Literal["verify", "reason", "handoff", "end"]:
+def route_after_execute(state: CaseFile) -> Literal["verify", "reason", "await_external", "handoff", "end"]:
+    if state.route == "wait_external":
+        return "await_external"
     if state.route == "requote":
         return "reason"
     if state.route == "continue":
         return "verify"
+    if state.route == "done":
+        return "end"
+    return "handoff"
+
+
+def route_after_await_external(state: CaseFile) -> Literal["reason", "execute", "handoff", "end"]:
+    if state.route == "requote":
+        return "reason"
+    if state.route == "execute":
+        return "execute"
     if state.route == "done":
         return "end"
     return "handoff"

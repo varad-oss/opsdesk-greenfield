@@ -22,6 +22,7 @@ from opsdesk.agent import graph, persistence
 from opsdesk.agent.casefile import BudgetState, CaseFile, PrincipalSnapshot
 from opsdesk.agent.events import (
     AgentStreamEvent,
+    AssistantMessageEvent,
     RunCompletedEvent,
     RunEndedData,
     RunFailedEvent,
@@ -30,7 +31,9 @@ from opsdesk.agent.events import (
 )
 from opsdesk.agent.nodes import NodeHooks
 from opsdesk.agent.schemas import AgentMessage, AgentRun, RunStatus
+from opsdesk.core import tenancy
 from opsdesk.core.config import get_settings
+from opsdesk.core.events import EventEnvelope
 from opsdesk.core.ids import new_id
 from opsdesk.core.money import Money
 from opsdesk.core.tenancy import Principal
@@ -74,6 +77,7 @@ class AgentRuntime:
         self._workers: dict[str, asyncio.Task[None]] = {}
         self._active_run_id: dict[str, str] = {}
         self._bg_tasks: set[asyncio.Task[None]] = set()
+        self._handled_event_ids: set[str] = set()
 
     async def start(self) -> None:
         """Open the Postgres checkpointer pool and compile the LangGraph StateGraph."""
@@ -140,6 +144,7 @@ class AgentRuntime:
     def clear_stream_logs(self) -> None:
         self._session_events.clear()
         self._run_events.clear()
+        self._handled_event_ids.clear()
 
     def _emit(self, session_id: str, event: AgentStreamEvent) -> None:
         self._session_events.setdefault(session_id, []).append(event)
@@ -205,7 +210,7 @@ class AgentRuntime:
         builder.add_conditional_edges(
             "converse",
             graph.route_after_converse,
-            {"await_consent": "await_consent", "handoff": "handoff", "end": END},
+            {"await_consent": "await_consent", "execute": "execute", "handoff": "handoff", "end": END},
         )
         builder.add_conditional_edges(
             "await_consent",
@@ -220,7 +225,18 @@ class AgentRuntime:
         builder.add_conditional_edges(
             "execute",
             graph.route_after_execute,
-            {"verify": "verify", "reason": "reason", "handoff": "handoff", "end": END},
+            {
+                "verify": "verify",
+                "reason": "reason",
+                "await_external": "await_external",
+                "handoff": "handoff",
+                "end": END,
+            },
+        )
+        builder.add_conditional_edges(
+            "await_external",
+            graph.route_after_await_external,
+            {"reason": "reason", "execute": "execute", "handoff": "handoff", "end": END},
         )
         builder.add_conditional_edges(
             "verify",
@@ -276,6 +292,76 @@ class AgentRuntime:
         )
         self._ensure_worker(session_id)
         return resumed_run_id
+
+    @staticmethod
+    def _correlation_key_for_event(event: EventEnvelope) -> str | None:
+        if event.type == "supply.waiver.decided":
+            val = event.data.get("waiver_id")
+            return str(val) if val else None
+        if event.type == "supply.side_message.added":
+            if str(event.data.get("author_kind") or "") != "supplier":
+                return None
+            val = event.data.get("side_conversation_id")
+            return str(val) if val else None
+        if event.type == "transactions.approval.decided":
+            val = event.data.get("approval_id")
+            return str(val) if val else None
+        if event.type == "travel.refund.status_changed":
+            val = event.data.get("refund_ref")
+            return str(val) if val else None
+        return None
+
+    async def resume_on_event(self, event: EventEnvelope) -> int:
+        """Resume any runs waiting on `event` (contract §13), idempotently by `event.id`."""
+        if event.id in self._handled_event_ids:
+            return 0
+        correlation_key = self._correlation_key_for_event(event)
+        if not correlation_key:
+            return 0
+
+        await self.start()
+        sys_principal = tenancy.system_principal(event.agency_id)
+        waiting = await persistence.find_waiting_runs(sys_principal, correlation_key)
+        if not waiting:
+            return 0
+
+        resumed = 0
+        for rec in waiting:
+            config = {"configurable": {"thread_id": rec.session_id}}
+            snapshot = await self._compiled.aget_state(config)
+            intr_val = self._pending_interrupt_value(snapshot)
+            if intr_val is None or intr_val.get("kind") != "external":
+                await persistence.resolve_wait(sys_principal, correlation_key)
+                continue
+            expected_key = str(intr_val.get("correlation_key") or "")
+            if expected_key and expected_key != correlation_key:
+                continue
+            resume_principal = (
+                Principal(
+                    user_id=rec.user_id,
+                    role="agency_user",
+                    agency_id=rec.agency_id,
+                    display_name="Agency User",
+                )
+                if rec.user_id
+                else sys_principal
+            )
+            await self.resume(
+                resume_principal,
+                rec.session_id,
+                {
+                    "kind": "external",
+                    "event_id": event.id,
+                    "event_type": event.type,
+                    "correlation_key": correlation_key,
+                    "data": dict(event.data),
+                },
+            )
+            await self.wait_idle(rec.session_id)
+            resumed += 1
+        if resumed > 0:
+            self._handled_event_ids.add(event.id)
+        return resumed
 
     async def wait_idle(self, session_id: str, timeout_s: float = 30.0) -> None:
         """Wait until all queued work for session_id finishes or pauses at an interrupt."""
@@ -348,13 +434,20 @@ class AgentRuntime:
                     cond.notify_all()
 
     @staticmethod
-    def _pending_interrupt_kind(snapshot: Any) -> str | None:
+    def _pending_interrupt_value(snapshot: Any) -> dict[str, Any] | None:
         tasks = getattr(snapshot, "tasks", None) or ()
         for task in tasks:
             for intr in getattr(task, "interrupts", None) or ():
                 val = getattr(intr, "value", None)
-                if isinstance(val, dict) and isinstance(val.get("kind"), str):
-                    return str(val["kind"])
+                if isinstance(val, dict):
+                    return dict(val)
+        return None
+
+    @classmethod
+    def _pending_interrupt_kind(cls, snapshot: Any) -> str | None:
+        val = cls._pending_interrupt_value(snapshot)
+        if val is not None and isinstance(val.get("kind"), str):
+            return str(val["kind"])
         return None
 
     @staticmethod
@@ -374,6 +467,39 @@ class AgentRuntime:
 
         snapshot = await self._compiled.aget_state(config)
         pending_kind = self._pending_interrupt_kind(snapshot)
+
+        # If the session is paused on an external wait (supplier/approval), preserve the checkpoint!
+        if pending_kind == "external":
+            original_run_id = self._run_id_from_snapshot(snapshot) or item.run_id
+            self._active_run_id[session_id] = original_run_id
+            reply = AgentMessage(
+                id=new_id("amsg"),
+                session_id=session_id,
+                role="assistant",
+                content=(
+                    "I am still waiting for the external response before proceeding. "
+                    "I will update you as soon as it arrives."
+                ),
+                created_at=now(),
+                run_id=original_run_id,
+            )
+            await persistence.add_message(principal, reply)
+            self._emit(session_id, AssistantMessageEvent(data=reply))
+            await persistence.update_session_status(principal, session_id, "waiting_external")
+            if item.run_id != original_run_id:
+                await persistence.upsert_run(
+                    principal,
+                    AgentRun(
+                        id=item.run_id,
+                        session_id=session_id,
+                        trigger="user_message",
+                        status="completed",
+                        stage="done",
+                        started_at=item.message.created_at,
+                        ended_at=now(),
+                    ),
+                )
+            return
 
         # If the session is paused waiting for a disambiguation answer or consent decision, resume that interrupt!
         if pending_kind in ("clarify", "consent"):
@@ -458,7 +584,9 @@ class AgentRuntime:
 
         cost = Money(amount_minor=state.budget.spent_minor)
         if is_interrupted:
-            status: RunStatus = "waiting_user"
+            pending_kind = self._pending_interrupt_kind(snapshot)
+            is_ext = pending_kind == "external"
+            status: RunStatus = "waiting_external" if is_ext else "waiting_user"
             await persistence.upsert_run(
                 principal,
                 AgentRun(
@@ -472,7 +600,9 @@ class AgentRuntime:
                     cost=cost,
                 ),
             )
-            await persistence.update_session_status(principal, session_id, "waiting_user")
+            await persistence.update_session_status(
+                principal, session_id, "waiting_external" if is_ext else "waiting_user"
+            )
             return
 
         final_status: RunStatus = state.final_status if state.final_status != "running" else "completed"

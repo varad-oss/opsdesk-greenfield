@@ -302,10 +302,11 @@ async def _select_actionable_and_route(
     """Gather context for all resolved issues, pick the first cancellation if any, and route to plan or handoff."""
     await _gather_all_resolved_context(state, hooks, principal=principal, tools=tools)
 
-    # shortcut: one cancellation executes per run; additional cancellations hand off until M1-09 sequences them
+    # shortcut: one transactional operation executes per run; additional ones hand off until sequenced
+    actionable_requests = {"cancel_booking", "cancel_item", "change_dates"}
     actionable: CaseIssue | None = None
     for issue in state.issues:
-        if issue.explicit_request == "cancel_booking" and issue.id in state.booking_ref_by_issue:
+        if issue.explicit_request in actionable_requests and issue.id in state.booking_ref_by_issue:
             actionable = issue
             break
 
@@ -316,10 +317,11 @@ async def _select_actionable_and_route(
         ref = state.booking_ref_by_issue.get(issue.id)
         if not ref:
             continue
-        if issue.explicit_request == "cancel_booking" and actionable is not None and issue.id != actionable.id:
+        if issue.explicit_request in actionable_requests and actionable is not None and issue.id != actionable.id:
             if issue.id not in state.handoff_reasons_by_issue:
+                label = "cancellation" if issue.explicit_request in ("cancel_booking", "cancel_item") else "amendment"
                 state.handoff_reasons_by_issue[issue.id] = (
-                    "Additional cancellation request queued for follow-up by an operations specialist."
+                    f"Additional {label} request queued for follow-up by an operations specialist."
                 )
             continue
         pb = playbook_for_intent(issue.intent_code)

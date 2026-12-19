@@ -21,6 +21,16 @@ from opsdesk.agent.schemas import AgentStep
 from opsdesk.core.time import now
 
 
+def _max_charge_satisfied(conditions: list[dict[str, object]], charge_minor: int) -> bool:
+    for cond in conditions:
+        if cond.get("type") == "max_charge":
+            val = cond.get("value")
+            if isinstance(val, dict) and isinstance(val.get("amount_minor"), int):
+                if charge_minor > val["amount_minor"]:
+                    return False
+    return True
+
+
 async def _settle_non_actionable_issues(state: CaseFile, hooks: NodeHooks) -> dict[str, ReplyPart]:
     """Resolve or hand off every issue other than `state.actionable_issue_id`, returning per-issue ReplyParts."""
     principal = state.principal.to_principal()
@@ -88,6 +98,82 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
             cr_id = deterministic_id("crq", state.run_id, op.id)
             charge_text = format_inr(quote.breakdown.charge)
             booking_label = f"{ref} ({booking.hotel}, {booking.city})"
+            offer_waiver = (
+                any(o.kind == "waiver_then_cancel" for o in state.options_by_issue.get(actionable.id, []))
+                and state.waiver_outcome is None
+            )
+
+            # Conditional consent satisfied after supplier waiver approval -> auto-execute ₹0 quote directly.
+            if (
+                state.waiver_auto_execute
+                and quote.breakdown.waiver_applied
+                and _max_charge_satisfied(state.conditional_consent_conditions, quote.breakdown.charge.amount_minor)
+            ):
+                old_cr = next((c for c in state.consent_requests if c.id == state.prior_consent_request_id), None)
+                superseded_old = None
+                if old_cr is not None:
+                    superseded_old, new_cr = consent_mgr.supersede(
+                        old_cr,
+                        op,
+                        request_id=cr_id,
+                        booking_label=booking_label,
+                    )
+                else:
+                    new_cr = consent_mgr.create_request(
+                        op,
+                        session_id=state.session_id,
+                        issue_id=actionable.id,
+                        request_id=cr_id,
+                        booking_label=booking_label,
+                    )
+                approved_cr = new_cr.model_copy(update={"state": "approved"})
+                if superseded_old is not None:
+                    state.consent_requests = [
+                        superseded_old if c.id == superseded_old.id else c
+                        for c in state.consent_requests
+                        if c.id != cr_id
+                    ] + [approved_cr]
+                    await persistence.upsert_consent_request(principal, superseded_old)
+                    hooks.emit(state.session_id, ConsentRequestedEvent(data=superseded_old))
+                else:
+                    state.consent_requests = [c for c in state.consent_requests if c.id != cr_id] + [approved_cr]
+                await persistence.upsert_consent_request(principal, approved_cr)
+                hooks.emit(state.session_id, ConsentRequestedEvent(data=approved_cr))
+
+                step = AgentStep(
+                    id=deterministic_id("stp", state.run_id, "converse", "waiver_auto", f"r{state.requote_round}"),
+                    run_id=state.run_id,
+                    stage="converse",
+                    kind="decision",
+                    name="converse",
+                    summary=(
+                        f"Conditional consent satisfied after waiver {quote.breakdown.waiver_applied}; "
+                        f"proceeding to execute ({charge_text})"
+                    ),
+                    status="ok",
+                    latency_ms=round((time.perf_counter() - started) * 1000),
+                    at=now(),
+                )
+                state.steps.append(step)
+                state.step_counter += 1
+                await persistence.upsert_step(principal, step)
+                hooks.emit(state.session_id, StepCompletedEvent(data=step))
+
+                state.consent_decision = {
+                    "decision": "approved",
+                    "consent_request_id": approved_cr.id,
+                    "quote_hash": quote.quote_hash,
+                    "conditions": list(state.conditional_consent_conditions),
+                }
+                state.waiver_auto_execute = False
+                state.consent_prompted = True
+                state.prior_quote = None
+                state.prior_consent_request_id = None
+                state.requote_reason = None
+                state.route = "execute"
+                return state
+
+            state.waiver_auto_execute = False
 
             superseded_old = None
             if is_requote:
@@ -106,6 +192,7 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
                         issue_id=actionable.id,
                         request_id=cr_id,
                         booking_label=booking_label,
+                        offer_waiver_condition=offer_waiver,
                     )
 
                 reply_parts = [
@@ -126,6 +213,7 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
                     issue_id=actionable.id,
                     request_id=cr_id,
                     booking_label=booking_label,
+                    offer_waiver_condition=offer_waiver,
                 )
 
                 reply_parts = []
@@ -143,7 +231,8 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
                         reply_parts.append(other_parts[item.id])
                 msg_key = "converse"
                 step_id = deterministic_id("stp", state.run_id, "converse", actionable.id)
-                step_summary = f"Presented cancellation quote ({charge_text}) and requested consent {cr_id}"
+                op_label = "date change" if op.type == "change_dates" else "cancellation"
+                step_summary = f"Presented {op_label} quote ({charge_text}) and requested consent {cr_id}"
 
             composed, template_only = await conversation.compose_with_prose(
                 state,

@@ -42,7 +42,7 @@ _MONTH_PAT = (
 _DMY_DATE_RE = re.compile(rf"\b(\d{{1,2}})\s+({_MONTH_PAT})\.?,?\s+(\d{{4}})\b", re.IGNORECASE)
 _MDY_DATE_RE = re.compile(rf"\b({_MONTH_PAT})\.?\s+(\d{{1,2}}),?\s+(\d{{4}})\b", re.IGNORECASE)
 
-_REF_RE = re.compile(r"\b(?:TBOH-\d{6}|RF-\d+|HL-\d+|CXL-\d+|WV-\d+|OD-\d+|CONF-\d+|PAY-\d+)\b", re.IGNORECASE)
+_REF_RE = re.compile(r"\b(?:TBOH-\d{6}|RF-\d+|HL-\d+|CXL-\d+|AMD-\d+|WV-\d+|OD-\d+|CONF-\d+|PAY-\d+)\b", re.IGNORECASE)
 _PNR_PREFIX_RE = re.compile(r"\bPNR[:#\s]+([A-Z0-9]{5,8})\b")
 _STANDALONE_PNR_RE = re.compile(
     r"(?<![A-Za-z0-9-])(?=[A-Z0-9]{6}(?![A-Za-z0-9-]))(?=[A-Z0-9]*[A-Z])(?=[A-Z0-9]*\d)[A-Z0-9]{6}"
@@ -179,6 +179,8 @@ class _EvidenceBag:
         self.paise.add(b.charge.amount_minor)
         self.paise.add(b.refund.amount_minor)
         self.paise.add(b.fees.amount_minor)
+        if b.waiver_applied:
+            self.add_text(b.waiver_applied)
         self.add_text(quote.policy_tier_label)
         self.add_text(quote.conditions_text)
         self.add_date(quote.valid_until)
@@ -224,6 +226,12 @@ def _collect_evidence(state: CaseFile) -> _EvidenceBag:
         bag.add_quote(op.quote)
 
     bag.add_quote(state.prior_quote)
+    if state.pending_waiver_ref:
+        bag.add_text(state.pending_waiver_ref)
+    if state.waiver_conditions_text:
+        bag.add_text(state.waiver_conditions_text)
+    if state.external_event_payload:
+        bag.add_mapping(state.external_event_payload)
 
     for cr in state.consent_requests:
         bag.paise.add(cr.charge.amount_minor)

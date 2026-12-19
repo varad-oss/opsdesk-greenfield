@@ -170,9 +170,9 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
         ref = state.booking_ref_by_issue.get(issue.id)
         if not ref:
             continue
-        # Secondary cancellations beyond the first actionable cancellation are queued for handoff.
+        # Secondary transactional requests beyond the first actionable one are queued for handoff.
         if (
-            issue.explicit_request == "cancel_booking"
+            issue.explicit_request in ("cancel_booking", "cancel_item", "change_dates")
             and state.actionable_issue_id is not None
             and issue.id != state.actionable_issue_id
         ):

@@ -81,6 +81,7 @@ class PlanStep(BaseModel):
     playbook_version: str
     tool: str
     args: dict[str, Any] = Field(default_factory=dict)
+    investigator: Literal["booking_policy", "supplier", "travel_conditions", "finance"] | None = None
     optional: bool = False
     depends_on: list[str] = Field(default_factory=list)
     status: Literal["pending", "done", "failed", "skipped"] = "pending"
@@ -113,6 +114,10 @@ class CaseFile(BaseModel):
     refund_results: dict[str, dict[str, Any]] = Field(default_factory=dict)
     reconfirm_results: dict[str, dict[str, Any]] = Field(default_factory=dict)
     policy_rules: dict[str, Any] = Field(default_factory=dict)
+    flight_statuses: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    advisories: list[dict[str, Any]] = Field(default_factory=list)
+    kb_hits: dict[str, list[dict[str, Any]]] = Field(default_factory=dict)
+    conflicts: list[dict[str, Any]] = Field(default_factory=list)
     findings: list[Finding] = Field(default_factory=list)
     options_by_issue: dict[str, list[ResolutionOption]] = Field(default_factory=dict)
     consent_requests: list[ConsentRequest] = Field(default_factory=list)
@@ -142,7 +147,7 @@ class CaseFile(BaseModel):
     budget: BudgetState = Field(default_factory=BudgetState)
 
     # Routing & resume state
-    route: Literal["continue", "ask", "handoff", "done", "requote", "remind"] = "continue"
+    route: Literal["continue", "ask", "handoff", "done", "requote", "remind", "wait_external", "execute"] = "continue"
     final_status: RunStatus = "running"
     handoff_reason: str | None = None
     handoff_trigger: str | None = None
@@ -158,6 +163,19 @@ class CaseFile(BaseModel):
     prior_consent_request_id: str | None = None
     requote_reason: str | None = None
     consent_remind_count: int = 0
+
+    # Conditional consent, supplier waiver, and external-event wait state
+    pending_waiver_id: str | None = None
+    pending_waiver_ref: str | None = None
+    waiver_outcome: Literal["approved", "declined", "info_requested"] | None = None
+    waiver_conditions_text: str | None = None
+    waiver_auto_execute: bool = False
+    conditional_consent_conditions: list[dict[str, Any]] = Field(default_factory=list)
+    waiting_external_kind: Literal["supplier", "approval", "refund_status"] | None = None
+    waiting_external_key: str | None = None
+    pending_approval_id: str | None = None
+    approval_outcome: Literal["approved", "rejected"] | None = None
+    external_event_payload: dict[str, Any] | None = None
 
     def get_issue(self, issue_id: str | None) -> CaseIssue | None:
         if issue_id is None:

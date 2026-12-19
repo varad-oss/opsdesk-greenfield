@@ -103,3 +103,246 @@ async def consent(state: CaseFile, hooks: NodeHooks) -> CaseFile:
     await persistence.update_session_status(principal, state.session_id, "active")
     state.route = "continue"
     return state
+
+
+async def external(state: CaseFile, hooks: NodeHooks) -> CaseFile:
+    """Pause waiting on an external event (supplier waiver, approval, side message, or refund status)."""
+    from opsdesk.agent import conversation, registry
+    from opsdesk.agent.conversation import ReplyPart
+    from opsdesk.agent.events import StepCompletedEvent
+    from opsdesk.agent.nodes import deterministic_id, execute
+    from opsdesk.agent.schemas import AgentStep, LedgerOperation
+    from opsdesk.agent.standins import WaiverRequestSnapshot, tools_for_runtime
+
+    waiting_for = state.waiting_external_kind or "supplier"
+    correlation_key = state.waiting_external_key or ""
+    payload = hooks.interrupt(
+        {
+            "kind": "external",
+            "run_id": state.run_id,
+            "waiting_for": waiting_for,
+            "correlation_key": correlation_key,
+        }
+    )
+    state.started_at = now()
+    principal = state.principal.to_principal()
+
+    if correlation_key:
+        await persistence.resolve_wait(principal, correlation_key)
+    await persistence.update_session_status(principal, state.session_id, "active")
+    state.waiting_external_kind = None
+    state.waiting_external_key = None
+
+    event_payload = dict(payload) if isinstance(payload, dict) else {}
+    state.external_event_payload = event_payload
+    event_type = str(event_payload.get("event_type") or "")
+    raw_data = event_payload.get("data")
+    data: dict[str, object] = dict(raw_data) if isinstance(raw_data, dict) else {}
+    event_id = str(event_payload.get("event_id") or correlation_key or "ext")
+
+    step = AgentStep(
+        id=deterministic_id("stp", state.run_id, "external_resume", event_id),
+        run_id=state.run_id,
+        stage="execute",
+        kind="decision",
+        name="external_resume",
+        summary=f"Resumed on {event_type or 'external event'} ({correlation_key})",
+        status="ok",
+        latency_ms=0,
+        at=now(),
+    )
+    state.steps.append(step)
+    state.step_counter += 1
+    await persistence.upsert_step(principal, step)
+    hooks.emit(state.session_id, StepCompletedEvent(data=step))
+
+    issue = state.actionable_issue()
+    op = state.operations[-1] if state.operations else None
+    tools = tools_for_runtime()
+    consent_request_id = str((state.consent_decision or {}).get("consent_request_id") or "") or (
+        state.consent_requests[-1].id if state.consent_requests else deterministic_id("crq", state.run_id, "ext")
+    )
+
+    if event_type == "supply.waiver.decided":
+        waiver_id = str(data.get("waiver_id") or state.pending_waiver_id or correlation_key)
+        if waiver_id and "supply.get_waiver" in tools:
+            w_call = await registry.execute(
+                "supply.get_waiver",
+                {"waiver_id": waiver_id},
+                principal=principal,
+                stage="execute",
+                run_id=state.run_id,
+                step_id=deterministic_id("stp", state.run_id, "get_waiver_resume", event_id),
+                session_id=state.session_id,
+                tools=tools,
+            )
+            state.steps.append(w_call.step)
+            state.step_counter += 1
+            await persistence.upsert_step(principal, w_call.step)
+            hooks.emit(state.session_id, StepCompletedEvent(data=w_call.step))
+            if w_call.result.ok and isinstance(w_call.result.data, WaiverRequestSnapshot):
+                state.pending_waiver_ref = w_call.result.data.waiver_ref
+                if w_call.result.data.conditions:
+                    state.waiver_conditions_text = w_call.result.data.conditions
+
+        outcome = str(data.get("outcome") or "").lower()
+        waiver_ref = data.get("waiver_ref")
+        if isinstance(waiver_ref, str) and waiver_ref.strip():
+            state.pending_waiver_ref = waiver_ref.strip()
+        conditions_text = data.get("conditions")
+        if isinstance(conditions_text, str) and conditions_text.strip():
+            state.waiver_conditions_text = conditions_text.strip()
+
+        if outcome == "approved":
+            state.waiver_outcome = "approved"
+            state.waiver_auto_execute = True
+            if op is not None:
+                return execute._trigger_requote(
+                    state,
+                    hooks,
+                    op=op,
+                    consent_request_id=consent_request_id,
+                    reason="waiver_approved",
+                    close_state="withdrawn",
+                )
+            state.route = "requote"
+            return state
+
+        if outcome == "declined":
+            state.waiver_outcome = "declined"
+            state.waiver_auto_execute = False
+            if op is not None:
+                return execute._trigger_requote(
+                    state,
+                    hooks,
+                    op=op,
+                    consent_request_id=consent_request_id,
+                    reason="waiver_declined",
+                    close_state="withdrawn",
+                )
+            state.route = "requote"
+            return state
+
+        state.waiver_outcome = "info_requested"
+        state.handoff_reason = "Supplier requested additional information for the waiver; handing off to operations."
+        state.route = "handoff"
+        return state
+
+    if event_type == "transactions.approval.decided":
+        approval_state = str(data.get("state") or "").lower()
+        if approval_state == "approved":
+            state.approval_outcome = "approved"
+            if op is not None:
+                if "transactions.get_operation" in tools:
+                    op_call = await registry.execute(
+                        "transactions.get_operation",
+                        {"operation_id": op.id},
+                        principal=principal,
+                        stage="execute",
+                        run_id=state.run_id,
+                        step_id=deterministic_id("stp", state.run_id, "get_op_resume", event_id),
+                        session_id=state.session_id,
+                        tools=tools,
+                    )
+                    state.steps.append(op_call.step)
+                    state.step_counter += 1
+                    await persistence.upsert_step(principal, op_call.step)
+                    hooks.emit(state.session_id, StepCompletedEvent(data=op_call.step))
+                    if op_call.result.ok and isinstance(op_call.result.data, LedgerOperation):
+                        op = op_call.result.data
+                        state.operations = [existing for existing in state.operations if existing.id != op.id] + [op]
+                state.consent_decision = {
+                    "decision": "approved",
+                    "consent_request_id": consent_request_id,
+                    "quote_hash": op.quote.quote_hash,
+                    "conditions": list(state.conditional_consent_conditions),
+                }
+            state.route = "execute"
+            return state
+
+        state.approval_outcome = "rejected"
+        booking_ref = op.booking_ref if op is not None else (state.actionable_booking_ref() or "")
+        rej_text = conversation.compose(
+            state,
+            [
+                ReplyPart(
+                    kind="approval_rejected",
+                    issue_id=issue.id if issue else None,
+                    data={"booking_ref": booking_ref},
+                )
+            ],
+        )
+        sent = await conversation.say(
+            state,
+            hooks,
+            rej_text,
+            key=("approval_rejected", event_id),
+            template_fallback=rej_text,
+            stage="execute",
+        )
+        if sent is None:
+            return state
+        if issue is not None:
+            issue.status = "resolved"
+            await persistence.upsert_issue(principal, issue)
+        state.route = "done"
+        state.final_status = "completed"
+        return state
+
+    if event_type == "supply.side_message.added":
+        state.handoff_reason = (
+            f"Supplier replied on side conversation {correlation_key}; "
+            "handing off to operations to review the supplier update."
+        )
+        state.route = "handoff"
+        return state
+
+    if event_type == "travel.refund.status_changed":
+        new_status = str(data.get("to") or "")
+        refund_ref = str(data.get("refund_ref") or correlation_key)
+        booking_ref = str(data.get("booking_ref") or state.actionable_booking_ref() or "")
+        if new_status == "failed":
+            state.handoff_reason = f"Refund {refund_ref} transitioned to failed; handing off to operations."
+            state.route = "handoff"
+            return state
+        if issue is not None and issue.id in state.refund_results:
+            for rf in state.refund_results[issue.id].get("refunds", []):
+                if rf.get("ref") == refund_ref:
+                    rf["status"] = new_status
+            update_text = conversation.compose(
+                state,
+                [ReplyPart(kind="refund_status", issue_id=issue.id, ordinal=issue.ordinal)],
+            )
+            sent = await conversation.say(
+                state,
+                hooks,
+                update_text,
+                key=("refund_status_changed", event_id),
+                template_fallback=update_text,
+                stage="execute",
+            )
+            if sent is None:
+                return state
+        elif refund_ref:
+            ref_part = f" for booking {booking_ref}" if booking_ref else ""
+            update_text = f"Refund {refund_ref}{ref_part} status updated to {new_status}."
+            sent = await conversation.say(
+                state,
+                hooks,
+                update_text,
+                key=("refund_status_changed", event_id),
+                template_fallback=update_text,
+                stage="execute",
+            )
+            if sent is None:
+                return state
+        if issue is not None:
+            issue.status = "resolved"
+            await persistence.upsert_issue(principal, issue)
+        state.route = "done"
+        state.final_status = "completed"
+        return state
+
+    state.handoff_reason = f"Received unhandled external event '{event_type}'; handing off to operations."
+    state.route = "handoff"
+    return state

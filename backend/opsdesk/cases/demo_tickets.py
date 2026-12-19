@@ -3,6 +3,7 @@
 M3's scenario (M3-13) brings the full set and replaces these, matched by id or ticket number.
 """
 
+import argparse
 import asyncio
 
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
@@ -75,8 +76,8 @@ TICKETS = [
 ]  # fmt: skip
 
 
-async def load() -> None:
-    section = CasesSection(tickets=TICKETS).model_dump()
+async def load(archive_rows: int = 0) -> None:
+    section = CasesSection(tickets=TICKETS, archive_rows=archive_rows).model_dump()
     scenario = Scenario(name="demo-tickets", t0=now(), agencies=[], users=[], sections={"cases": section})
     engine = create_async_engine(get_settings().database_admin_url, poolclass=NullPool)
     async with AsyncSession(engine) as session, session.begin():
@@ -85,5 +86,7 @@ async def load() -> None:
 
 
 if __name__ == "__main__":
-    asyncio.run(load())
+    parser = argparse.ArgumentParser(prog="opsdesk.cases.demo_tickets")
+    parser.add_argument("--archive-rows", type=int, default=0, help="also make this many archived tickets")
+    asyncio.run(load(parser.parse_args().archive_rows))
     print(f"cases: {len(TICKETS)} demo tickets are ready")

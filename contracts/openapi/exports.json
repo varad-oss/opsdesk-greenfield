@@ -93,6 +93,7 @@
   "paths": {
     "/api/v1/exports/tickets.csv": {
       "get": {
+        "description": "Every matching ticket, archived ones too, without a row limit. An agent gets only their own.",
         "operationId": "exports_tickets_csv",
         "parameters": [
           {
@@ -422,7 +423,7 @@
     },
     "/api/v1/exports/tickets.ndjson": {
       "get": {
-        "description": "One Ticket per line.",
+        "description": "The CSV's rows with more columns, as one JSON object per line.",
         "operationId": "exports_tickets_ndjson",
         "parameters": [
           {

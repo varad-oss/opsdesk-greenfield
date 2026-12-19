@@ -8,7 +8,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Tickets Csv */
+        /**
+         * Tickets Csv
+         * @description Every matching ticket, archived ones too, without a row limit. An agent gets only their own.
+         */
         get: operations["exports_tickets_csv"];
         put?: never;
         post?: never;
@@ -27,7 +30,7 @@ export interface paths {
         };
         /**
          * Tickets Ndjson
-         * @description One Ticket per line.
+         * @description The CSV's rows with more columns, as one JSON object per line.
          */
         get: operations["exports_tickets_ndjson"];
         put?: never;

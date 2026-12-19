@@ -1,7 +1,4 @@
-"""Writes sections["cases"] of a scenario (contract §16.5). Safe to run again: it replaces the same tickets.
-
-The archive (archive_rows) arrives with the exports work, M2-14.
-"""
+"""Writes sections["cases"] of a scenario (contract §16.5). Safe to run again: it replaces the same tickets."""
 
 from datetime import datetime, timedelta
 from typing import Any, Literal
@@ -157,8 +154,36 @@ def _rows(seed: TicketSeed, t0: datetime, users: dict[str, UserSeed], details: b
     return [ticket, *rows]
 
 
+async def _archive(ctx: SeedContext, scenario: Scenario, rows: int) -> None:
+    """Synthetic closed tickets, 18 to 36 months old, to try large exports on. Made once and then kept."""
+    missing = text(
+        """
+        INSERT INTO cases.ticket_archive (
+            id, ticket_number, agency_id, requester_id, title, description, intent_code, intent_source, priority,
+            status, region, assignee_id, queue, created_via, created_by, theme_ids, tags, created_at, due_at,
+            resolved_at, updated_at)
+        SELECT 'tkt_archive_' || n, 'OD-A' || lpad(n::text, 6, '0'), a.agency_id, a.user_id,
+            'Archived request ' || n, 'Synthetic ticket for export tests.',
+            (ARRAY['cancellation', 'refund_status', 'amendment_dates', 'invoice_request'])[1 + n % 4], 'manual',
+            'p' || 1 + n % 4, 'closed', (ARRAY['india', 'middle_east', 'southeast_asia'])[1 + n % 3],
+            (ARRAY['usr_rahul', 'usr_anita', 'usr_mei'])[1 + n % 3], 'triage', 'portal',
+            jsonb_build_object('type', 'user', 'id', a.user_id, 'display_name', a.name), '[]', '[]',
+            t.at, t.at + interval '1 day', t.at + (n % 30) * interval '1 hour', t.at + (n % 30) * interval '1 hour'
+        FROM generate_series(1, :rows) n
+        JOIN (VALUES (0, 'agy_mns', 'usr_priya_mns', 'Priya'), (1, 'agy_bnr', 'usr_arjun_bnr', 'Arjun'),
+                     (2, 'agy_flc', 'usr_layla_flc', 'Layla'), (3, 'agy_mrl', 'usr_wei_mrl', 'Wei')
+             ) a (slot, agency_id, user_id, name) ON a.slot = n % 4
+        CROSS JOIN LATERAL (SELECT :t0 - interval '18 months' - n * (interval '18 months' / :rows) AS at) t
+        ON CONFLICT DO NOTHING
+        """
+    )
+    await ctx.session.execute(missing, {"rows": rows, "t0": ctx.now})
+
+
 async def seed(ctx: SeedContext, scenario: Scenario) -> None:
     section = CasesSection.model_validate(scenario.sections.get("cases", {}))
+    if section.archive_rows:
+        await _archive(ctx, scenario, section.archive_rows)
     if not section.tickets:
         return
     users = {user.id: user for user in scenario.users}

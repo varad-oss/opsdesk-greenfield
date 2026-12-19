@@ -8,7 +8,7 @@ OPS_PLATFORM := core iam cases routing sla insights exports platform
 TRAVEL_DOMAIN := travel transactions supply knowledge documents seed
 MODULES := $(AGENT_CORE) $(OPS_PLATFORM) $(TRAVEL_DOMAIN)
 
-.PHONY: help dev db-up db-down migrate seed demo-reset test lint typecheck contracts contracts-check web-check \
+.PHONY: help dev db-up db-down migrate seed archive demo-reset test lint typecheck contracts contracts-check web-check \
 	migrations-check e2e bootstrap-check check-agent-core check-ops-platform check-travel-domain $(MODULES:%=test-%)
 
 help: ## List the targets
@@ -32,6 +32,9 @@ seed: ## Load the demo scenario
 	@$(RUN) python -m opsdesk.iam.demo_users
 	@$(RUN) python -m opsdesk.cases.demo_tickets
 	@$(RUN) python -m opsdesk.seed --scenario flagship
+
+archive: ## Add 60,000 archived tickets, to try large exports
+	@$(RUN) python -m opsdesk.cases.demo_tickets --archive-rows 60000
 
 demo-reset: ## Reseed the demo world with T0 = now
 	@$(RUN) python -m opsdesk.iam.demo_users

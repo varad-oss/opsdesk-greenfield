@@ -1,6 +1,6 @@
 """Queries on the cases schema. Row-level security limits every result to the current principal."""
 
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
 from datetime import datetime, timedelta
 from typing import Any, Literal
 
@@ -9,7 +9,15 @@ from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute, aliased
 
-from opsdesk.cases.models import DuplicateRow, EscalationRow, MessageRow, TicketRow, TimelineRow, ticket_number_seq
+from opsdesk.cases.models import (
+    ArchivedTicketRow,
+    DuplicateRow,
+    EscalationRow,
+    MessageRow,
+    TicketRow,
+    TimelineRow,
+    ticket_number_seq,
+)
 from opsdesk.cases.rules import LINK_WINDOW
 from opsdesk.cases.schemas import ThemeActivity, TicketFilters
 from opsdesk.core.errors import FieldError, ProblemError
@@ -20,6 +28,7 @@ from opsdesk.sla.public import POLICIES
 Sort = Literal["created_at", "-created_at", "updated_at", "-updated_at", "due_at"]
 Found = tuple[TicketRow, EscalationRow | None, int]
 Condition = ColumnElement[bool]
+TicketTable = type[TicketRow] | type[ArchivedTicketRow]
 
 
 def linked_to(ticket: Any, other: Any) -> Condition:
@@ -37,37 +46,35 @@ def linked_to(ticket: Any, other: Any) -> Condition:
     )
 
 
-def sla_state() -> ColumnElement[str]:
+def sla_state(table: TicketTable = TicketRow) -> ColumnElement[str]:
     """sla.public.evaluate in SQL. tests/cases/test_storage.py checks that the two agree."""
-    remaining = TicketRow.due_at - literal(now())
-    quarter = (TicketRow.due_at - TicketRow.created_at).op("/", precedence=8, return_type=Interval())(
-        literal_column("4")
-    )
+    remaining = table.due_at - literal(now())
+    quarter = (table.due_at - table.created_at).op("/", precedence=8, return_type=Interval())(literal_column("4"))
     window = func.greatest(quarter, literal(timedelta(minutes=60)))
     pausable = [priority for priority, policy in POLICIES.items() if policy.pausable_in_pending]
     return case(
-        (TicketRow.resolved_at <= TicketRow.due_at, "met"),
-        (TicketRow.resolved_at.is_not(None), "breached"),
-        (and_(TicketRow.status == "pending", TicketRow.priority.in_(pausable)), "paused"),
+        (table.resolved_at <= table.due_at, "met"),
+        (table.resolved_at.is_not(None), "breached"),
+        (and_(table.status == "pending", table.priority.in_(pausable)), "paused"),
         (remaining <= literal(timedelta(0)), "breached"),
         (remaining <= window, "at_risk"),
         else_="ok",
     )
 
 
-def matching(filters: TicketFilters) -> list[Condition]:
+def matching(filters: TicketFilters, table: TicketTable = TicketRow) -> list[Condition]:
     wanted = filters.model_dump(exclude_none=True)
     conditions: list[Condition] = []
     if q := wanted.pop("q", None):
-        columns = (TicketRow.ticket_number, TicketRow.title, TicketRow.description, TicketRow.booking_ref)
+        columns = (table.ticket_number, table.title, table.description, table.booking_ref)
         conditions.append(or_(*(column.icontains(q, autoescape=True) for column in columns)))
     if since := wanted.pop("updated_since", None):
-        conditions.append(TicketRow.updated_at >= since)
+        conditions.append(table.updated_at >= since)
     if state := wanted.pop("sla_state", None):
-        conditions.append(sla_state() == state)
+        conditions.append(sla_state(table) == state)
     if theme_id := wanted.pop("theme_id", None):
-        conditions.append(TicketRow.theme_ids.contains([theme_id]))
-    return conditions + [getattr(TicketRow, name) == value for name, value in wanted.items()]
+        conditions.append(table.theme_ids.contains([theme_id]))
+    return conditions + [getattr(table, name) == value for name, value in wanted.items()]
 
 
 async def tickets(
@@ -132,6 +139,29 @@ async def theme_activity(session: AsyncSession, since: datetime, length: timedel
         )
         for row in await session.execute(query)
     ]
+
+
+EXPORTED = (
+    "id", "ticket_number", "agency_id", "requester_id", "title", "description", "intent_code", "priority", "status",
+    "booking_ref", "check_in_at", "lcd_at", "region", "assignee_id", "queue", "case_group_id", "created_via",
+    "theme_ids", "tags", "created_at", "updated_at", "resolved_at",
+)  # fmt: skip
+EXPORT_CHUNK = 2000
+
+
+async def export(session: AsyncSession, filters: TicketFilters) -> AsyncIterator[list[dict[str, Any]]]:
+    """Live tickets, then archived ones, each newest first. Rows come from a cursor on the server, chunk by chunk."""
+    tables: tuple[TicketTable, ...] = (TicketRow, ArchivedTicketRow)
+    for table in tables:
+        columns = [getattr(table, name) for name in EXPORTED]
+        query = (
+            select(*columns, sla_state(table).label("sla_state"), table.due_at.label("sla_due_at"))
+            .where(*matching(filters, table))
+            .order_by(table.created_at.desc(), table.id.desc())
+            .execution_options(yield_per=EXPORT_CHUNK)
+        )
+        async for chunk in (await session.stream(query)).mappings().partitions():
+            yield [dict(row) for row in chunk]
 
 
 def _order(sort: Sort) -> tuple[InstrumentedAttribute[datetime], bool]:

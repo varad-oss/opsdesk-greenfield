@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { getSession } from '@/api/session'
+import { useAuth } from '@/app/auth'
 import { Button, Card, cn, EmptyState, Skeleton, StatusPill, Table, TableCell, TableHead, TableRow } from '@/design'
 import { type Theme, useNames, useRecomputeThemes, useThemes, useThemeTickets } from './api'
 import { formatTime } from './format'
@@ -14,7 +14,7 @@ const tickets = (count: number) => `${count} ${count === 1 ? 'ticket' : 'tickets
 export function InsightsPage() {
   const themes = useThemes()
   const [params, setParams] = useSearchParams()
-  const role = getSession()?.principal.role
+  const role = useAuth().principal?.role
   const chosen = themes.data?.find((theme) => theme.id === params.get('theme')) ?? themes.data?.[0]
 
   return (

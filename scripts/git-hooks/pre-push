@@ -11,7 +11,7 @@ while read -r _local_ref _local_sha remote_ref _remote_sha; do
   branch="${remote_ref#refs/heads/}"
   if [ "$branch" = "main" ]; then
     if [ "${OPSDESK_BOOTSTRAP:-0}" = "1" ] && [ "$ws" = "ops-platform" ]; then continue; fi
-    echo "pre-push: never push to main — open a PR from pr/$ws/<slug> (05 §6.4)." >&2
+    echo "pre-push: never push to main — push feature/$ws; GitHub moves it to main when every check is green (05 §6.4)." >&2
     exit 1
   fi
   case "$branch" in

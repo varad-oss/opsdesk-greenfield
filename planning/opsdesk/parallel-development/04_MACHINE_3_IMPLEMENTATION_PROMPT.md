@@ -78,7 +78,7 @@ Exact versions are in `backend/uv.lock` and `web/package-lock.json` (owned by M2
 
 ## 5a. Clean-room rule (mandatory)
 
-Build everything from scratch in this repository. Do **not** copy, port, adapt, paraphrase or depend on any source code, agent implementation, business logic, database schema, UI component, prompt, tool implementation, test, evaluation harness, configuration or project structure from the existing OpsDesk prototype (`varad-oss/opsdesk`), `trustdesk-agent`, `agentwal`, `ai-finance-controller` or any other team project. Do not clone or open those repositories. If you remember how they did something, design it again from the contract. Third-party libraries and properly licensed open source are allowed. Every PR you open ticks the clean-room declaration, and CI runs a tripwire check.
+Build everything from scratch in this repository. Do **not** copy, port, adapt, paraphrase or depend on any source code, agent implementation, business logic, database schema, UI component, prompt, tool implementation, test, evaluation harness, configuration or project structure from the existing OpsDesk prototype (`varad-oss/opsdesk`), `trustdesk-agent`, `agentwal`, `ai-finance-controller` or any other team project. Do not clone or open those repositories. If you remember how they did something, design it again from the contract. Third-party libraries and properly licensed open source are allowed. CI runs a tripwire check on every push.
 
 ---
 
@@ -222,23 +222,16 @@ Every query scoped by principal and protected by RLS in your schemas · 404 for 
 
 ## 15. GitHub branch and collaboration workflow
 
-- **One central private repository** `varad-oss/opsdesk-greenfield`. Your working copy is your clone; your branch is `feature/travel-domain`; nobody else pushes to it, and you push to nothing else except your PR snapshot branches `pr/travel-domain/<slug>`.
-- **`main` is protected and always runnable.** You never push to it, never force-push, never rebase, never merge pull requests. The Integration Owner (the human on Machine 2) reviews and merges every PR with a merge commit after required checks pass.
+- **One central private repository** `varad-oss/opsdesk-greenfield`. Your working copy is your clone; your branch is `feature/travel-domain`; nobody else pushes to it, and you push to nothing else.
+- **`main` is protected and always runnable.** You never push to it, never force-push, never rebase. GitHub moves your branch to it when every check is green.
 - **Sync** at every session start and after every merge announcement: `git fetch origin --prune && git merge origin/main`, resolve only your own files (for files you do not own take `main`'s version: `git checkout --theirs -- <file>`; for generated files run `make contracts`), run `make check-travel-domain`, push.
 - **Commit** at every green checkpoint (30–60 min of work), push at least every 2 hours and at session end:
   `git add <your paths>` → `git commit -m "feat(<module>): <summary>" --trailer "Workstream: M3-travel-domain" --trailer "Co-Authored-By: Claude <noreply@anthropic.com>"` → `git push`.
   Types: feat, fix, test, refactor, docs, chore, perf, contract. One concern per commit.
-- **Pull requests** at least daily and for every milestone, from a frozen snapshot so you can keep pushing:
-  ```bash
-  git push origin HEAD:refs/heads/pr/travel-domain/<slug>
-  gh pr create --base main --head pr/travel-domain/<slug> --title "[M3] <milestone>: <summary>" \
-    --body-file <filled .github/PULL_REQUEST_TEMPLATE.md> --label ws:travel-domain --milestone "<milestone>"
-  gh pr checks --watch
-  ```
-  Address review comments on `feature/travel-domain`, then `git push origin HEAD:refs/heads/pr/travel-domain/<slug>` again. At most one open PR per workstream; mark it ready ≥ 30 minutes before a merge window (13:00–14:00 and 21:00–22:00 IST).
-- **Required checks** on every PR: backend, migrations, contracts, frontend, ownership, clean-room, security, and e2e from milestone I1. A PR with a failing required check cannot merge; nothing auto-merges.
-- **Issues** are the status source of truth: assign yourself, comment progress, add `status:blocked` with the blocking issue, close via `Closes #n` in the PR. The pinned issue #1 "Integration status" shows `main` health and merge order.
-- **Contract changes:** additive → add `contracts/changes/YYYY-MM-DD-<module>-<slug>.md` in the same PR (label `contract-additive`); breaking → CCR issue `type:contract-change`, wait for consumers' `ack` (or the IO's decision), keep the old shape working until consumers merge, label the PR `contract-change`. After milestone I2 only IO-approved bug-fix changes.
+- **No pull requests.** Deliver at least daily: `git merge origin/main`, `make check-travel-domain`, `git push`. When every check on that commit is green, the CI job `deliver` moves it to `main`. If it says that main has moved, merge and push again. Push only finished, working steps.
+- **Required checks** on every push: backend, migrations, contracts, frontend, ownership, clean-room, security and e2e. A commit with a failing check does not reach `main`.
+- **Issues** are the status source of truth: assign yourself, comment progress, add `status:blocked` with the blocking issue, close via `Closes #n` in the commit message. The pinned issue #1 "Integration status" shows `main` health and merge order.
+- **Contract changes:** additive → add `contracts/changes/YYYY-MM-DD-<module>-<slug>.md` in the same push; breaking → CCR issue `type:contract-change`, wait for consumers' `ack` (or the IO's decision), keep the old shape working until consumers merge, add the commit trailer `Approved: contract-change`. After milestone I2 only IO-approved bug-fix changes.
 - **Asking another machine for something:** open an issue with their `ws:` label describing exactly what you need and which contract section it touches; continue against their fake; never edit their files.
 - **Your status file** `planning/status/M3.md` (owned by you) holds: done, in progress, next step, blockers, open contract questions. Update it at the end of every session; it is how the next session resumes.
 
@@ -248,4 +241,4 @@ Usage limits, not ideas, will bound progress. Work on one or two backlog items p
 
 ## 17. Never do
 
-Push to `main` · force-push · rebase shared history · merge PRs · edit files outside your ownership · change a contract shape silently · add dependencies yourself · use real personal data · call real supplier/airline/payment systems · copy from the old prototype or any team project · weaken a safety check to make a test pass · report work as done without running the checks.
+Push to `main` · force-push · rebase shared history · edit files outside your ownership · change a contract shape silently · add dependencies yourself · use real personal data · call real supplier/airline/payment systems · copy from the old prototype or any team project · weaken a safety check to make a test pass · report work as done without running the checks.

@@ -277,25 +277,16 @@ git merge origin/main                       # bring main into your branch
 git pull                                    # only updates your branch from its own remote copy (if you also pushed from elsewhere)
 ```
 
-### 6.4 Open a pull request (frozen snapshot, so you can keep pushing)
-
-A branch can have only one open PR at a time, and new pushes would change a PR under review. So each PR is opened from a **snapshot branch** pointing at a commit on your workstream branch:
+### 6.4 Deliver to `main` (no pull request)
 
 ```bash
-SLUG=i1-quote-consent-execute
-git push origin HEAD:refs/heads/pr/$WS/$SLUG
-cp .github/PULL_REQUEST_TEMPLATE.md /tmp/pr.md && $EDITOR /tmp/pr.md     # Claude Code fills it
-gh pr create --base main --head pr/$WS/$SLUG \
-  --title "[M3] I1: quote engine, consent binding, execute and verify" \
-  --body-file /tmp/pr.md --label ws:$WS --milestone "I1 Thin slice"
-gh pr checks --watch
+git fetch origin && git merge origin/main        # main must be inside your branch
+make check-$WS
+git push                                         # CI runs; when all checks are green, main moves to this commit
+gh run watch "$(gh run list --branch feature/$WS --limit 1 --json databaseId --jq '.[0].databaseId')"
 ```
 
-Address review comments on your workstream branch, then move the snapshot forward:
-
-```bash
-git push origin HEAD:refs/heads/pr/$WS/$SLUG     # fast-forward; PR updates
-```
+If the `deliver` job says that main has moved, run the block again. `fix/*`, `revert/*` and changes to `.github/workflows/` still need a pull request by M2.
 
 ### 6.5 Resolve merge conflicts (while merging `origin/main` into your branch)
 
@@ -383,10 +374,10 @@ gh pr create --base main --head revert/pr-14 --title "[IO] Revert #14: e2e journ
 
 | Symptom | Fix |
 |---|---|
-| `remote: error: GH006: Protected branch update failed` | you pushed to `main`; push to your branch and open a PR |
+| `remote: error: GH006: Protected branch update failed` | you pushed to `main`; push to your branch instead (§6.4) |
 | `pre-push: refusing to push to feature/ops-platform from workstream travel-domain` | you are on the wrong branch: `git switch feature/$WS` |
 | `refusing to allow an OAuth App to create or update workflow` | `gh auth refresh -s workflow` (M2 only) |
 | CI `contracts` fails "snapshot out of date" | `make contracts` and commit the regenerated files of your module |
-| CI `ownership` fails | move the change to the owner via an issue, or ask the IO for `cross-ownership-approved` |
+| CI `ownership` fails | move the change to the owner via an issue, or ask the IO to approve the trailer `Approved: cross-ownership-approved` |
 | `alembic` "multiple heads" in your directory | you created two revisions with the same parent; merge them with `alembic merge -m "merge" <a> <b>` inside your own branch label |
 | A PR shows commits from main | you merged main into your branch — expected; the diff shows only your changes once main is up to date |

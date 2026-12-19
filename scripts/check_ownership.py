@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail a PR that changes files owned by another workstream (see ownership.yaml).
+"""Fail a change to files owned by another workstream (see ownership.yaml).
 
 Usage: check_ownership.py --base origin/main --head-ref pr/travel-domain/i1-ledger [--labels '["x"]']
 """
@@ -69,9 +69,9 @@ def main() -> int:
     print(f"ownership: workstream '{ws}' changed files it does not own:")
     print("\n".join(violations))
     if "cross-ownership-approved" in labels:
-        print("ownership: allowed by label 'cross-ownership-approved'.")
+        print("ownership: allowed by approval 'cross-ownership-approved'.")
         return 0
-    print("Request the change from the owner through an issue, or ask the Integration Owner for 'cross-ownership-approved'.")
+    print("Request the change from the owner through an issue, or ask the Integration Owner to approve the commit trailer 'Approved: cross-ownership-approved'.")
     return 1
 
 

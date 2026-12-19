@@ -13,7 +13,7 @@ GitHub stores code; it does not coordinate three Claude Code instances. This doc
 |---|---|---|---|
 | **M1 — Agent Core** | Developer 1 + Claude Code | `opsdesk/ai`, `opsdesk/agent`, `evals/`, `web/src/features/assist`, `e2e/agent` | 100 % build |
 | **M2 — Ops Platform** | Developer 2 + Claude Code | `opsdesk/core`, `iam`, `cases`, `routing`, `sla`, `insights`, `exports`, `platform`, app shell, design system, API client, ops console, CI, infra, scripts | ~75 % build, ~25 % integration (rising to ~50 % on D5–D7) |
-| **Integration Owner (IO)** | Developer 2 (M2) | reviews and merges every PR into `main`, protects contracts, runs integration tests, keeps `main` green, owns staging and release readiness, decides contract disputes | included above |
+| **Integration Owner (IO)** | Developer 2 (M2) | protects contracts, runs integration tests, keeps `main` green, owns staging and release readiness, decides contract disputes | included above |
 | **Repository owner** | `varad-oss` | creates the repo, invites collaborators, applies branch protection and repo settings (personal-account repos only let the owner change settings) | ~30 min on D0 |
 | **M3 — Travel Domain** | Developer 3 + Claude Code | `opsdesk/travel`, `transactions`, `supply`, `knowledge`, `documents`, `seed`, `web/src/features/travel`, `e2e/travel` | 100 % build |
 
@@ -45,13 +45,12 @@ The only direct commits to `main` are the bootstrap commits made before protecti
 
 | Branch | Owner | Lifetime | Rules |
 |---|---|---|---|
-| `main` | IO | permanent | protected; changes only through PRs with green required checks; always runnable |
+| `main` | IO | permanent | protected; GitHub moves a workstream branch here when its checks are green; always runnable |
 | `feature/agent-core` | M1 | whole project | only M1 pushes; no force-push; sync from `main` by merge |
 | `feature/ops-platform` | M2 | whole project | only M2 pushes; same rules |
 | `feature/travel-domain` | M3 | whole project | only M3 pushes; same rules |
-| `pr/<ws>/<slug>` | that workstream | until merged | **PR snapshot**: a frozen pointer to a commit on the workstream branch, created with `git push origin HEAD:refs/heads/pr/<ws>/<slug>`; PRs are opened from it so review never sees a moving target while the machine keeps pushing (`05` §6.4); deleted on merge |
-| `fix/<slug>` | IO | hours | urgent fixes to `main` (via PR) |
-| `revert/pr-<n>` | IO | hours | reverting a breaking merge (via PR) |
+| `fix/<slug>` | IO | hours | urgent fixes to `main` (needs a PR) |
+| `revert/pr-<n>` | IO | hours | reverting a breaking change (needs a PR) |
 
 Tags: `v0.0-bootstrap`, `i0`, `i1`, `i2`, `i3`, `v1.0-prototype` (RC1/submission), `stable-YYYYMMDD-HHMM` (IO tags `main` after every green e2e run; recovery points).
 
@@ -77,23 +76,16 @@ Co-Authored-By: Claude <noreply@anthropic.com>
 
 ---
 
-## 5. Pull requests
+## 5. Delivering to `main`
 
-**When:** at least once per day per workstream, and for every milestone (I0–I3). Small PRs merge faster: aim for < 800 changed lines excluding generated files. A workstream has at most one open PR at a time; open it from a `pr/<ws>/<slug>` snapshot branch and mark it ready at least 30 minutes before a merge window.
+**No pull requests and no approvals** (changed 2026-12-19). Each machine works on its own branch and pushes. CI runs every check on that commit, and when all are green the `deliver` job moves the same commit to `main`. Nobody opens, reviews or merges anything.
 
-**Title:** `[M1|M2|M3] <milestone>: <summary>` — e.g. `[M3] I1: quote engine, consent binding, execute + verify`.
-
-**Body:** the template in `github/PULL_REQUEST_TEMPLATE.md` (installed as `.github/PULL_REQUEST_TEMPLATE.md`): summary, issues closed, files/modules changed, contract impact (none / additive with `contracts/changes/` file / breaking with CCR link), dependencies on other PRs, testing evidence (commands + results), acceptance criteria checklist, screenshots for UI, clean-room declaration, AI-assistance note.
-
-**Review requirements:**
-
-- Every PR is reviewed by the IO. PRs authored by the IO (M2) are reviewed by M1 or M3 (whoever is available first).
-- With separate GitHub accounts, branch protection requires 1 approval. With one shared account, GitHub cannot require approval (authors cannot approve their own PRs), so the IO records the review as a PR comment `IO-REVIEW: approved` and branch protection relies on required checks.
-- The reviewer checks: contract conformance, ownership (no edits outside the branch's directories unless labelled), tests present for new behaviour, isolation and idempotency tests where required, no secrets, clean-room declaration ticked.
-
-**Merge strategy:** "Create a merge commit" only. Squash and rebase merges are disabled in repo settings. **Auto-merge is disabled.** The IO merges manually after required checks are green and the review is done. No `--admin` merges.
-
-**Merge order when several PRs are ready:** providers before consumers: M2 platform/core → M3 domain → M1 agent → M2 console pages that consume them. Within a day: the PR that unblocks the most others first.
+- **Before pushing:** `git merge origin/main`, then `make check-<ws>`. Push finished, working steps, because a green push is live on `main`.
+- **`main` moved meanwhile:** `deliver` fails and says so. Merge `origin/main` again and push.
+- **Closing issues:** write `Closes #<n>` in the commit message.
+- **Evidence:** the commit message and `planning/status/Mx.md` say what was built and tested. The clean-room rule applies to every commit.
+- **Approvals by the IO** (a breaking contract change, or a change to another workstream's file) are commit trailers: `Approved: contract-change`, `Approved: cross-ownership-approved`. Add one only after the IO agreed in an issue.
+- **`fix/*` and `revert/*` branches, and changes to `.github/workflows/`** (GitHub does not let a job push those) still go through a pull request by M2.
 
 ---
 
@@ -128,7 +120,7 @@ No machine waits for another machine's implementation:
 
 | Rhythm | What |
 |---|---|
-| **Daily merge window 13:00–14:00 IST** | IO merges ready PRs, runs e2e on `main`, tags `stable-*` |
+| **Daily merge window 13:00–14:00 IST** | IO runs e2e on `main`, tags `stable-*` |
 | **Daily merge window 21:00–22:00 IST** | same; milestone merges land here |
 | **After each merge** | every machine runs the sync procedure (`05` §5.3) at its next session start |
 | **Milestones I0–I3** | integration demo on `main`: the IO runs the milestone e2e suite and posts results in the pinned issue `#1 Integration status` |
@@ -189,7 +181,7 @@ The **pinned issue `#1 Integration status`** is the single place to see integrat
 4. `gh issue list --label ws:<yours> --state open` and issue #1.
 5. Read `planning/status/Mx.md` (your own resume log) to continue where the last session stopped.
 
-**During the session:** work only in owned paths; run your module's tests before every commit; commit at green checkpoints; open or update a PR when a backlog item is done; if you need something from another workstream, open an issue for it and continue against the fake.
+**During the session:** work only in owned paths; run your module's tests before every commit; commit at green checkpoints; push when a backlog item is done; if you need something from another workstream, open an issue for it and continue against the fake.
 
 **End of session (≈ 10 minutes):** run `make check-<ws>` (your lint + tests), commit, push, update issues (comment progress, set `status:blocked` if blocked), update `planning/status/Mx.md` with: done, in progress, next step, blockers, any contract questions.
 
@@ -199,9 +191,9 @@ The **pinned issue `#1 Integration status`** is the single place to see integrat
 
 ## 13. CI and branch protection (summary)
 
-Required checks on PRs to `main`: `backend`, `migrations`, `contracts`, `frontend`, `ownership`, `clean-room`, `security`; `e2e` becomes required at I1. Protection on `main`: PR required; 1 approval (separate accounts) or 0 (shared account); required checks strict (branch up to date); conversation resolution required; no force pushes; no deletion; administrators included. `feature/*`: no force pushes, no deletion. Details and JSON in `05` §2 and `github/`.
+Required checks before a commit reaches `main`: `backend`, `migrations`, `contracts`, `frontend`, `ownership`, `clean-room`, `security`; `e2e` becomes required at I1. Protection on `main`: no PR and no approval needed; required checks on the exact commit; no force pushes; no deletion; administrators included. `feature/*`: no force pushes, no deletion. Details and JSON in `05` §2 and `github/`.
 
-Without GitHub Pro (or Team), private repositories cannot use protected branches or rulesets. Then the fallback is: local pre-push hook + Claude Code deny rules + the `guard-main` workflow that opens an alert issue for any commit on `main` without an associated PR. This is a deterrent, not a guarantee — activate Pro (free in the GitHub Student Developer Pack) instead.
+Without GitHub Pro (or Team), private repositories cannot use protected branches or rulesets. Then the fallback is: local pre-push hook + Claude Code deny rules. This is a deterrent, not a guarantee — activate Pro (free in the GitHub Student Developer Pack) instead.
 
 ---
 
@@ -222,4 +214,4 @@ Without GitHub Pro (or Team), private repositories cannot use protected branches
 
 ## 15. Definition of done (any backlog item)
 
-Code in owned paths only · tests for new behaviour (including isolation/idempotency where applicable) passing locally and in CI · contract snapshots regenerated · no new lint/type errors · documentation updated (module README or ADR) · PR opened with template completed · issue updated.
+Code in owned paths only · tests for new behaviour (including isolation/idempotency where applicable) passing locally and in CI · contract snapshots regenerated · no new lint/type errors · documentation updated (module README or ADR) · pushed and delivered to `main` · issue updated.

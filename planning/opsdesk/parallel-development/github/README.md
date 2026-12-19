@@ -3,7 +3,6 @@
 | Template here | Install to | Notes |
 |---|---|---|
 | `workflows/ci.yml` | `.github/workflows/ci.yml` | required checks: backend, migrations, contracts, frontend, ownership, clean-room, security (+ e2e from I1) |
-| `workflows/guard-main.yml` | `.github/workflows/guard-main.yml` | alerts on any commit reaching `main` without a PR |
 | `PULL_REQUEST_TEMPLATE.md` | `.github/PULL_REQUEST_TEMPLATE.md` | |
 | `ISSUE_TEMPLATE/*` | `.github/ISSUE_TEMPLATE/` | task, contract change (CCR), dependency request, integration failure |
 | `CODEOWNERS` | `.github/CODEOWNERS` | `bootstrap_github.sh` replaces `@M1_LOGIN` etc. with real logins |

@@ -86,11 +86,9 @@ jobs:
           uv run python -m opsdesk.contracts_export --out ../contracts
       - name: Snapshots must be committed
         run: git diff --exit-code -- contracts/
-      - name: Breaking changes need the contract-change label
-        if: github.event_name == 'pull_request'
-        env:
-          LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
-        run: scripts/contract_diff.sh "origin/${{ github.base_ref }}"
+      - name: Breaking changes need the contract-change approval
+        if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/feature/')
+        run: LABELS="$(scripts/approvals.sh)" scripts/contract_diff.sh origin/main
 
   frontend:
     name: frontend
@@ -110,16 +108,15 @@ jobs:
 
   ownership:
     name: ownership
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/feature/')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
       - uses: astral-sh/setup-uv@v6
       - env:
-          HEAD_REF: ${{ github.head_ref }}
-          LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
-        run: uv run --no-project --with pyyaml python scripts/check_ownership.py --base "origin/${{ github.base_ref }}" --head-ref "$HEAD_REF" --labels "$LABELS"
+          HEAD_REF: ${{ github.head_ref || github.ref_name }}
+        run: uv run --no-project --with pyyaml python scripts/check_ownership.py --base origin/main --head-ref "$HEAD_REF" --labels "$(scripts/approvals.sh)"
 
   clean-room:
     name: clean-room
@@ -152,7 +149,7 @@ jobs:
 
   e2e:
     name: e2e
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/feature/')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     services:
@@ -192,3 +189,24 @@ jobs:
       - if: failure()
         uses: actions/upload-artifact@v4
         with: { name: e2e-logs, path: "api.log\nweb.log\nweb/playwright-report\nweb/test-results" }
+
+  # Nobody opens a pull request: a workstream branch whose checks are all green becomes main.
+  # The tested commit itself is moved to main, so main never holds a combination that was not tested.
+  deliver:
+    name: deliver
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feature/')
+    needs: [backend, migrations, contracts, frontend, ownership, clean-room, security, e2e]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Move main to this commit
+        run: |
+          git fetch origin main
+          if git merge-base --is-ancestor HEAD origin/main; then echo "Already on main."; exit 0; fi
+          if ! git merge-base --is-ancestor origin/main HEAD; then
+            echo "::error::main has moved. Run 'git fetch origin && git merge origin/main && git push' to deliver."
+            exit 1
+          fi
+          git push origin HEAD:refs/heads/main

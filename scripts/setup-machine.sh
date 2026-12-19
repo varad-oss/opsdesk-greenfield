@@ -21,7 +21,7 @@ git config opsdesk.workstream "$ws"
 git config core.hooksPath scripts/git-hooks
 git config pull.rebase false
 
-# M1 and M3 merge their own pull requests on GitHub; Claude on those machines does not merge.
+# Nobody merges by hand: GitHub delivers a green workstream branch to main (05 §6.4).
 if [ "$ws" != ops-platform ]; then
   settings=.claude/settings.local.json
   [ -f "$settings" ] || echo '{}' > "$settings"

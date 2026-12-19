@@ -45,6 +45,16 @@ class Presence(_Dto):
     updated_at: UtcDatetime
 
 
+class OnDuty(_Dto):
+    """An ops agent, as routing sees them."""
+
+    id: str
+    display_name: str
+    region: Region | None = None
+    skills: list[str]
+    status: PresenceStatus
+
+
 async def get_agency(agency_id: str) -> Agency:
     """Raises not_found for an agency the current principal may not see."""
     async with db.session() as session:
@@ -75,3 +85,9 @@ async def list_presence() -> list[Presence]:
     """Presence of every staff member. Empty unless the caller is staff."""
     async with db.session() as session:
         return [Presence.model_validate(row) for row in await repository.presence(session)]
+
+
+async def duty_roster() -> list[OnDuty]:
+    """Every active ops agent with their presence, for routing. Works for any caller, so do not show it to agencies."""
+    async with db.session() as session:
+        return [OnDuty.model_validate(dict(row)) for row in await repository.duty_roster(session)]

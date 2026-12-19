@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, useSse } from '@/api/client'
 import type { Page, TicketStatus } from '@/api/common'
+import { STAFF } from '@/app/routes'
 import type { components as cases } from '@/api/generated/cases'
 
 export type Ticket = cases['schemas']['Ticket']
@@ -11,7 +12,7 @@ export type MessageKind = Exclude<TicketMessage['kind'], 'system'>
 export type NewTicket = Omit<cases['schemas']['CreateTicket'], 'attachment_document_ids' | 'created_via' | 'tags'>
 export type IntentCode = NonNullable<NewTicket['intent_code']>
 
-export type Queue = 'triage' | 'mine'
+export type Queue = 'triage' | 'mine' | `region:${string}` | `intent:${string}`
 
 const queueKey = ['ops', 'queue']
 const ticketKey = (id: string) => ['ops', 'ticket', id]
@@ -140,6 +141,27 @@ export function useNames() {
   }
 }
 
+/** Colleagues who can take a ticket, with their presence. */
+export function useStaff() {
+  const users = useQuery({
+    queryKey: ['ops', 'users'],
+    queryFn: () => all((query) => api.GET('/api/v1/users', { params: { query } })),
+    ...names,
+  })
+  const presence = useQuery({
+    queryKey: ['ops', 'presence'],
+    queryFn: async () => (await api.GET('/api/v1/presence')).data!,
+    staleTime: 0,
+  })
+  return (users.data ?? [])
+    .filter((user) => user.is_active && STAFF.includes(user.role))
+    .map((user) => ({
+      id: user.id,
+      name: user.display_name,
+      status: presence.data?.find((entry) => entry.user_id === user.id)?.status ?? 'offline',
+    }))
+}
+
 function useRefresh() {
   const client = useQueryClient()
   return (id: string) =>
@@ -178,6 +200,20 @@ export function useSetIntent(id: string) {
   return useMutation({
     mutationFn: (intent_code: IntentCode) =>
       api.PATCH('/api/v1/tickets/{ticket_id}', { params: { path: { ticket_id: id } }, body: { intent_code } }),
+    onSettled: () => refresh(id),
+  })
+}
+
+/** To a person, to whoever the routing rules choose, or back to triage. */
+export function useReassign(id: string) {
+  const refresh = useRefresh()
+  const params = { path: { ticket_id: id } }
+  return useMutation({
+    mutationFn: async (to: { person: string } | 'rules' | 'triage') => {
+      if (to === 'rules') await api.POST('/api/v1/tickets/{ticket_id}/route', { params })
+      else if (to === 'triage') await api.POST('/api/v1/tickets/{ticket_id}/unassign', { params })
+      else await api.POST('/api/v1/tickets/{ticket_id}/assign', { params, body: { assignee_id: to.person } })
+    },
     onSettled: () => refresh(id),
   })
 }

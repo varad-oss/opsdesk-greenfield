@@ -17,7 +17,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from opsdesk.cases import bookings, events, intents, repository, transitions
 from opsdesk.cases.models import DoneOnceRow, EscalationRow, MessageRow, TicketRow, TimelineRow
 from opsdesk.cases.repository import Condition, Found, Sort
-from opsdesk.cases.rules import AGENCY_TIMELINE, MESSAGE_LABELS, REOPEN_WINDOW, can_operate, triage_queue
+from opsdesk.cases.rules import (
+    AGENCY_TIMELINE,
+    MESSAGE_LABELS,
+    REOPEN_WINDOW,
+    can_operate,
+    default_priority,
+    triage_queue,
+)
 from opsdesk.cases.schemas import (
     CreateTicket,
     Escalation,
@@ -145,6 +152,12 @@ async def find_tickets(filters: TicketFilters | None = None, limit: int | None =
 async def count_tickets(filters: TicketFilters) -> int:
     async with transaction() as session:
         return await repository.count(session, repository.matching(filters))
+
+
+async def open_load() -> dict[str, int]:
+    """How many unfinished tickets each person has, over every agency."""
+    async with transaction() as session:
+        return await repository.open_load(session)
 
 
 async def ticket_page(
@@ -318,7 +331,7 @@ async def create_ticket(new: CreateTicket, key: str | None = None) -> Ticket:
                 **vars(details),
                 id=new_id("tkt"),
                 ticket_number=await repository.next_number(session),
-                priority=new.priority or "p3",
+                priority=new.priority or default_priority(details.check_in_at, intent_code),
                 status="new",
                 intent_code=intent_code,
                 intent_source=intent_source,

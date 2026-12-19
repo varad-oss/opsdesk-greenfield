@@ -29,11 +29,14 @@ from opsdesk.cases.schemas import (
 from opsdesk.core.types import ActorRef
 from opsdesk.sla.public import Priority, TicketSla
 
+# One transaction for changes that belong together: calls to this module inside it join it.
+transaction = service.transaction
+
 __all__ = [
     "CreateTicket", "CreatedVia", "Escalation", "EscalationState", "EscalationSummary", "Intent", "IntentCode",
     "IntentSource", "LinkReason", "LinkedTicket", "MessageKind", "Priority", "Ticket", "TicketFilters", "TicketLink",
     "TicketMessage", "TicketSla", "TicketStatus", "TimelineEvent", "add_message", "append_timeline", "assign",
-    "create_ticket", "escalate", "find_tickets", "get_ticket", "set_status",
+    "create_ticket", "escalate", "find_tickets", "get_ticket", "open_load", "set_status", "transaction",
 ]  # fmt: skip
 
 
@@ -93,3 +96,8 @@ async def append_timeline(
 ) -> TimelineEvent:
     """Agencies see "operation.state_changed" entries without their data, and no other types from other modules."""
     return await service.append_timeline(ticket_id, type, summary, data, actor)
+
+
+async def open_load() -> dict[str, int]:
+    """How many unfinished tickets each person has, by user id. Used by routing."""
+    return await service.open_load()

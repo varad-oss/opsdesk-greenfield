@@ -18,7 +18,7 @@ from opsdesk.cases import transitions
 from opsdesk.cases.bookings import stand_in
 from opsdesk.cases.demo_tickets import TICKETS
 from opsdesk.cases.demo_tickets import load as load_demo_tickets
-from opsdesk.cases.rules import LINK_WINDOW, MESSAGE_LABELS, REOPEN_WINDOW, can_operate, triage_queue
+from opsdesk.cases.rules import LINK_WINDOW, MESSAGE_LABELS, REOPEN_WINDOW, can_operate, default_priority, triage_queue
 from opsdesk.cases.schemas import (
     CreateTicket,
     Escalation,
@@ -135,7 +135,7 @@ class FakeCases:
         ticket = self._insert(
             id=new_id("tkt"),
             ticket_number=f"OD-{self._last_number}",
-            priority=new.priority or "p3",
+            priority=new.priority or default_priority(stand_in(new.booking_ref or "").check_in_at, new.intent_code),
             status="new",
             created_by=ActorRef.from_principal(tenancy.current().principal),
             created_at=at,

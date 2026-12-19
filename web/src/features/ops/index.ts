@@ -2,6 +2,7 @@ import { createElement } from 'react'
 import { type AppRoute, STAFF } from '@/app/routes'
 import { AgencyTicketPage } from './AgencyTicketPage'
 import { AgencyTicketsPage } from './AgencyTicketsPage'
+import { BrowsePage } from './BrowsePage'
 import { QueuePage } from './QueuePage'
 import { TicketPage } from './TicketPage'
 
@@ -24,6 +25,12 @@ export const routes: AppRoute[] = [
     element: createElement(QueuePage, { key: 'mine', view: 'mine' }),
     roles: STAFF,
     nav: { label: 'My queue', section: 'ops', order: 20 },
+  },
+  {
+    path: '/ops/browse',
+    element: createElement(BrowsePage),
+    roles: STAFF,
+    nav: { label: 'Browse', section: 'ops', order: 30 },
   },
   { path: '/ops/tickets/:ticketId', element: createElement(TicketPage), roles: STAFF },
 ]

@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import type { TicketStatus } from '@/api/common'
 import { useAuth } from '@/app/auth'
 import { Button, Dialog, DialogClose, DialogContent, DialogTrigger, Textarea } from '@/design'
+import { AssignTicket } from './AssignTicket'
 import { type Ticket, useAssign, useSetStatus } from './api'
 
 type Action = { to: TicketStatus; label: string; confirm?: string }
@@ -42,6 +43,7 @@ export function TicketActions({ ticket }: { ticket: Ticket }) {
             Assign to me
           </Button>
         )}
+        {!finished && ticket.status !== 'escalated' && <AssignTicket ticket={ticket} />}
         {ACTIONS[ticket.status].map((action) =>
           action.confirm ? (
             <ConfirmStatus key={action.to} ticket={ticket} action={action} />

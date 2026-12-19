@@ -8,9 +8,11 @@ import pytest
 
 from opsdesk.cases import public
 from opsdesk.cases.public import CreateTicket, Ticket
+from opsdesk.cases.rules import default_priority
 from opsdesk.core import tenancy
 from opsdesk.core.errors import ProblemError, not_found
 from opsdesk.core.testing import DEMO_PRINCIPALS
+from opsdesk.core.time import now
 from opsdesk.travel import public as travel
 
 pytestmark = pytest.mark.usefixtures("demo_world")
@@ -97,3 +99,20 @@ async def test_a_foreign_booking_looks_like_a_missing_one(real_travel: None, ref
 async def test_a_ticket_is_still_created_when_the_booking_system_is_down(real_travel: None) -> None:
     ticket = await create("TBOH-500003")
     assert (ticket.booking_ref, ticket.lcd_at, ticket.region) == ("TBOH-500003", None, None)
+
+
+@pytest.mark.parametrize(
+    ("hours", "intent", "expected"),
+    [
+        (5, None, "p1"),
+        (-5, "overbooking_relocation", "p1"),
+        (23.9, "cancellation", "p1"),
+        (24.1, "cancellation", "p3"),
+        (-12.1, None, "p3"),
+        (5, "invoice_request", "p3"),
+        (None, "cancellation", "p3"),
+    ],
+)
+def test_a_stay_that_starts_within_a_day_is_urgent(hours: float | None, intent: str | None, expected: str) -> None:
+    check_in = now() + timedelta(hours=hours) if hours is not None else None
+    assert default_priority(check_in, intent) == expected

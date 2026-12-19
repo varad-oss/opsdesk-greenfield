@@ -8,7 +8,24 @@ const AGENCIES = [
   ['agy_mrl', 'MRL', 'Merlion Path Holidays', 'Singapore', 'SG', 'southeast_asia', 'Asia/Singapore'],
 ].map(([id, code, name, city, country, home_region, timezone]) => ({ id, code, name, city, country, home_region, timezone }))
 
+type Status = 'online' | 'away' | 'offline'
+const presence = new Map<string, Status>()
+const statusOf = (id: string) => presence.get(id) ?? (id === 'usr_omar' ? 'offline' : 'online')
+const asPresence = (user_id: string) => ({ user_id, status: statusOf(user_id), updated_at: new Date().toISOString() })
+const me = (request: Request) => request.headers.get('Authorization')?.replace('Bearer mock.', '') ?? ''
+
+/** Tests call this first, so that one test never sees the changes of another. */
+export const resetPresence = () => presence.clear()
+
 export const handlers = [
+  http.get('*/api/v1/presence', () =>
+    HttpResponse.json(DEMO_USERS.filter((user) => user.email.includes('tbo-ops')).map(({ id }) => asPresence(id))),
+  ),
+  http.get('*/api/v1/presence/me', ({ request }) => HttpResponse.json(asPresence(me(request)))),
+  http.put('*/api/v1/presence/me', async ({ request }) => {
+    presence.set(me(request), ((await request.json()) as { status: Status }).status)
+    return HttpResponse.json(asPresence(me(request)))
+  }),
   http.get('*/api/v1/agencies', () => HttpResponse.json({ items: AGENCIES, next_cursor: null })),
   http.get('*/api/v1/users', () =>
     HttpResponse.json({

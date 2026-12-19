@@ -14,16 +14,16 @@ test('an agency raises a ticket and reads the answer, but never the internal not
   await expect(priya.getByRole('heading', { level: 1, name: subject })).toBeVisible()
   const path = new URL(priya.url()).pathname
 
-  const anita = await signIn(browser, 'Anita')
-  await anita.goto('/ops/triage')
-  await anita.getByRole('link', { name: subject }).click()
-  await anita.getByRole('tab', { name: 'Internal note' }).click()
-  await anita.getByRole('textbox', { name: 'Internal note' }).fill('Finance is slow this week.')
-  await anita.getByRole('button', { name: 'Add note' }).click()
-  await expect(anita.getByText('Finance is slow this week.')).toBeVisible()
-  await anita.getByRole('tab', { name: 'Reply' }).click()
-  await anita.getByLabel('Reply to the agency').fill('The invoice is on its way.')
-  await anita.getByRole('button', { name: 'Send reply' }).click()
+  const mei = await signIn(browser, 'Mei')
+  await mei.goto('/ops/mine')
+  await mei.getByRole('link', { name: subject }).click()
+  await mei.getByRole('tab', { name: 'Internal note' }).click()
+  await mei.getByRole('textbox', { name: 'Internal note' }).fill('Finance is slow this week.')
+  await mei.getByRole('button', { name: 'Add note' }).click()
+  await expect(mei.getByText('Finance is slow this week.')).toBeVisible()
+  await mei.getByRole('tab', { name: 'Reply' }).click()
+  await mei.getByLabel('Reply to the agency').fill('The invoice is on its way.')
+  await mei.getByRole('button', { name: 'Send reply' }).click()
 
   // Priya does not reload.
   await expect(priya.getByText('The invoice is on its way.')).toBeVisible()

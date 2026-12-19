@@ -4,56 +4,67 @@ import { type Queue, type Ticket, useLiveTickets, useNames, useQueue } from './a
 import { formatTime } from './format'
 import { FreeCancellation, LoadError, PriorityBadge, RaisedVia } from './parts'
 
-const QUEUES: Record<Queue, { title: string; about: string; empty: string; hint: string }> = {
+const QUEUES: Record<'triage' | 'mine', { title: string; about: string; empty: string; hint: string }> = {
   triage: {
     title: 'Triage',
-    about: 'Unfinished tickets that nobody has taken yet, newest first.',
+    about: 'Unfinished tickets that nobody has yet, newest first.',
     empty: 'Triage is clear',
-    hint: 'New tickets appear here as soon as an agency or the assistant raises them.',
+    hint: 'A new ticket waits here until it goes to someone. Tickets nobody could take stay here.',
   },
   mine: {
     title: 'My queue',
     about: 'Unfinished tickets assigned to you, newest first.',
     empty: 'No tickets are assigned to you',
-    hint: 'Open a ticket in Triage and choose “Assign to me”.',
+    hint: 'New tickets come to you while you are online, or open one in Triage and choose “Assign to me”.',
   },
 }
 
 const COLUMNS = ['Time left', 'Ticket', 'Priority', 'Status', 'Request', 'Agency', 'Free cancellation', 'Raised']
 
-export function QueuePage({ view }: { view: Queue }) {
+export function QueuePage({ view }: { view: 'triage' | 'mine' }) {
   const { title, about, empty, hint } = QUEUES[view]
-  const queue = useQueue(view)
-  useLiveTickets()
-  const tickets = queue.data?.pages.flatMap((page) => page.items)
-
   return (
     <div className="space-y-4">
       <div>
         <h1 className="text-xl font-semibold">{title}</h1>
         <p className="text-sm text-muted">{about}</p>
       </div>
+      <TicketList view={view} label={title} empty={empty} hint={hint} />
+    </div>
+  )
+}
+
+type ListProps = { view: Queue; label: string; empty: string; hint: string; owner?: boolean }
+
+/** One queue, kept current while it is open. `owner` adds who has each ticket. */
+export function TicketList({ view, label, empty, hint, owner }: ListProps) {
+  const queue = useQueue(view)
+  useLiveTickets()
+  const tickets = queue.data?.pages.flatMap((page) => page.items)
+
+  return (
+    <>
       {queue.isError && <LoadError error={queue.error} retry={() => void queue.refetch()} />}
       {queue.isPending && <Skeleton className="h-64" />}
       {tickets?.length === 0 && !queue.isError && <EmptyState title={empty}>{hint}</EmptyState>}
-      {tickets && tickets.length > 0 && <TicketTable tickets={tickets} label={title} />}
+      {tickets && tickets.length > 0 && <TicketTable tickets={tickets} label={label} owner={owner} />}
       {queue.hasNextPage && (
         <Button variant="secondary" disabled={queue.isFetchingNextPage} onClick={() => void queue.fetchNextPage()}>
           Show more
         </Button>
       )}
-    </div>
+    </>
   )
 }
 
-function TicketTable({ tickets, label }: { tickets: Ticket[]; label: string }) {
+function TicketTable({ tickets, label, owner }: { tickets: Ticket[]; label: string; owner?: boolean }) {
   const names = useNames()
   return (
     <Card>
       <Table aria-label={label}>
         <thead>
           <tr>
-            {COLUMNS.map((column) => (
+            {(owner ? [...COLUMNS, 'Assigned to'] : COLUMNS).map((column) => (
               <TableHead key={column} className="whitespace-nowrap">
                 {column}
               </TableHead>
@@ -90,6 +101,7 @@ function TicketTable({ tickets, label }: { tickets: Ticket[]; label: string }) {
                 <RaisedVia via={ticket.created_via} />
                 <p className="text-xs text-muted tabular-nums">{formatTime(ticket.created_at)}</p>
               </TableCell>
+              {owner && <TableCell>{ticket.assignee_id ? names.user(ticket.assignee_id) : 'Nobody yet'}</TableCell>}
             </TableRow>
           ))}
         </tbody>

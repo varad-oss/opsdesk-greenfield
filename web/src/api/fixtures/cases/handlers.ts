@@ -58,7 +58,13 @@ const VIEWS: Record<string, (ticket: Ticket, me?: string) => boolean> = {
 
 export const handlers = [
   http.get('*/api/v1/views/:view', ({ params, request }) => {
-    const shown = VIEWS[String(params.view)]
+    const [kind, value] = String(params.view).split(':')
+    const shown =
+      kind === 'region'
+        ? (ticket: Ticket) => ticket.region === value
+        : kind === 'intent'
+          ? (ticket: Ticket) => ticket.intent_code === value
+          : VIEWS[String(params.view)]
     if (!shown) return problem(422, 'validation_failed', 'Unknown view')
     const open = tickets.filter((ticket) => !['resolved', 'closed'].includes(ticket.status))
     return HttpResponse.json({ items: open.filter((ticket) => shown(ticket, actor(request).id)), next_cursor: null })
@@ -140,6 +146,19 @@ export const handlers = [
     const { assignee_id } = (await request.json()) as { assignee_id: string }
     change(request, ticket, { assignee_id }, 'ticket.assigned', `Assigned to ${assignee_id}`, { assignee_id })
     return HttpResponse.json(ticket)
+  }),
+  http.post('*/api/v1/tickets/:id/unassign', ({ params, request }) => {
+    const ticket = find(request, params.id)
+    if (!ticket) return missing()
+    change(request, ticket, { assignee_id: null }, 'ticket.assigned', 'Moved to triage')
+    return HttpResponse.json(ticket)
+  }),
+  http.post('*/api/v1/tickets/:id/route', ({ params, request }) => {
+    const ticket = find(request, params.id)
+    if (!ticket) return missing()
+    const assignee_id = ticket.region === 'middle_east' ? 'usr_anita' : 'usr_mei'
+    change(request, ticket, { assignee_id }, 'ticket.assigned', `Assigned to ${assignee_id}`, { assignee_id })
+    return HttpResponse.json({ id: 'rtd_1', ticket_id: ticket.id, assignee_id, queue: ticket.queue, reason_text: 'Mock route' })
   }),
   http.get('*/api/v1/tickets/:id/routing', () => HttpResponse.json([])),
   http.get('*/api/v1/intents', () =>

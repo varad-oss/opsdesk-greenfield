@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from datetime import datetime, timedelta
 from typing import Any, Literal
 
-from sqlalchemy import ColumnElement, Interval, and_, case, func, literal, literal_column, or_, select, tuple_
+from sqlalchemy import ColumnElement, Interval, and_, case, func, literal, literal_column, or_, select, text, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute, aliased
 
@@ -87,6 +87,11 @@ async def tickets(
 
 async def count(session: AsyncSession, where: Sequence[Condition]) -> int:
     return (await session.execute(select(func.count()).select_from(TicketRow).where(*where))).scalar_one()
+
+
+async def open_load(session: AsyncSession) -> dict[str, int]:
+    rows = await session.execute(text("SELECT user_id, tickets FROM cases.open_load()"))
+    return {row.user_id: row.tickets for row in rows}
 
 
 def _order(sort: Sort) -> tuple[InstrumentedAttribute[datetime], bool]:

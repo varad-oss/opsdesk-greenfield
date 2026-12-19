@@ -14,10 +14,11 @@ test('a new refund ticket shows the two earlier contacts about its booking', asy
   await priya.getByRole('button', { name: 'Raise ticket' }).click()
   await expect(priya.getByRole('heading', { level: 1, name: subject })).toBeVisible()
 
-  const anita = await signIn(browser, 'Anita')
-  await anita.goto('/ops/triage')
-  await anita.getByRole('link', { name: subject }).click()
-  const linked = anita.getByRole('region', { name: 'Linked tickets' })
+  // The refund is about a Phuket hotel, so the routing rules give it to Mei.
+  const mei = await signIn(browser, 'Mei')
+  await mei.goto('/ops/mine')
+  await mei.getByRole('link', { name: subject }).click()
+  const linked = mei.getByRole('region', { name: 'Linked tickets' })
   await expect(linked.getByRole('listitem').first()).toBeVisible()
   // Other tests raise tickets for this booking too, which can push the earlier ones off the short list.
   const showAll = linked.getByRole('button', { name: /^Show all/ })
@@ -28,5 +29,5 @@ test('a new refund ticket shows the two earlier contacts about its booking', asy
     await expect(contact).toContainText(/Same booking|Possible duplicate/)
   }
   await linked.getByRole('link', { name: 'Kapoor refund has not arrived' }).click()
-  await expect(anita.getByRole('heading', { level: 1, name: 'Kapoor refund has not arrived' })).toBeVisible()
+  await expect(mei.getByRole('heading', { level: 1, name: 'Kapoor refund has not arrived' })).toBeVisible()
 })

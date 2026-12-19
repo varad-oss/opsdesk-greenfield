@@ -3,7 +3,7 @@
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 
-from sqlalchemy import select, text
+from sqlalchemy import RowMapping, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -73,3 +73,7 @@ async def set_presence(session: AsyncSession, user_id: str, status: str) -> None
         .values(user_id=user_id, **values)
         .on_conflict_do_update(index_elements=[PresenceRow.user_id], set_=values)
     )
+
+
+async def duty_roster(session: AsyncSession) -> Sequence[RowMapping]:
+    return (await session.execute(text("SELECT * FROM iam.duty_roster()"))).mappings().all()

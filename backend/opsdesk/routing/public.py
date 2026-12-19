@@ -1,90 +1,69 @@
-"""Facade other modules may import: routing decisions (contract §8.3, §12).
+"""Facade other modules may import: routing decisions (contract §8.3, §12)."""
 
-I0 stub: one fixed agent per region. The rules engine over presence, skills and load is M2-10.
-"""
+from sqlalchemy import insert, select
 
-from collections import defaultdict
-from functools import lru_cache
-
-from pydantic import BaseModel, ConfigDict, Field
-
-from opsdesk.cases.public import Ticket, assign, get_ticket
+from opsdesk.cases import public as cases
 from opsdesk.core import tenancy
 from opsdesk.core.ids import new_id
-from opsdesk.core.tenancy import Region
-from opsdesk.core.time import UtcDatetime, now
+from opsdesk.core.time import now
 from opsdesk.core.types import ActorRef
-from opsdesk.sla.public import Priority
+from opsdesk.iam.public import duty_roster
+from opsdesk.routing.models import DecisionRow
+from opsdesk.routing.rules import Agent, choose
+from opsdesk.routing.schemas import RoutingDecision, RoutingFactors, RoutingHints
 
-_DESKS: dict[Region, tuple[str, str, str]] = {
-    "middle_east": ("Middle East desk", "usr_anita", "Anita"),
-    "india": ("India desk", "usr_rahul", "Rahul"),
-    "southeast_asia": ("Southeast Asia desk", "usr_mei", "Mei"),
-}
-
-
-class RoutingHints(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    skill: str | None = Field(default=None, max_length=60)
-    region: Region | None = None
+__all__ = ["RoutingDecision", "RoutingFactors", "RoutingHints", "list_decisions", "route"]
 
 
-class RoutingFactors(BaseModel):
-    region: Region | None = None
-    priority: Priority
-    availability: str
-    time_window: str | None = None
-    skill: str | None = None
-    load: int | None = None
-
-
-class RoutingDecision(BaseModel):
-    id: str
-    ticket_id: str
-    assignee_id: str | None = None
-    queue: str
-    factors: RoutingFactors
-    reason_text: str
-    decided_by: ActorRef
-    decided_at: UtcDatetime
-
-
-@lru_cache
-def _decisions() -> defaultdict[str, list[RoutingDecision]]:
-    return defaultdict(list)
-
-
-def _decide(ticket: Ticket, hints: RoutingHints, actor: ActorRef) -> RoutingDecision:
-    region = hints.region or ticket.region
-    desk = _DESKS.get(region) if region else None
-    label, assignee_id, name = desk or ("Triage", None, None)
-    parts = [label, ticket.priority.upper(), f"{name}, default agent" if name else "no desk for this region"]
-    if hints.skill:
-        parts.append(f"skill {hints.skill}")
-    return RoutingDecision(
-        id=new_id("rtd"),
-        ticket_id=ticket.id,
-        assignee_id=assignee_id,
-        queue=f"desk:{region}" if desk else "triage",
-        factors=RoutingFactors(region=region, priority=ticket.priority, availability="not_checked", skill=hints.skill),
-        reason_text=" · ".join(parts),
-        decided_by=actor,
-        decided_at=now(),
-    )
+async def _team() -> list[Agent]:
+    load = await cases.open_load()
+    return [
+        Agent(
+            id=user.id,
+            name=user.display_name,
+            region=user.region,
+            skills=frozenset(user.skills),
+            presence=user.status,
+            load=load.get(user.id, 0),
+        )
+        for user in await duty_roster()
+    ]
 
 
 async def route(ticket_id: str, hints: RoutingHints | None = None, actor: ActorRef | None = None) -> RoutingDecision:
-    """Decide who takes the ticket, and assign it."""
-    ticket = await get_ticket(ticket_id)
+    """Decide who takes the ticket, assign it, and keep the reason."""
+    ticket = await cases.get_ticket(ticket_id)
     actor = actor or ActorRef.from_principal(tenancy.current().principal)
-    decision = _decide(ticket, hints or RoutingHints(), actor)
-    await assign(ticket_id, decision.assignee_id, decision.queue, actor, decision.id)
-    _decisions()[ticket_id].append(decision)
+    hints = hints or RoutingHints()
+    choice = choose(
+        await _team(),
+        now(),
+        region=hints.region or ticket.region,
+        priority=ticket.priority,
+        intent_code=ticket.intent_code,
+        skill=hints.skill,
+    )
+    decision = RoutingDecision(
+        id=new_id("rtd"),
+        ticket_id=ticket.id,
+        assignee_id=choice.assignee_id,
+        queue=choice.queue,
+        factors=choice.factors,
+        reason_text=choice.reason_text,
+        decided_by=actor,
+        decided_at=now(),
+    )
+    async with cases.transaction() as session:
+        await cases.assign(ticket_id, decision.assignee_id, decision.queue, actor, decision.id)
+        stored = decision.model_dump(mode="json") | {"decided_at": decision.decided_at, "agency_id": ticket.agency_id}
+        await session.execute(insert(DecisionRow).values(**stored))
     return decision
 
 
 async def list_decisions(ticket_id: str) -> list[RoutingDecision]:
     """Oldest first."""
-    await get_ticket(ticket_id)  # raises not_found when the ticket is not visible
-    return list(_decisions()[ticket_id])
+    async with cases.transaction() as session:
+        await cases.get_ticket(ticket_id)  # raises not_found when the ticket is not visible
+        query = select(DecisionRow).where(DecisionRow.ticket_id == ticket_id).order_by(DecisionRow.seq)
+        rows = (await session.execute(query)).scalars().all()
+    return [RoutingDecision.model_validate(row, from_attributes=True) for row in rows]

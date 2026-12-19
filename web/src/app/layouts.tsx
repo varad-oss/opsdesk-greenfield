@@ -4,6 +4,7 @@ import { Navigate, NavLink, Outlet, useLocation } from 'react-router'
 import type { Role } from '@/api/common'
 import { Button, EmptyState } from '@/design'
 import { useAuth } from './auth'
+import { PresenceSelect } from './PresenceSelect'
 import { type AppRoute, homeSection, type Section } from './routes'
 
 const TITLES: Record<Section, string> = { agency: 'Agency portal', ops: 'Operations', supplier: 'Supplier portal' }
@@ -45,6 +46,7 @@ function PortalLayout({ section, routes }: { section: Section; routes: AppRoute[
             ))}
           </nav>
           <p className="ml-auto text-sm">{principal.display_name}</p>
+          {section === 'ops' && <PresenceSelect />}
           <Button variant="ghost" size="sm" onClick={logout}>
             <LogOut aria-hidden /> Sign out
           </Button>

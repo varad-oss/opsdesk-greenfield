@@ -1,14 +1,27 @@
 """Small rules shared by the service and by FakeCases."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from opsdesk.core.tenancy import Principal, Region
+from opsdesk.core.time import now
+from opsdesk.sla.public import Priority
 
 REOPEN_WINDOW = timedelta(days=7)
 LINK_WINDOW = timedelta(days=30)
 # What an agency sees of a timeline, always without the data, which can hold internal reasons.
 AGENCY_TIMELINE = frozenset({"ticket.created", "ticket.status_changed", "message.public", "operation.state_changed"})
 MESSAGE_LABELS = {"public": "Public reply", "internal": "Internal note", "system": "System message"}
+
+
+# These can wait even while the guest is travelling.
+PAPERWORK = frozenset({"refund_status", "refund_dispute", "payment_issue", "invoice_request"})
+
+
+def default_priority(check_in_at: datetime | None, intent_code: str | None) -> Priority:
+    """For tickets raised without one: urgent when the stay starts within a day or has just started."""
+    if check_in_at is None or intent_code in PAPERWORK:
+        return "p3"
+    return "p1" if timedelta(hours=-12) <= check_in_at - now() <= timedelta(hours=24) else "p3"
 
 
 def triage_queue(region: Region | str | None) -> str:

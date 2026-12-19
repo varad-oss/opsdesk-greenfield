@@ -2,6 +2,7 @@
 
 from pydantic import ConfigDict, Field
 
+from opsdesk.cases import notices
 from opsdesk.cases.schemas import CreatedVia, MessageKind, TicketStatus
 from opsdesk.core.events import EventEnvelope, EventPayload, Handler
 from opsdesk.platform.public import enqueue_job
@@ -83,4 +84,5 @@ async def look_for_duplicates(event: EventEnvelope) -> None:
 SUBSCRIPTIONS: list[tuple[str, Handler]] = [
     (TicketCreated.event_type, look_for_duplicates),
     (TicketUpdated.event_type, look_for_duplicates),
+    *notices.SUBSCRIPTIONS,
 ]

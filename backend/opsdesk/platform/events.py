@@ -2,5 +2,15 @@
 
 from opsdesk.core.events import EventPayload, Handler
 
-EVENTS: list[type[EventPayload]] = []
+
+class NotificationCreated(EventPayload):
+    """Only the person it is for receives this on the live stream."""
+
+    event_type = "platform.notification.created"
+
+    notification_id: str
+    user_id: str
+
+
+EVENTS: list[type[EventPayload]] = [NotificationCreated]
 SUBSCRIPTIONS: list[tuple[str, Handler]] = []

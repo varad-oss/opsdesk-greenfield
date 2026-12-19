@@ -7,6 +7,7 @@ from fnmatch import fnmatchcase
 from opsdesk.core import events
 from opsdesk.core.events import EventEnvelope
 from opsdesk.core.tenancy import Principal
+from opsdesk.platform.events import NotificationCreated
 
 QUEUE_SIZE = 500
 REPLAY_LIMIT = 1000
@@ -25,6 +26,8 @@ AGENCY_EVENTS = (
 
 
 def visible(principal: Principal, event: EventEnvelope) -> bool:
+    if event.type == NotificationCreated.event_type:
+        return bool(principal.user_id == event.data["user_id"])
     if principal.is_staff:
         return True
     if principal.role != "agency_user" or event.agency_id is None or event.agency_id != principal.agency_id:

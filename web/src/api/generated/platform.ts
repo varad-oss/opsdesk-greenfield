@@ -28,7 +28,8 @@ export interface paths {
         /**
          * Event Stream
          * @description Server-sent EventEnvelope objects, named by event type. Staff receive every event, agencies those about their
-         *     own tickets and bookings. Reconnect with Last-Event-ID to receive what was missed; an event can arrive twice.
+         *     own tickets and bookings. Only the person a notification is for hears of it. Reconnect with Last-Event-ID to
+         *     receive what was missed; an event can arrive twice.
          */
         get: operations["platform_event_stream"];
         put?: never;

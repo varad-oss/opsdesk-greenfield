@@ -15,10 +15,12 @@ from sqlalchemy.orm import InstrumentedAttribute
 
 from opsdesk.core import db, jobs, tenancy
 from opsdesk.core.errors import FieldError, ProblemError, not_found
+from opsdesk.core.events import publish
 from opsdesk.core.ids import new_id
 from opsdesk.core.pagination import Page, PageParams, decode_cursor, encode_cursor
 from opsdesk.core.time import UtcDatetime, iso_z, now, to_utc
 from opsdesk.core.types import ActorRef
+from opsdesk.platform.events import NotificationCreated
 from opsdesk.platform.models import AuditRow, Job, NotificationRow
 
 log = structlog.get_logger(__name__)
@@ -102,23 +104,31 @@ async def list_audit(
     return (await audit_page(entity_type, entity_id, actor_id, since, PageParams(limit=200))).items
 
 
-async def notify(user_ids: Iterable[str], type: str, data: dict[str, Any]) -> None:
-    """data may hold title, body and link for display. The title falls back to the type."""
-    rows = [
-        NotificationRow(
-            id=new_id("ntf"),
-            user_id=user_id,
-            type=type,
-            title=str(data.get("title") or type),
-            body=str(data.get("body") or ""),
-            link=data.get("link"),
-            data=data,
-            created_at=now(),
-        )
-        for user_id in user_ids
-    ]
+async def notify(user_ids: Iterable[str], type: str, data: dict[str, Any], event_id: str | None = None) -> None:
+    """data may hold title, body and link for display. The title falls back to the type.
+
+    An event handler passes its event's id, so that an event delivered twice tells each person once."""
     async with db.session() as session:
-        session.add_all(rows)
+        for user_id in user_ids:
+            row = insert(NotificationRow).values(
+                id=_notification_id(event_id, user_id, type) if event_id else new_id("ntf"),
+                user_id=user_id,
+                type=type,
+                title=str(data.get("title") or type),
+                body=str(data.get("body") or ""),
+                link=data.get("link"),
+                data=data,
+                created_at=now(),
+            )
+            added = row.on_conflict_do_nothing(index_elements=["id"]).returning(NotificationRow.id)
+            if notification_id := await session.scalar(added):
+                event = NotificationCreated(notification_id=notification_id, user_id=user_id)
+                actor = ActorRef(type="system", display_name="OpsDesk")
+                await publish(session, event.event_type, notification_id, None, actor, event)
+
+
+def _notification_id(event_id: str, user_id: str, type: str) -> str:
+    return "ntf_" + hashlib.sha256(f"{event_id} {user_id} {type}".encode()).hexdigest()[:26]
 
 
 async def notification_page(user_id: str | None, page: PageParams) -> Page[Notification]:

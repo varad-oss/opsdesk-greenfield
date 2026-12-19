@@ -38,7 +38,8 @@ async def event_stream(
     principal: CurrentPrincipal, last_event_id: Annotated[str | None, Header(alias="Last-Event-ID")] = None
 ) -> EventSourceResponse:
     """Server-sent EventEnvelope objects, named by event type. Staff receive every event, agencies those about their
-    own tickets and bookings. Reconnect with Last-Event-ID to receive what was missed; an event can arrive twice."""
+    own tickets and bookings. Only the person a notification is for hears of it. Reconnect with Last-Event-ID to
+    receive what was missed; an event can arrive twice."""
     return EventSourceResponse(_messages(principal, last_event_id))
 
 

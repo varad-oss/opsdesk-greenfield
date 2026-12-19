@@ -212,6 +212,7 @@ async def record_consent(
             "decision": wanted,
             "consent_request_id": request.id,
             "quote_hash": body.quote_hash,
+            "conditions": [c.model_dump(mode="json") for c in (body.conditions or [])],
             "expired": outcome.expired,
         },
     )

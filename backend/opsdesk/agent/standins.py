@@ -106,6 +106,36 @@ class PolicyRuleSnapshot(BaseModel):
     version: str = "kb_v1"
 
 
+class FlightStatusSnapshot(BaseModel):
+    carrier: str
+    number: str
+    date: str
+    status: Literal["scheduled", "delayed", "cancelled", "diverted", "departed", "arrived"]
+    reason: str | None = None
+    rebooking_options: list[str] = Field(default_factory=list)
+
+
+class AdvisorySnapshot(BaseModel):
+    id: str
+    region: str
+    airports: list[str] = Field(default_factory=list)
+    severity: Literal["info", "warning", "critical"]
+    title: str
+    summary: str
+    issuer: str
+
+
+class KbHitSnapshot(BaseModel):
+    chunk_id: str
+    document_id: str
+    title: str
+    section: str
+    text: str
+    score: float
+    version: str
+    effective_from: str
+
+
 class SearchBookingsInput(_Input):
     query: str | None = None
     traveller_name: str | None = None
@@ -151,6 +181,30 @@ class PaymentsOutput(BaseModel):
     payments: list[PaymentSnapshot]
 
 
+class GetFlightStatusInput(_Input):
+    carrier: str
+    number: str
+    date: str | None = None
+
+
+class GetAdvisoriesInput(_Input):
+    region: str | None = None
+    airport: str | None = None
+
+
+class AdvisoriesOutput(BaseModel):
+    advisories: list[AdvisorySnapshot]
+
+
+class SearchKbInput(_Input):
+    query: str
+    kind: str | None = None
+
+
+class KbSearchOutput(BaseModel):
+    hits: list[KbHitSnapshot]
+
+
 class ListSideConversationsInput(_Input):
     booking_ref: str | None = None
     ticket_id: str | None = None
@@ -170,6 +224,37 @@ class ReconfirmBookingOutput(BaseModel):
     hotel_confirmation_no: str | None = None
     supplier_id: str
     hotel: str
+
+
+class DateChangeAlternative(BaseModel):
+    available: bool = True
+    new_check_in: str
+    new_check_out: str
+    nights: int
+    same_rate: bool = True
+    price_difference: Money = Field(default_factory=Money.zero)
+    hotel: str
+    note: str | None = None
+
+
+class AlternativeHotel(BaseModel):
+    hotel: str
+    city: str
+    price_difference: Money = Field(default_factory=Money.zero)
+    available: bool = True
+    note: str | None = None
+
+
+class FindAlternativesInput(_Input):
+    booking_ref: str
+    target_check_in: str | None = None
+    nights: int | None = None
+
+
+class FindAlternativesOutput(BaseModel):
+    booking_ref: str
+    date_change: DateChangeAlternative | None = None
+    alternative_hotels: list[AlternativeHotel] = Field(default_factory=list)
 
 
 class GetPolicyRuleInput(_Input):
@@ -193,11 +278,50 @@ class GetOperationInput(_Input):
     operation_id: str
 
 
+class WaiverRequestSnapshot(BaseModel):
+    id: str
+    waiver_ref: str
+    booking_ref: str
+    agency_id: str
+    supplier_id: str
+    item_ids: list[str] = Field(default_factory=list)
+    reason_code: str
+    evidence_document_ids: list[str] = Field(default_factory=list)
+    side_conversation_id: str | None = None
+    state: Literal["requested", "approved", "declined", "info_requested"] = "requested"
+    decided_at: UtcDatetime | None = None
+    conditions: str | None = None
+
+
+class RequestWaiverInput(_Input):
+    booking_ref: str
+    item_ids: list[str] = Field(default_factory=list)
+    reason_code: str = "force_majeure_airspace"
+    evidence_document_ids: list[str] = Field(default_factory=list)
+    side_conversation_id: str | None = None
+    ticket_id: str | None = None
+
+
+class GetWaiverInput(_Input):
+    waiver_id: str
+
+
+class ApprovalRequestSnapshot(BaseModel):
+    id: str
+    operation_id: str
+    agency_id: str
+    reason: str
+    required_role: Literal["escalation_manager", "ops_lead"] = "escalation_manager"
+    state: Literal["pending", "approved", "rejected"] = "pending"
+    decided_at: UtcDatetime | None = None
+
+
 class RecordConsentInput(_Input):
     operation_id: str
     consent_request_id: str
     quote_hash: str
     decision: Literal["approved", "declined"]
+    conditions: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class ExecuteOperationInput(_Input):
@@ -381,8 +505,90 @@ def _default_policy_rules() -> dict[str, PolicyRuleSnapshot]:
             summary="Escalate when a supplier has not replied to an open side conversation for over 48 hours.",
             version="kb_v1",
         ),
+        PolicyRuleSnapshot(
+            code="retention.date_change.same_rate",
+            title="Same-Rate Date Change Retention",
+            value={"eligible": True, "max_shift_days": 7, "same_rate": True},
+            summary=(
+                "Offer a same-rate date change as a retention option when an airline rebooking date is available."
+            ),
+            version="kb_v1",
+        ),
     ]
     return {r.code: r for r in items}
+
+
+def _default_flights() -> dict[tuple[str, str], FlightStatusSnapshot]:
+    base = now()
+    check_in_date = (base + timedelta(days=2)).date().isoformat()
+    rebook_date = (base + timedelta(days=3)).date().isoformat()
+    items = [
+        FlightStatusSnapshot(
+            carrier="SI",
+            number="421",
+            date=check_in_date,
+            status="cancelled",
+            reason="airspace restriction",
+            rebooking_options=[f"SI 421 on {rebook_date}"],
+        ),
+    ]
+    return {(f.carrier.upper(), f.number): f for f in items}
+
+
+def _default_advisories() -> dict[str, AdvisorySnapshot]:
+    items = [
+        AdvisorySnapshot(
+            id="adv_dxb_airspace",
+            region="middle_east",
+            airports=["DXB", "DWC"],
+            severity="critical",
+            title="Dubai airspace restriction",
+            summary="Airspace restriction affecting DXB and DWC flights; force majeure waiver policy applies.",
+            issuer="GCAA",
+        ),
+    ]
+    return {a.id: a for a in items}
+
+
+def _default_kb_hits() -> list[KbHitSnapshot]:
+    return [
+        KbHitSnapshot(
+            chunk_id="kbc_waiver_airspace_1",
+            document_id="kbd_waiver_airspace",
+            title="Force Majeure Airspace Waiver Policy",
+            section="waiver.force_majeure.airspace",
+            text=(
+                "Suppliers in the affected region may waive cancellation charges when travel is prevented by "
+                "an airspace closure, with airline or authority evidence."
+            ),
+            score=0.95,
+            version="kb_v1",
+            effective_from="2026-01-01",
+        ),
+        KbHitSnapshot(
+            chunk_id="kbc_refund_sla_1",
+            document_id="kbd_refund_sla",
+            title="Standard Refund SLA",
+            section="refund.sla.days",
+            text="Supplier refunds must settle within 7 days of cancellation; escalate overdue refunds beyond 7 days.",
+            score=0.92,
+            version="kb_v1",
+            effective_from="2026-01-01",
+        ),
+        KbHitSnapshot(
+            chunk_id="kbc_retention_date_change_1",
+            document_id="kbd_retention_date_change",
+            title="Same-Rate Date Change Retention",
+            section="retention.date_change.same_rate",
+            text=(
+                "When an airline rebooking date is available and the hotel has availability, offer a same-rate "
+                "date change after presenting the requested cancellation."
+            ),
+            score=0.90,
+            version="kb_v1",
+            effective_from="2026-01-01",
+        ),
+    ]
 
 
 @dataclass
@@ -392,10 +598,71 @@ class StandinStore:
     side_conversations: dict[str, SideConversationSnapshot] = field(default_factory=_default_side_conversations)
     reconfirmations: dict[str, str] = field(default_factory=_default_reconfirmations)
     policy_rules: dict[str, PolicyRuleSnapshot] = field(default_factory=_default_policy_rules)
+    flights: dict[tuple[str, str], FlightStatusSnapshot] = field(default_factory=_default_flights)
+    advisories: dict[str, AdvisorySnapshot] = field(default_factory=_default_advisories)
+    alternatives: dict[str, FindAlternativesOutput] = field(default_factory=dict)
+    kb_hits: list[KbHitSnapshot] = field(default_factory=_default_kb_hits)
     operations: dict[str, LedgerOperation] = field(default_factory=dict)
+    waivers: dict[str, WaiverRequestSnapshot] = field(default_factory=dict)
+    waiver_idempotency: dict[tuple[str, str], WaiverRequestSnapshot] = field(default_factory=dict)
+    approvals: dict[str, ApprovalRequestSnapshot] = field(default_factory=dict)
+    supplier_behaviour: dict[str, str] = field(default_factory=dict)
+    consent_conditions: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     quote_idempotency: dict[tuple[str, str], QuoteOperationOutput] = field(default_factory=dict)
     execute_idempotency: dict[tuple[str, str], str] = field(default_factory=dict)
     execution_counts: dict[str, int] = field(default_factory=dict)
+
+    def set_supplier_behaviour(self, supplier_id: str, behaviour: str) -> None:
+        self.supplier_behaviour[supplier_id] = behaviour
+
+    def decide_waiver(
+        self,
+        waiver_id: str,
+        outcome: Literal["approved", "declined", "info_requested"],
+        *,
+        conditions: str | None = None,
+    ) -> WaiverRequestSnapshot:
+        waiver = self.waivers.get(waiver_id)
+        if waiver is None:
+            raise not_found("waiver")
+        updated = waiver.model_copy(
+            update={
+                "state": outcome,
+                "decided_at": now(),
+                "conditions": conditions if conditions is not None else waiver.conditions,
+            }
+        )
+        self.waivers[waiver_id] = updated
+        return updated
+
+    def decide_approval(
+        self,
+        approval_id: str,
+        state: Literal["approved", "rejected"],
+    ) -> ApprovalRequestSnapshot:
+        apr = self.approvals.get(approval_id)
+        if apr is None:
+            raise not_found("approval")
+        updated = apr.model_copy(update={"state": state, "decided_at": now()})
+        self.approvals[approval_id] = updated
+        op = self.operations.get(apr.operation_id)
+        if op is not None and op.state == "awaiting_approval":
+            new_op_state: Literal["approved", "withdrawn"] = "approved" if state == "approved" else "withdrawn"
+            self.operations[op.id] = op.model_copy(
+                update={
+                    "state": new_op_state,
+                    "history": [
+                        *op.history,
+                        LedgerOperationHistory(
+                            state=new_op_state,
+                            at=now(),
+                            actor={"type": "user", "display_name": "Escalation Manager"},
+                            note=f"Approval {approval_id} {state}",
+                        ),
+                    ],
+                }
+            )
+        return updated
 
     def add_booking(self, booking: BookingSnapshot) -> None:
         self.bookings[booking.ref] = booking
@@ -405,6 +672,15 @@ class StandinStore:
 
     def add_side_conversation(self, conversation: SideConversationSnapshot) -> None:
         self.side_conversations[conversation.id] = conversation
+
+    def add_flight(self, flight: FlightStatusSnapshot) -> None:
+        self.flights[(flight.carrier.upper(), flight.number)] = flight
+
+    def add_advisory(self, advisory: AdvisorySnapshot) -> None:
+        self.advisories[advisory.id] = advisory
+
+    def add_alternatives(self, alt: FindAlternativesOutput) -> None:
+        self.alternatives[alt.booking_ref] = alt
 
     def operations_for_session(self, session_id: str, agency_id: str | None) -> list[LedgerOperation]:
         return [
@@ -701,6 +977,201 @@ async def _get_policy_rule(ctx: ToolContext, data: GetPolicyRuleInput) -> ToolOu
     )
 
 
+async def _get_flight_status(ctx: ToolContext, data: GetFlightStatusInput) -> ToolOutput[FlightStatusSnapshot]:
+    key = (data.carrier.strip().upper(), data.number.strip())
+    flight = standin_store().flights.get(key)
+    if flight is None:
+        raise not_found("flight_status")
+    flight_code = f"{flight.carrier} {flight.number}"
+    reason_note = f" ({flight.reason})" if flight.reason else ""
+    source = SourceRef(
+        kind="flight_status",
+        ref=f"{flight.carrier}{flight.number}:{flight.date}",
+        label=f"Flight {flight_code} status: {flight.status}{reason_note}",
+        as_of=ctx.now,
+    )
+    return ToolOutput(
+        data=flight,
+        summary=f"Flight {flight_code} on {flight.date}: {flight.status}{reason_note}",
+        sources=[source],
+    )
+
+
+async def _get_advisories(ctx: ToolContext, data: GetAdvisoriesInput) -> ToolOutput[AdvisoriesOutput]:
+    matches: list[AdvisorySnapshot] = []
+    airport_u = data.airport.strip().upper() if data.airport else None
+    region_l = data.region.strip().lower() if data.region else None
+    for adv in standin_store().advisories.values():
+        if region_l and adv.region.lower() != region_l:
+            continue
+        if airport_u and airport_u not in [a.upper() for a in adv.airports]:
+            continue
+        matches.append(adv)
+    sources = [
+        SourceRef(
+            kind="official_advisory",
+            ref=a.id,
+            label=f"Advisory {a.id} ({a.severity}, {', '.join(a.airports)})",
+            as_of=ctx.now,
+        )
+        for a in matches
+    ]
+    return ToolOutput(
+        data=AdvisoriesOutput(advisories=matches),
+        summary=f"Found {len(matches)} travel advisory(s)",
+        sources=sources,
+    )
+
+
+async def _search_kb(ctx: ToolContext, data: SearchKbInput) -> ToolOutput[KbSearchOutput]:
+    tokens = [tok for tok in re.split(r"\W+", data.query.lower()) if len(tok) >= 3]
+    scored: list[tuple[int, KbHitSnapshot]] = []
+    for hit in standin_store().kb_hits:
+        haystack = f"{hit.title} {hit.section} {hit.text}".lower()
+        overlap = sum(1 for tok in tokens if tok in haystack)
+        if overlap > 0:
+            scored.append((overlap, hit))
+    scored.sort(key=lambda pair: (-pair[0], -pair[1].score))
+    hits = [h for _, h in scored[:6]]
+    sources = [
+        SourceRef(
+            kind="policy_kb",
+            ref=h.section,
+            label=f"KB {h.title} ({h.version}, effective {h.effective_from})",
+            as_of=ctx.now,
+        )
+        for h in hits
+    ]
+    return ToolOutput(
+        data=KbSearchOutput(hits=hits),
+        summary=f"KB search returned {len(hits)} hit(s) for '{data.query[:40]}'",
+        sources=sources,
+    )
+
+
+async def _find_alternatives(ctx: ToolContext, data: FindAlternativesInput) -> ToolOutput[FindAlternativesOutput]:
+    booking = _visible_booking(data.booking_ref)
+    preset = standin_store().alternatives.get(booking.ref)
+    if preset is not None:
+        out = preset
+    else:
+        from datetime import date
+
+        nights = max(1, data.nights if data.nights is not None else booking.nights)
+        target_dt = (booking.check_in + timedelta(days=1)).date()
+        if data.target_check_in:
+            try:
+                target_dt = date.fromisoformat(data.target_check_in[:10])
+            except ValueError:
+                pass
+        check_out_dt = target_dt + timedelta(days=nights)
+        out = FindAlternativesOutput(
+            booking_ref=booking.ref,
+            date_change=DateChangeAlternative(
+                available=True,
+                new_check_in=target_dt.isoformat(),
+                new_check_out=check_out_dt.isoformat(),
+                nights=nights,
+                same_rate=True,
+                price_difference=Money.zero(),
+                hotel=booking.hotel,
+                note=f"Same-rate date change at {booking.hotel}",
+            ),
+        )
+    source = SourceRef(
+        kind="booking_system",
+        ref=booking.ref,
+        label=f"Alternatives for {booking.ref} ({booking.hotel})",
+        as_of=ctx.now,
+    )
+    avail_label = "available" if (out.date_change and out.date_change.available) else "none"
+    return ToolOutput(
+        data=out,
+        summary=f"Alternatives for {booking.ref}: date_change={avail_label}, hotels={len(out.alternative_hotels)}",
+        sources=[source],
+    )
+
+
+async def _request_waiver(ctx: ToolContext, data: RequestWaiverInput) -> ToolOutput[WaiverRequestSnapshot]:
+    booking = _visible_booking(data.booking_ref)
+    idem_key = (booking.agency_id, ctx.idempotency_key)
+    existing = standin_store().waiver_idempotency.get(idem_key)
+    if existing is not None:
+        current = standin_store().waivers.get(existing.id, existing)
+        return ToolOutput(
+            data=current,
+            summary=f"Reused waiver request {current.waiver_ref} for {booking.ref} ({current.state})",
+            sources=[
+                SourceRef(
+                    kind="supplier_system",
+                    ref=current.waiver_ref,
+                    label=f"Waiver {current.waiver_ref} ({current.state})",
+                    as_of=ctx.now,
+                )
+            ],
+        )
+
+    waiver_ref = "WV-30418" if booking.ref == "TBOH-418230" else f"WV-{booking.ref[-5:]}"
+    behaviour = standin_store().supplier_behaviour.get(booking.supplier_id, "")
+    initial_state: Literal["requested", "approved", "declined", "info_requested"] = "requested"
+    decided_at: UtcDatetime | None = None
+    if behaviour == "approve":
+        initial_state = "approved"
+        decided_at = ctx.now
+    elif behaviour == "decline":
+        initial_state = "declined"
+        decided_at = ctx.now
+
+    waiver = WaiverRequestSnapshot(
+        id=new_id("wvr"),
+        waiver_ref=waiver_ref,
+        booking_ref=booking.ref,
+        agency_id=booking.agency_id,
+        supplier_id=booking.supplier_id,
+        item_ids=list(data.item_ids or booking.item_ids),
+        reason_code=data.reason_code,
+        evidence_document_ids=list(data.evidence_document_ids),
+        side_conversation_id=data.side_conversation_id,
+        state=initial_state,
+        decided_at=decided_at,
+    )
+    standin_store().waivers[waiver.id] = waiver
+    standin_store().waiver_idempotency[idem_key] = waiver
+    return ToolOutput(
+        data=waiver,
+        summary=f"Requested supplier waiver {waiver.waiver_ref} for {booking.ref} ({waiver.state})",
+        sources=[
+            SourceRef(
+                kind="supplier_system",
+                ref=waiver.waiver_ref,
+                label=f"Waiver {waiver.waiver_ref} ({waiver.state})",
+                as_of=ctx.now,
+            )
+        ],
+    )
+
+
+async def _get_waiver(ctx: ToolContext, data: GetWaiverInput) -> ToolOutput[WaiverRequestSnapshot]:
+    tenant = tenancy.current()
+    waiver = standin_store().waivers.get(data.waiver_id)
+    if waiver is None:
+        raise not_found("waiver")
+    if not tenant.is_staff and tenant.agency_id != waiver.agency_id:
+        raise not_found("waiver")
+    return ToolOutput(
+        data=waiver,
+        summary=f"Waiver {waiver.waiver_ref} for {waiver.booking_ref} is {waiver.state}",
+        sources=[
+            SourceRef(
+                kind="supplier_system",
+                ref=waiver.waiver_ref,
+                label=f"Waiver {waiver.waiver_ref} ({waiver.state})",
+                as_of=ctx.now,
+            )
+        ],
+    )
+
+
 async def _quote_operation(ctx: ToolContext, data: QuoteOperationInput) -> ToolOutput[QuoteOperationOutput]:
     booking = _visible_booking(data.booking_ref)
     scope = booking.agency_id
@@ -723,8 +1194,23 @@ async def _quote_operation(ctx: ToolContext, data: QuoteOperationInput) -> ToolO
     current_tier, _ = _resolve_tier(booking, ctx.now)
     raw_waiver = data.params.get("waiver_applied") or data.params.get("waiver_id")
     waiver_applied: str | None = str(raw_waiver) if raw_waiver else None
-    charge = Money.zero() if waiver_applied else current_tier.charge
-    refund_minor = max(0, booking.paid.amount_minor - charge.amount_minor)
+    if data.operation_type == "change_dates":
+        raw_diff = data.params.get("price_difference_minor", 0)
+        try:
+            price_diff_minor = int(raw_diff) if raw_diff is not None else 0
+        except (TypeError, ValueError):
+            price_diff_minor = 0
+        charge = Money(amount_minor=max(0, price_diff_minor))
+        refund_minor = 0
+        tier_label = "same-rate date change" if charge.amount_minor == 0 else "date change"
+        new_check_in = data.params.get("new_check_in")
+        default_cond = f"New check-in: {new_check_in}" if new_check_in else "Date change amendment"
+    else:
+        charge = Money.zero() if waiver_applied else current_tier.charge
+        refund_minor = max(0, booking.paid.amount_minor - charge.amount_minor)
+        tier_label = current_tier.label
+        default_cond = f"Policy tier: {current_tier.label}"
+
     breakdown = LedgerQuoteBreakdown(
         charge=charge,
         refund=Money(amount_minor=refund_minor),
@@ -738,9 +1224,9 @@ async def _quote_operation(ctx: ToolContext, data: QuoteOperationInput) -> ToolO
         item_ids=booking.item_ids,
         breakdown=breakdown,
         policy_version=policy_version,
-        policy_tier_label=current_tier.label,
+        policy_tier_label=tier_label,
     )
-    conditions_text = str(data.params.get("conditions_text") or f"Policy tier: {current_tier.label}")
+    conditions_text = str(data.params.get("conditions_text") or default_cond)
     quote = LedgerQuote(
         id=new_id("qte"),
         operation_type=data.operation_type,
@@ -749,7 +1235,7 @@ async def _quote_operation(ctx: ToolContext, data: QuoteOperationInput) -> ToolO
         params=dict(data.params),
         breakdown=breakdown,
         policy_version=policy_version,
-        policy_tier_label=current_tier.label,
+        policy_tier_label=tier_label,
         conditions_text=conditions_text,
         valid_until=_quote_valid_until(booking, ctx.now),
         quote_hash=quote_hash,
@@ -782,7 +1268,7 @@ async def _quote_operation(ctx: ToolContext, data: QuoteOperationInput) -> ToolO
             SourceRef(
                 kind="opsdesk_ledger",
                 ref=quote.id,
-                label=f"Ledger quote {quote.id} ({current_tier.label})",
+                label=f"Ledger quote {quote.id} ({tier_label})",
                 as_of=ctx.now,
             )
         ],
@@ -810,7 +1296,15 @@ async def _record_consent(ctx: ToolContext, data: RecordConsentInput) -> ToolOut
         raise ProblemError("quote_expired", detail="The quote has expired; request a fresh quote.")
 
     if data.decision == "approved":
-        if op.state in ("consented", "executing", "submitted", "confirmed", "verified"):
+        if op.state in (
+            "consented",
+            "awaiting_approval",
+            "approved",
+            "executing",
+            "submitted",
+            "confirmed",
+            "verified",
+        ):
             return ToolOutput(
                 data=op,
                 summary=f"Consent already approved for {op.id}",
@@ -819,6 +1313,8 @@ async def _record_consent(ctx: ToolContext, data: RecordConsentInput) -> ToolOut
         if op.state != "awaiting_consent":
             raise ProblemError("invalid_transition", detail=f"Cannot approve consent in state {op.state}.")
         actor = ActorRef.from_principal(ctx.principal).model_dump()
+        if data.conditions:
+            standin_store().consent_conditions[op.id] = list(data.conditions)
         updated = op.model_copy(
             update={
                 "state": "consented",
@@ -873,15 +1369,30 @@ async def _execute_operation(ctx: ToolContext, data: ExecuteOperationInput) -> T
         )
     if op.state in ("withdrawn", "expired", "failed"):
         raise ProblemError("invalid_transition", detail=f"Cannot execute operation in state {op.state}.")
-    if op.state != "consented" or op.consent_id is None:
+    if op.state == "awaiting_approval":
+        raise ProblemError(
+            "approval_required",
+            detail="Operation requires escalation manager approval before execution.",
+        )
+    if op.state not in ("consented", "approved") or op.consent_id is None:
         raise ProblemError("consent_required", detail="Operation requires approved consent before execution.")
     if data.quote_hash != op.quote.quote_hash:
         raise ProblemError("consent_mismatch", detail="Quote hash does not match consented quote.")
     if op.quote.valid_until < ctx.now:
         raise ProblemError("quote_expired", detail="Quote has expired; cannot execute.")
 
+    for cond in standin_store().consent_conditions.get(op.id, []):
+        ctype = cond.get("type")
+        cval = cond.get("value")
+        if ctype == "max_charge" and isinstance(cval, dict) and isinstance(cval.get("amount_minor"), int):
+            if op.quote.breakdown.charge.amount_minor > cval["amount_minor"]:
+                raise ProblemError("consent_mismatch", detail="Quoted charge exceeds consented max_charge.")
+        if ctype == "waiver_approved" and not op.quote.breakdown.waiver_applied:
+            raise ProblemError("consent_mismatch", detail="Consented waiver_approved condition is not satisfied.")
+
     actor = ActorRef.from_principal(ctx.principal).model_dump()
-    ext_ref = f"CXL-{op.booking_ref[-6:]}"
+    prefix = "CXL" if op.type in ("cancel_booking", "cancel_item") else "AMD"
+    ext_ref = f"{prefix}-{op.booking_ref[-6:]}"
     updated = op.model_copy(
         update={
             "state": "confirmed",
@@ -921,6 +1432,21 @@ async def _verify_operation(ctx: ToolContext, data: VerifyOperationInput) -> Too
     booking = _visible_booking(op.booking_ref)
     if op.type in ("cancel_booking", "cancel_item"):
         standin_store().bookings[booking.ref] = booking.model_copy(update={"status": "cancelled"})
+        verified_status = "cancelled"
+    elif op.type == "change_dates":
+        raw_new_ci = op.quote.params.get("new_check_in")
+        if isinstance(raw_new_ci, str):
+            from datetime import date
+
+            try:
+                parsed_ci = date.fromisoformat(raw_new_ci[:10])
+                updated_ci = booking.check_in.replace(year=parsed_ci.year, month=parsed_ci.month, day=parsed_ci.day)
+                standin_store().bookings[booking.ref] = booking.model_copy(update={"check_in": updated_ci})
+            except ValueError:
+                pass
+        verified_status = booking.status
+    else:
+        verified_status = booking.status
 
     actor = ActorRef.from_principal(ctx.principal).model_dump()
     updated = op.model_copy(
@@ -935,12 +1461,12 @@ async def _verify_operation(ctx: ToolContext, data: VerifyOperationInput) -> Too
     standin_store().operations[op.id] = updated
     return ToolOutput(
         data=updated,
-        summary=f"Verified {op.type} on {op.booking_ref}; booking status is cancelled",
+        summary=f"Verified {op.type} on {op.booking_ref}; booking status is {verified_status}",
         sources=[
             SourceRef(
                 kind="booking_system",
                 ref=op.booking_ref,
-                label=f"Booking {op.booking_ref} verified cancelled",
+                label=f"Booking {op.booking_ref} verified {verified_status}",
                 as_of=ctx.now,
             )
         ],
@@ -1040,6 +1566,71 @@ STANDIN_TOOLS: tuple[ToolSpec, ...] = (
         handler=guarded(ROLES, _reconfirm_booking),
     ),
     ToolSpec(
+        name="supply.request_waiver",
+        description="Request a supplier charge waiver for a booking with evidence.",
+        input_model=RequestWaiverInput,
+        output_model=WaiverRequestSnapshot,
+        side_effect="communicate",
+        allowed_roles=ROLES,
+        idempotent=True,
+        model_visible=True,
+        source_kind="supplier_system",
+        owner="M3",
+        handler=guarded(ROLES, _request_waiver),
+    ),
+    ToolSpec(
+        name="supply.get_waiver",
+        description="Read the current status of a supplier waiver request by waiver_id.",
+        input_model=GetWaiverInput,
+        output_model=WaiverRequestSnapshot,
+        side_effect="read",
+        allowed_roles=ROLES,
+        idempotent=True,
+        model_visible=True,
+        source_kind="supplier_system",
+        owner="M3",
+        handler=guarded(ROLES, _get_waiver),
+    ),
+    ToolSpec(
+        name="travel.get_flight_status",
+        description="Read authoritative flight status, cancellation reason, and rebooking options.",
+        input_model=GetFlightStatusInput,
+        output_model=FlightStatusSnapshot,
+        side_effect="read",
+        allowed_roles=ROLES,
+        idempotent=True,
+        model_visible=True,
+        source_kind="flight_status",
+        owner="M3",
+        handler=guarded(ROLES, _get_flight_status),
+    ),
+    ToolSpec(
+        name="travel.get_advisories",
+        description="Read active official travel advisories by region or airport code.",
+        input_model=GetAdvisoriesInput,
+        output_model=AdvisoriesOutput,
+        side_effect="read",
+        allowed_roles=ROLES,
+        idempotent=True,
+        model_visible=True,
+        source_kind="official_advisory",
+        owner="M3",
+        handler=guarded(ROLES, _get_advisories),
+    ),
+    ToolSpec(
+        name="travel.find_alternatives",
+        description="Find available date-change and alternative-hotel options for a booking.",
+        input_model=FindAlternativesInput,
+        output_model=FindAlternativesOutput,
+        side_effect="read",
+        allowed_roles=ROLES,
+        idempotent=True,
+        model_visible=True,
+        source_kind="booking_system",
+        owner="M3",
+        handler=guarded(ROLES, _find_alternatives),
+    ),
+    ToolSpec(
         name="knowledge.get_policy_rule",
         description="Read an authoritative operations policy rule from the knowledge base by code.",
         input_model=GetPolicyRuleInput,
@@ -1049,8 +1640,21 @@ STANDIN_TOOLS: tuple[ToolSpec, ...] = (
         idempotent=True,
         model_visible=True,
         source_kind="policy_kb",
-        owner="M2",
+        owner="M3",
         handler=guarded(ROLES, _get_policy_rule),
+    ),
+    ToolSpec(
+        name="knowledge.search",
+        description="Search versioned operations policies and SOPs in the knowledge base.",
+        input_model=SearchKbInput,
+        output_model=KbSearchOutput,
+        side_effect="read",
+        allowed_roles=ROLES,
+        idempotent=True,
+        model_visible=True,
+        source_kind="policy_kb",
+        owner="M3",
+        handler=guarded(ROLES, _search_kb),
     ),
     ToolSpec(
         name="transactions.quote_operation",

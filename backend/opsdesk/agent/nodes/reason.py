@@ -1,8 +1,10 @@
-"""Reason stage: quote cancellations, evaluate refund SLA & reconfirmations, and emit ResolutionOptions."""
+"""Reason stage: deterministic option generators, `reason.rank`, and `explicit_request_first` guardrail."""
 
 from __future__ import annotations
 
-from opsdesk.agent import handoff_composer, persistence, registry
+from collections.abc import Mapping
+
+from opsdesk.agent import handoff_composer, persistence, reasoner, registry
 from opsdesk.agent.casefile import CaseFile
 from opsdesk.agent.events import (
     OperationUpdatedEvent,
@@ -12,42 +14,121 @@ from opsdesk.agent.events import (
     StageChangedEvent,
     StepCompletedEvent,
 )
-from opsdesk.agent.nodes import NodeHooks, deterministic_id, format_inr
-from opsdesk.agent.schemas import CaseIssue, LedgerQuote, ResolutionOption
-from opsdesk.agent.standins import QuoteOperationOutput, tools_for_runtime
-from opsdesk.core.errors import ProblemError
-from opsdesk.core.money import Money
+from opsdesk.agent.nodes import NodeHooks, deterministic_id
+from opsdesk.agent.reasoner import enforce_requested_cancellation_first
+from opsdesk.agent.schemas import CaseIssue
+from opsdesk.agent.standins import (
+    FindAlternativesOutput,
+    PolicyRuleSnapshot,
+    QuoteOperationOutput,
+    tools_for_runtime,
+)
+from opsdesk.core.tenancy import Principal
+from opsdesk.core.tools import ToolSpec
+
+__all__ = ["enforce_requested_cancellation_first", "run"]
 
 
-def enforce_requested_cancellation_first(
+async def _ensure_policy_rule(
+    state: CaseFile,
+    hooks: NodeHooks,
+    *,
+    principal: Principal,
+    tools: Mapping[str, ToolSpec],
+    code: str,
+    issue_id: str,
+) -> None:
+    """Fetch a policy rule into `state.policy_rules` if not already loaded during investigate."""
+    if code in state.policy_rules or "knowledge.get_policy_rule" not in tools:
+        return
+    step_suffix = f"r{state.requote_round}" if state.requote_round > 0 else "r0"
+    call = await registry.execute(
+        "knowledge.get_policy_rule",
+        {"code": code},
+        principal=principal,
+        stage="reason",
+        run_id=state.run_id,
+        step_id=deterministic_id("stp", state.run_id, "reason_rule", issue_id, code, step_suffix),
+        session_id=state.session_id,
+        tools=tools,
+    )
+    state.steps.append(call.step)
+    state.step_counter += 1
+    await persistence.upsert_step(principal, call.step)
+    hooks.emit(state.session_id, StepCompletedEvent(data=call.step))
+    if call.result.ok and isinstance(call.result.data, PolicyRuleSnapshot):
+        state.policy_rules[call.result.data.code] = call.result.data.value
+
+
+async def _fetch_alternatives(
+    state: CaseFile,
+    hooks: NodeHooks,
+    *,
+    principal: Principal,
+    tools: Mapping[str, ToolSpec],
     issue: CaseIssue,
-    options: list[ResolutionOption],
-    quote: LedgerQuote | None = None,
-) -> list[ResolutionOption]:
-    """Guardrail `cancellation.explicit_request_first`:
-    When the explicit request is a cancellation, rank 1 must be that cancellation with its exact quote.
-    """
-    if issue.explicit_request not in ("cancel_booking", "cancel_item"):
-        return sorted(options, key=lambda o: o.rank)
+    booking_ref: str,
+    target_check_in: str | None = None,
+) -> FindAlternativesOutput | None:
+    if "travel.find_alternatives" not in tools:
+        return None
+    params: dict[str, object] = {"booking_ref": booking_ref}
+    if target_check_in:
+        params["target_check_in"] = target_check_in
+    step_suffix = f"r{state.requote_round}" if state.requote_round > 0 else "r0"
+    call = await registry.execute(
+        "travel.find_alternatives",
+        params,
+        principal=principal,
+        stage="reason",
+        run_id=state.run_id,
+        step_id=deterministic_id("stp", state.run_id, "reason_alts", issue.id, step_suffix),
+        session_id=state.session_id,
+        tools=tools,
+    )
+    state.steps.append(call.step)
+    state.step_counter += 1
+    await persistence.upsert_step(principal, call.step)
+    hooks.emit(state.session_id, StepCompletedEvent(data=call.step))
+    if call.result.ok and isinstance(call.result.data, FindAlternativesOutput):
+        return call.result.data
+    return None
 
-    requested = [o for o in options if o.kind == "cancel" and o.is_requested_action and not o.is_retention_offer]
-    if not requested:
-        raise ProblemError(
-            "policy_violation",
-            detail="Explicit cancellation request must include the requested cancellation option.",
-        )
 
-    primary = sorted(requested, key=lambda o: o.rank)[0]
-    if quote is not None:
-        if primary.charge is None or primary.charge.amount_minor != quote.breakdown.charge.amount_minor:
-            raise ProblemError(
-                "policy_violation",
-                detail="Requested cancellation option charge must match the ledger quote exactly.",
+async def _handle_quote_failure(
+    state: CaseFile,
+    hooks: NodeHooks,
+    *,
+    issue: CaseIssue,
+    ref: str,
+    err_code: str,
+    action_label: str,
+) -> bool:
+    """Record quote failure and return True if the run must immediately return for repeated tool failure."""
+    if err_code not in {"not_found", "validation_failed", "forbidden"}:
+        failures = state.tool_failure_counts.get("transactions.quote_operation", 0) + 1
+        state.tool_failure_counts["transactions.quote_operation"] = failures
+        if failures >= handoff_composer.REPEATED_TOOL_FAILURE_LIMIT:
+            reason = f"Tool transactions.quote_operation failed twice after retries for {ref}."
+            state.handoff_trigger = "repeated_tool_failure"
+            state.handoff_reason = reason
+            state.trigger_by_issue[issue.id] = "repeated_tool_failure"
+            state.handoff_reasons_by_issue[issue.id] = reason
+            state.actionable_issue_id = None
+            state.route = "handoff"
+            await handoff_composer.record_guardrail_step(
+                state,
+                hooks,
+                step_id=deterministic_id("stp", state.run_id, "handoff_trigger", "tool_fail", "quote"),
+                stage="reason",
+                name="handoff_trigger",
+                summary=f"repeated_tool_failure: {reason}",
+                status="error",
             )
-
-    others = [o for o in sorted(options, key=lambda o: o.rank) if o.id != primary.id]
-    ordered = [primary, *others]
-    return [opt.model_copy(update={"rank": idx + 1}) for idx, opt in enumerate(ordered)]
+            return True
+    state.handoff_reasons_by_issue[issue.id] = f"Could not quote {action_label} for {ref}."
+    state.actionable_issue_id = None
+    return False
 
 
 async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
@@ -119,8 +200,8 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
             )
             continue
 
-        # 1. Actionable cancellation -> quote through ledger.
-        if issue.id == state.actionable_issue_id:
+        # 1a. Actionable cancellation -> quote through ledger, generate options, rank, and enforce guardrail.
+        if issue.id == state.actionable_issue_id and issue.explicit_request in ("cancel_booking", "cancel_item"):
             if ref not in state.policies:
                 state.handoff_reasons_by_issue[issue.id] = f"Could not retrieve cancellation policy for {ref}."
                 state.actionable_issue_id = None
@@ -131,12 +212,146 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
                 if state.requote_round == 0
                 else deterministic_id("stp", state.run_id, "reason", issue.id, f"r{state.requote_round}")
             )
+            quote_args: dict[str, object] = {
+                "operation_type": issue.explicit_request,
+                "booking_ref": ref,
+                "session_id": state.session_id,
+            }
+            if state.waiver_outcome == "approved" and state.pending_waiver_ref:
+                quote_args["params"] = {
+                    "waiver_applied": state.pending_waiver_ref,
+                    "conditions_text": (
+                        state.waiver_conditions_text or f"Supplier waiver {state.pending_waiver_ref} approved"
+                    ),
+                }
+            call = await registry.execute(
+                "transactions.quote_operation",
+                quote_args,
+                principal=principal,
+                stage="reason",
+                run_id=state.run_id,
+                step_id=step_id,
+                session_id=state.session_id,
+                tools=tools,
+            )
+            state.steps.append(call.step)
+            state.step_counter += 1
+            await persistence.upsert_step(principal, call.step)
+            hooks.emit(state.session_id, StepCompletedEvent(data=call.step))
+
+            if not call.result.ok or not isinstance(call.result.data, QuoteOperationOutput):
+                err_code = call.result.error.code if call.result.error else "error"
+                if await _handle_quote_failure(
+                    state, hooks, issue=issue, ref=ref, err_code=err_code, action_label="cancellation"
+                ):
+                    return state
+                continue
+
+            quoted = call.result.data
+            quote = quoted.quote
+            op = quoted.operation
+            state.operations = [existing for existing in state.operations if existing.id != op.id] + [op]
+
+            alternatives: FindAlternativesOutput | None = None
+            if quote.breakdown.charge.amount_minor > 0:
+                has_disruption, rebooking_date, _ = reasoner.extract_disruption_evidence(state)
+                if has_disruption:
+                    await _ensure_policy_rule(
+                        state,
+                        hooks,
+                        principal=principal,
+                        tools=tools,
+                        code="waiver.force_majeure.airspace",
+                        issue_id=issue.id,
+                    )
+                    await _ensure_policy_rule(
+                        state,
+                        hooks,
+                        principal=principal,
+                        tools=tools,
+                        code="retention.date_change.same_rate",
+                        issue_id=issue.id,
+                    )
+                if reasoner.retention_date_change_eligible(state) and (has_disruption or rebooking_date is not None):
+                    alternatives = await _fetch_alternatives(
+                        state,
+                        hooks,
+                        principal=principal,
+                        tools=tools,
+                        issue=issue,
+                        booking_ref=ref,
+                        target_check_in=rebooking_date,
+                    )
+
+            candidates = reasoner.generate_cancellation_options(
+                state,
+                issue=issue,
+                booking_ref=ref,
+                quote=quote,
+                alternatives=alternatives,
+            )
+            ranked_options = await reasoner.rank_options_with_model(
+                state,
+                hooks,
+                issue=issue,
+                options=candidates,
+            )
+            if state.budget.exceeded:
+                await handoff_composer.trigger_budget_handoff(state, hooks, stage="reason")
+                return state
+            validated_options = await reasoner.apply_explicit_request_first_guardrail(
+                state,
+                hooks,
+                issue=issue,
+                options=ranked_options,
+                quote=quote,
+            )
+            state.options_by_issue[issue.id] = validated_options
+            for opt in validated_options:
+                await persistence.upsert_option(principal, opt, state.run_id)
+            hooks.emit(state.session_id, OperationUpdatedEvent(data=op))
+            hooks.emit(
+                state.session_id,
+                OptionsPresentedEvent(data=OptionsPresentedData(issue_id=issue.id, options=validated_options)),
+            )
+            continue
+
+        # 1b. Actionable date change -> check alternatives, quote through ledger, emit amend_dates option.
+        if issue.id == state.actionable_issue_id and issue.explicit_request == "change_dates":
+            target_date = issue.entities.dates[0] if issue.entities.dates else None
+            alternatives = await _fetch_alternatives(
+                state,
+                hooks,
+                principal=principal,
+                tools=tools,
+                issue=issue,
+                booking_ref=ref,
+                target_check_in=target_date,
+            )
+            quote_params: dict[str, object] = {}
+            if alternatives is not None and alternatives.date_change is not None and alternatives.date_change.available:
+                dc = alternatives.date_change
+                quote_params["new_check_in"] = dc.new_check_in
+                quote_params["new_check_out"] = dc.new_check_out
+                quote_params["price_difference_minor"] = dc.price_difference.amount_minor
+                quote_params["conditions_text"] = (
+                    f"New check-in {dc.new_check_in} to {dc.new_check_out} ({dc.nights} nights)"
+                )
+            elif target_date:
+                quote_params["new_check_in"] = target_date
+
+            step_id = (
+                deterministic_id("stp", state.run_id, "reason", issue.id)
+                if state.requote_round == 0
+                else deterministic_id("stp", state.run_id, "reason", issue.id, f"r{state.requote_round}")
+            )
             call = await registry.execute(
                 "transactions.quote_operation",
                 {
-                    "operation_type": "cancel_booking",
+                    "operation_type": "change_dates",
                     "booking_ref": ref,
                     "session_id": state.session_id,
+                    "params": quote_params,
                 },
                 principal=principal,
                 stage="reason",
@@ -152,29 +367,10 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
 
             if not call.result.ok or not isinstance(call.result.data, QuoteOperationOutput):
                 err_code = call.result.error.code if call.result.error else "error"
-                if err_code not in {"not_found", "validation_failed", "forbidden"}:
-                    failures = state.tool_failure_counts.get("transactions.quote_operation", 0) + 1
-                    state.tool_failure_counts["transactions.quote_operation"] = failures
-                    if failures >= handoff_composer.REPEATED_TOOL_FAILURE_LIMIT:
-                        reason = f"Tool transactions.quote_operation failed twice after retries for {ref}."
-                        state.handoff_trigger = "repeated_tool_failure"
-                        state.handoff_reason = reason
-                        state.trigger_by_issue[issue.id] = "repeated_tool_failure"
-                        state.handoff_reasons_by_issue[issue.id] = reason
-                        state.actionable_issue_id = None
-                        state.route = "handoff"
-                        await handoff_composer.record_guardrail_step(
-                            state,
-                            hooks,
-                            step_id=deterministic_id("stp", state.run_id, "handoff_trigger", "tool_fail", "quote"),
-                            stage="reason",
-                            name="handoff_trigger",
-                            summary=f"repeated_tool_failure: {reason}",
-                            status="error",
-                        )
-                        return state
-                state.handoff_reasons_by_issue[issue.id] = f"Could not quote cancellation for {ref}."
-                state.actionable_issue_id = None
+                if await _handle_quote_failure(
+                    state, hooks, issue=issue, ref=ref, err_code=err_code, action_label="date change"
+                ):
+                    return state
                 continue
 
             quoted = call.result.data
@@ -182,146 +378,77 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
             op = quoted.operation
             state.operations = [existing for existing in state.operations if existing.id != op.id] + [op]
 
-            option = ResolutionOption(
-                id=deterministic_id("rop", state.run_id, issue.id, "cancel"),
-                issue_id=issue.id,
-                kind="cancel",
-                title=f"Cancel {ref} under policy ({quote.policy_tier_label})",
-                explanation=(
-                    f"Cancels booking {ref} under the {quote.policy_tier_label} tier: "
-                    f"charge {format_inr(quote.breakdown.charge)}, refund {format_inr(quote.breakdown.refund)}."
-                ),
-                quote_id=quote.id,
-                charge=quote.breakdown.charge,
-                is_requested_action=True,
-                is_retention_offer=False,
-                recommended=True,
-                rank=1,
+            options = reasoner.generate_amend_dates_options(
+                state,
+                issue=issue,
+                booking_ref=ref,
+                quote=quote,
+                alternatives=alternatives,
             )
-            validated_options = enforce_requested_cancellation_first(issue, [option], quote=quote)
-            state.options_by_issue[issue.id] = validated_options
-            for opt in validated_options:
+            state.options_by_issue[issue.id] = options
+            for opt in options:
                 await persistence.upsert_option(principal, opt, state.run_id)
             hooks.emit(state.session_id, OperationUpdatedEvent(data=op))
             hooks.emit(
                 state.session_id,
-                OptionsPresentedEvent(data=OptionsPresentedData(issue_id=issue.id, options=validated_options)),
+                OptionsPresentedEvent(data=OptionsPresentedData(issue_id=issue.id, options=options)),
             )
             continue
 
         # 2. Reconfirmation -> emit reconfirm option from supplier reconfirmation result.
         if issue.intent_code == "reconfirmation" and issue.id in state.reconfirm_results:
-            reconf = state.reconfirm_results[issue.id]
-            status = reconf.get("status")
-            conf_no = reconf.get("hotel_confirmation_no")
-            hotel = reconf.get("hotel", "")
-            if status == "confirmed" and conf_no:
-                opt = ResolutionOption(
-                    id=deterministic_id("rop", state.run_id, issue.id, "reconfirm"),
-                    issue_id=issue.id,
-                    kind="reconfirm",
-                    title=f"Confirmed: {ref} ({conf_no})",
-                    explanation=f"Booking {ref} at {hotel} is confirmed with hotel confirmation number {conf_no}.",
-                    is_requested_action=True,
-                    is_retention_offer=False,
-                    recommended=True,
-                    rank=1,
-                )
-                state.options_by_issue[issue.id] = [opt]
-                await persistence.upsert_option(principal, opt, state.run_id)
+            options, handoff_reason = reasoner.generate_reconfirm_options(
+                state,
+                issue=issue,
+                booking_ref=ref,
+            )
+            if options:
+                state.options_by_issue[issue.id] = options
+                for opt in options:
+                    await persistence.upsert_option(principal, opt, state.run_id)
                 hooks.emit(
                     state.session_id,
-                    OptionsPresentedEvent(data=OptionsPresentedData(issue_id=issue.id, options=[opt])),
+                    OptionsPresentedEvent(data=OptionsPresentedData(issue_id=issue.id, options=options)),
                 )
-            else:
-                state.handoff_reasons_by_issue[issue.id] = (
-                    f"Booking {ref} could not be confirmed automatically (status: {status})."
-                )
+            elif handoff_reason:
+                state.handoff_reasons_by_issue[issue.id] = handoff_reason
             continue
 
         # 3. Refund status -> compare against SLA rule & supplier silence threshold.
         if issue.intent_code == "refund_status" and issue.id in state.refund_results:
-            refunds = state.refund_results[issue.id].get("refunds", [])
-            sla_days = int(state.policy_rules.get("refund.sla.days", 7))
-            if not refunds:
-                state.handoff_reasons_by_issue[issue.id] = f"No refund record found for booking {ref}."
-                continue
-
-            rf = refunds[0]
-            rf_ref = str(rf.get("ref", ""))
-            rf_status = str(rf.get("status", "unknown"))
-            age_days = int(rf.get("age_days", 0))
-            raw_amount = rf.get("amount") or {}
-            amount = Money(
-                amount_minor=int(raw_amount.get("amount_minor", 0)),
-                currency=str(raw_amount.get("currency", "INR")),
+            options, handoff_reason, supplier_silent, silent_hours = reasoner.generate_refund_options(
+                state,
+                issue=issue,
+                booking_ref=ref,
+                silence_threshold=silence_threshold,
             )
-            amount_text = format_inr(amount)
-
-            ctx = state.context.get(issue.id)
-            silent_hours = max(
-                (
-                    float(c.get("hours_since_supplier_reply") or 0)
-                    for c in (ctx.side_conversations if ctx else [])
-                    if c.get("status") != "closed"
-                ),
-                default=0.0,
-            )
-            supplier_silent = silent_hours > silence_threshold
-            overdue = rf_status != "settled" and age_days > sla_days
-            needs_handoff = overdue or (rf_status != "settled" and supplier_silent) or rf_status == "failed"
-
-            opt = ResolutionOption(
-                id=deterministic_id("rop", state.run_id, issue.id, "refund_chase"),
-                issue_id=issue.id,
-                kind="refund_chase",
-                title=f"Refund {rf_ref}: {rf_status} ({age_days} days)",
-                explanation=(
-                    f"Refund {rf_ref} for {ref} ({amount_text}) is {rf_status} at {age_days} days "
-                    f"against the {sla_days}-day SLA."
-                ),
-                is_requested_action=True,
-                is_retention_offer=False,
-                recommended=True,
-                rank=1,
-            )
-            state.options_by_issue[issue.id] = [opt]
-            await persistence.upsert_option(principal, opt, state.run_id)
-            hooks.emit(
-                state.session_id,
-                OptionsPresentedEvent(data=OptionsPresentedData(issue_id=issue.id, options=[opt])),
-            )
-
-            if needs_handoff:
-                reasons: list[str] = []
-                if overdue:
-                    reasons.append(f"exceeding the {sla_days}-day SLA")
-                if supplier_silent:
-                    reasons.append(
-                        f"supplier unresponsive for {silent_hours:g} hours (threshold: {silence_threshold:g} hours)"
-                    )
-                    state.trigger_by_issue[issue.id] = "supplier_silence"
-                    await handoff_composer.record_guardrail_step(
-                        state,
-                        hooks,
-                        step_id=deterministic_id("stp", state.run_id, "handoff_trigger", "silence", issue.id),
-                        stage="reason",
-                        name="handoff_trigger",
-                        summary=(
-                            f"supplier_silence: {ref} supplier unresponsive for {silent_hours:g}h "
-                            f"(threshold {silence_threshold:g}h)"
-                        ),
-                        status="error",
-                    )
-                if rf_status == "failed":
-                    reasons.append("refund failed")
-                reason_suffix = ", ".join(reasons)
-                state.handoff_reasons_by_issue[issue.id] = (
-                    f"Refund {rf_ref} ({amount_text}) is {rf_status} for {age_days} days ({reason_suffix})."
+            if options:
+                state.options_by_issue[issue.id] = options
+                for opt in options:
+                    await persistence.upsert_option(principal, opt, state.run_id)
+                hooks.emit(
+                    state.session_id,
+                    OptionsPresentedEvent(data=OptionsPresentedData(issue_id=issue.id, options=options)),
                 )
+            if supplier_silent and handoff_reason:
+                state.trigger_by_issue[issue.id] = "supplier_silence"
+                await handoff_composer.record_guardrail_step(
+                    state,
+                    hooks,
+                    step_id=deterministic_id("stp", state.run_id, "handoff_trigger", "silence", issue.id),
+                    stage="reason",
+                    name="handoff_trigger",
+                    summary=(
+                        f"supplier_silence: {ref} supplier unresponsive for {silent_hours:g}h "
+                        f"(threshold {silence_threshold:g}h)"
+                    ),
+                    status="error",
+                )
+            if handoff_reason:
+                state.handoff_reasons_by_issue[issue.id] = handoff_reason
             continue
 
-        # 4. Any other planned intent (amendment_dates, special_assistance, etc.) routes to handoff.
+        # 4. Any other planned intent (special_assistance, etc.) routes to handoff.
         if issue.id not in state.handoff_reasons_by_issue:
             label = issue.intent_code.replace("_", " ")
             state.handoff_reasons_by_issue[issue.id] = (

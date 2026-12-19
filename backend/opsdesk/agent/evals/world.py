@@ -4,8 +4,14 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from opsdesk.agent.evals.scenario import BookingFixture, RefundFixture, World
-from opsdesk.agent.standins import BookingSnapshot, PolicyTierSnapshot, RefundSnapshot, standin_store
+from opsdesk.agent.evals.scenario import BookingFixture, FlightFixture, RefundFixture, World
+from opsdesk.agent.standins import (
+    BookingSnapshot,
+    FlightStatusSnapshot,
+    PolicyTierSnapshot,
+    RefundSnapshot,
+    standin_store,
+)
 from opsdesk.ai.public import clear_failed_purposes, fail_purposes
 from opsdesk.core.money import Money
 from opsdesk.core.time import now
@@ -85,8 +91,20 @@ def _to_refund_snapshot(refund: RefundFixture, agency_id: str) -> RefundSnapshot
     )
 
 
+def _to_flight_snapshot(flight: FlightFixture) -> FlightStatusSnapshot:
+    flight_date = (now() + timedelta(days=flight.date_offset_days)).date().isoformat()
+    return FlightStatusSnapshot(
+        carrier=flight.carrier.strip().upper(),
+        number=flight.number.strip(),
+        date=flight_date,
+        status=flight.status,
+        reason=flight.reason,
+        rebooking_options=[],
+    )
+
+
 class StandinWorld:
-    """Applies booking, refund, and model-failure overrides to the stand-in store and AI gateway."""
+    """Applies booking, refund, flight, and model-failure overrides to the stand-in store and AI gateway."""
 
     async def apply(self, world: World) -> list[str]:
         clear_failed_purposes()
@@ -99,16 +117,19 @@ class StandinWorld:
             agency_id = linked.agency_id if linked is not None else "agy_mns"
             store.add_refund(_to_refund_snapshot(refund, agency_id))
 
+        for flight in world.flights:
+            store.add_flight(_to_flight_snapshot(flight))
+
+        if world.supplier_behaviour:
+            for supplier_id, mode in world.supplier_behaviour.items():
+                store.set_supplier_behaviour(supplier_id, mode)
+
         if world.model_failures:
             fail_purposes(world.model_failures)
 
         warnings: list[str] = []
-        if world.flights:
-            warnings.append(f"StandinWorld: {len(world.flights)} flight override(s) not yet wired")
         if world.documents:
             warnings.append(f"StandinWorld: {len(world.documents)} document override(s) not yet wired")
-        if world.supplier_behaviour:
-            warnings.append(f"StandinWorld: supplier_behaviour={list(world.supplier_behaviour)} not yet wired")
         return warnings
 
     async def advance(self, hours: float) -> list[str]:

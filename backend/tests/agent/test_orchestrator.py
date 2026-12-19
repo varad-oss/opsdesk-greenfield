@@ -82,10 +82,15 @@ async def test_thin_slice_end_to_end_cancellation(api: httpx.AsyncClient) -> Non
     assert view["issues"][0]["explicit_request"] == "cancel_booking"
 
     options = sorted(view["options"], key=lambda o: o["rank"])
-    assert len(options) == 1
+    assert len(options) == 3
     assert options[0]["kind"] == "cancel"
     assert options[0]["is_requested_action"] is True
+    assert options[0]["is_retention_offer"] is False
     assert options[0]["charge"] == {"amount_minor": 1_840_000, "currency": "INR"}
+    assert [o["kind"] for o in options] == ["cancel", "waiver_then_cancel", "amend_dates"]
+    assert options[1]["recommended"] is True
+    assert options[1]["charge"] == {"amount_minor": 0, "currency": "INR"}
+    assert options[2]["is_retention_offer"] is True
 
     assert len(view["consent_requests"]) == 1
     cr = view["consent_requests"][0]

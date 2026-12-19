@@ -1,219 +1,143 @@
-"""Investigate stage: execute instantiated PlanSteps in dependency order and record sourced Findings."""
+"""Investigate stage: run parallel read-only specialist investigators in DAG waves with caps and conflict detection."""
 
 from __future__ import annotations
 
+import asyncio
+from collections import OrderedDict
 from typing import Any
 
-from opsdesk.agent import handoff_composer, persistence, registry
+from opsdesk.agent import handoff_composer, investigators, persistence
 from opsdesk.agent.casefile import CaseFile, IssueContext, PlanStep
 from opsdesk.agent.events import FindingAddedEvent, StageChangedData, StageChangedEvent, StepCompletedEvent
-from opsdesk.agent.nodes import NodeHooks, deterministic_id, format_inr
-from opsdesk.agent.schemas import Finding
+from opsdesk.agent.investigators import (
+    INVESTIGATORS,
+    InvestigatorName,
+    InvestigatorRunResult,
+    StepOutcome,
+    detect_and_link_conflicts,
+    investigator_for_step,
+    run_investigator,
+    synthesize_travel_condition_steps,
+)
+from opsdesk.agent.nodes import NodeHooks, deterministic_id
+from opsdesk.agent.schemas import AgentStep
 from opsdesk.agent.standins import (
+    AdvisoriesOutput,
     BookingSnapshot,
     CancellationPolicyOutput,
-    PaymentsOutput,
+    FlightStatusSnapshot,
+    KbSearchOutput,
     PolicyRuleSnapshot,
     ReconfirmBookingOutput,
     RefundsOutput,
     SideConversationsOutput,
     tools_for_runtime,
 )
-from opsdesk.core.money import Money
-from opsdesk.core.types import SourceRef
-
-_AUTHORITY_RANK: dict[str, int] = {
-    "opsdesk_ledger": 1,
-    "booking_system": 2,
-    "supplier_system": 3,
-    "flight_status": 4,
-    "official_advisory": 5,
-    "policy_kb": 6,
-    "case_history": 7,
-    "uploaded_document": 8,
-    "agency_statement": 9,
-    "web": 10,
-}
+from opsdesk.core.time import now
 
 
-def _rank_for(source: SourceRef) -> int:
-    return _AUTHORITY_RANK.get(source.kind, 6)
-
-
-def _record_finding_from_step(
-    state: CaseFile,
-    step: PlanStep,
-    data: Any,
-    sources: list[SourceRef],
-    as_of: Any,
-) -> Finding | None:
+def _apply_data_to_state(state: CaseFile, step: PlanStep, data: Any) -> None:
+    """Fold a read-only tool result into structured CaseFile caches."""
     issue_id = step.issue_id
     booking_ref = state.booking_ref_by_issue.get(issue_id, "")
 
     if isinstance(data, CancellationPolicyOutput):
         state.policies[data.booking_ref] = data
-        source = (
-            sources[0]
-            if sources
-            else SourceRef(
-                kind="booking_system",
-                ref=data.booking_ref,
-                label=f"Cancellation policy for {data.booking_ref}",
-                as_of=as_of,
-            )
-        )
-        return Finding(
-            id=deterministic_id("fnd", state.run_id, issue_id, step.step_key),
-            issue_id=issue_id,
-            claim=(
-                f"Booking {data.booking_ref} is in the '{data.current_tier.label}' cancellation tier "
-                f"(charge {format_inr(data.current_tier.charge)})."
-            ),
-            data={
-                "booking_ref": data.booking_ref,
-                "policy_version": data.policy_version,
-                "current_tier": data.current_tier.label,
-                "charge": data.current_tier.charge.model_dump(),
-                "hours_until_check_in": data.hours_until_check_in,
-                "lcd": data.lcd.isoformat(),
-            },
-            source=source,
-            authority_rank=_rank_for(source),
-            confidence=1.0,
-        )
-
-    if isinstance(data, PaymentsOutput):
-        payments = data.payments
-        source = (
-            sources[0]
-            if sources
-            else SourceRef(kind="booking_system", ref=booking_ref, label=f"Payments for {booking_ref}", as_of=as_of)
-        )
-        total_minor = sum(p.amount.amount_minor for p in payments)
-        return Finding(
-            id=deterministic_id("fnd", state.run_id, issue_id, step.step_key),
-            issue_id=issue_id,
-            claim=(
-                f"Booking {booking_ref} has {len(payments)} payment record(s) "
-                f"totalling {format_inr(Money(amount_minor=total_minor))}."
-            ),
-            data={"payments": [p.model_dump(mode="json") for p in payments]},
-            source=source,
-            authority_rank=_rank_for(source),
-            confidence=1.0,
-        )
-
-    if isinstance(data, RefundsOutput):
-        refunds = data.refunds
+    elif isinstance(data, RefundsOutput):
         state.refund_results[issue_id] = {
             "booking_ref": booking_ref,
-            "refunds": [r.model_dump(mode="json") for r in refunds],
+            "refunds": [r.model_dump(mode="json") for r in data.refunds],
         }
-        source = (
-            sources[0]
-            if sources
-            else SourceRef(kind="booking_system", ref=booking_ref, label=f"Refunds for {booking_ref}", as_of=as_of)
-        )
-        if refunds:
-            rf = refunds[0]
-            claim = (
-                f"Refund {rf.ref} for {rf.booking_ref} ({format_inr(rf.amount)}) is {rf.status} "
-                f"({rf.age_days} days since initiation)."
-            )
-        else:
-            claim = f"No refund record found for booking {booking_ref}."
-        return Finding(
-            id=deterministic_id("fnd", state.run_id, issue_id, step.step_key),
-            issue_id=issue_id,
-            claim=claim,
-            data={"booking_ref": booking_ref, "refunds": [r.model_dump(mode="json") for r in refunds]},
-            source=source,
-            authority_rank=_rank_for(source),
-            confidence=1.0,
-        )
-
-    if isinstance(data, PolicyRuleSnapshot):
+    elif isinstance(data, PolicyRuleSnapshot):
         state.policy_rules[data.code] = data.value
-        source = (
-            sources[0]
-            if sources
-            else SourceRef(kind="policy_kb", ref=data.code, label=f"Policy rule {data.code}", as_of=as_of)
-        )
-        return Finding(
-            id=deterministic_id("fnd", state.run_id, issue_id, step.step_key),
-            issue_id=issue_id,
-            claim=f"Policy rule {data.code} = {data.value}: {data.summary}",
-            data={"code": data.code, "value": data.value, "version": data.version},
-            source=source,
-            authority_rank=_rank_for(source),
-            confidence=1.0,
-        )
-
-    if isinstance(data, SideConversationsOutput):
+    elif isinstance(data, SideConversationsOutput):
         convs = [c.model_dump(mode="json") for c in data.conversations]
         ctx = state.context.setdefault(issue_id, IssueContext())
         ctx.side_conversations = convs
-        source = (
-            sources[0]
-            if sources
-            else SourceRef(
-                kind="supplier_system",
-                ref=booking_ref,
-                label=f"Side conversations for {booking_ref}",
-                as_of=as_of,
-            )
-        )
-        return Finding(
-            id=deterministic_id("fnd", state.run_id, issue_id, step.step_key),
-            issue_id=issue_id,
-            claim=f"Found {len(convs)} supplier side conversation(s) for {booking_ref}.",
-            data={"booking_ref": booking_ref, "conversations": convs},
-            source=source,
-            authority_rank=_rank_for(source),
-            confidence=1.0,
-        )
-
-    if isinstance(data, ReconfirmBookingOutput):
+    elif isinstance(data, ReconfirmBookingOutput):
         state.reconfirm_results[issue_id] = data.model_dump(mode="json")
-        source = (
-            sources[0]
-            if sources
-            else SourceRef(
-                kind="supplier_system",
-                ref=data.hotel_confirmation_no or data.booking_ref,
-                label=f"Reconfirmation for {data.booking_ref}",
-                as_of=as_of,
-            )
-        )
-        conf_note = f" (hotel confirmation {data.hotel_confirmation_no})" if data.hotel_confirmation_no else ""
-        return Finding(
-            id=deterministic_id("fnd", state.run_id, issue_id, step.step_key),
-            issue_id=issue_id,
-            claim=f"Booking {data.booking_ref} at {data.hotel} is {data.status}{conf_note}.",
-            data=data.model_dump(mode="json"),
-            source=source,
-            authority_rank=_rank_for(source),
-            confidence=1.0,
-        )
-
-    if isinstance(data, BookingSnapshot):
+    elif isinstance(data, BookingSnapshot):
         state.bookings[data.ref] = data
-        source = (
-            sources[0]
-            if sources
-            else SourceRef(kind="booking_system", ref=data.ref, label=f"Booking {data.ref}", as_of=as_of)
-        )
-        return Finding(
-            id=deterministic_id("fnd", state.run_id, issue_id, step.step_key),
-            issue_id=issue_id,
-            claim=f"Booking {data.ref} ({data.hotel}, {data.city}) status is {data.status}.",
-            data={"booking_ref": data.ref, "hotel": data.hotel, "city": data.city, "status": data.status},
-            source=source,
-            authority_rank=_rank_for(source),
-            confidence=1.0,
-        )
+    elif isinstance(data, FlightStatusSnapshot):
+        flight_key = f"{data.carrier.upper()} {data.number}"
+        state.flight_statuses[flight_key] = data.model_dump(mode="json")
+    elif isinstance(data, AdvisoriesOutput):
+        existing_ids = {a.get("id") for a in state.advisories}
+        for adv in data.advisories:
+            if adv.id not in existing_ids:
+                state.advisories.append(adv.model_dump(mode="json"))
+                existing_ids.add(adv.id)
+    elif isinstance(data, KbSearchOutput):
+        state.kb_hits[issue_id] = [h.model_dump(mode="json") for h in data.hits]
 
-    return None
+
+async def _record_step(state: CaseFile, hooks: NodeHooks, step: AgentStep) -> None:
+    principal = state.principal.to_principal()
+    for idx, existing in enumerate(state.steps):
+        if existing.id == step.id:
+            state.steps[idx] = step
+            break
+    else:
+        state.steps.append(step)
+        state.step_counter += 1
+    await persistence.upsert_step(principal, step)
+    hooks.emit(state.session_id, StepCompletedEvent(data=step))
+
+
+async def _merge_outcome(
+    state: CaseFile,
+    hooks: NodeHooks,
+    outcome: StepOutcome,
+) -> bool:
+    """Apply one specialist step outcome to state & DB. Returns True if repeated-failure handoff triggered."""
+    principal = state.principal.to_principal()
+    step = outcome.step
+
+    if outcome.agent_step is not None:
+        await _record_step(state, hooks, outcome.agent_step)
+
+    step.status = outcome.status
+    if outcome.reason:
+        step.reason = outcome.reason
+
+    if outcome.status == "done" and outcome.data is not None:
+        _apply_data_to_state(state, step, outcome.data)
+        if outcome.finding is not None:
+            if all(f.id != outcome.finding.id for f in state.findings):
+                state.findings.append(outcome.finding)
+            await persistence.upsert_finding(principal, outcome.finding, state.run_id)
+            hooks.emit(state.session_id, FindingAddedEvent(data=outcome.finding))
+        return False
+
+    if outcome.status == "failed":
+        err_code = outcome.error_code or "error"
+        detail = outcome.reason or f"Tool {step.tool} failed."
+        if err_code not in {"not_found", "validation_failed", "forbidden", "policy_violation", "timeout"}:
+            failures = state.tool_failure_counts.get(step.tool, 0) + 1
+            state.tool_failure_counts[step.tool] = failures
+            if failures >= handoff_composer.REPEATED_TOOL_FAILURE_LIMIT:
+                reason = (
+                    f"Tool {step.tool} failed twice after retries ({detail}); handing off to an operations specialist."
+                )
+                state.handoff_trigger = "repeated_tool_failure"
+                state.handoff_reason = reason
+                state.trigger_by_issue[step.issue_id] = "repeated_tool_failure"
+                state.handoff_reasons_by_issue[step.issue_id] = reason
+                state.route = "handoff"
+                await handoff_composer.record_guardrail_step(
+                    state,
+                    hooks,
+                    step_id=deterministic_id("stp", state.run_id, "handoff_trigger", "tool_fail", step.tool),
+                    stage="investigate",
+                    name="handoff_trigger",
+                    summary=f"repeated_tool_failure: {reason}",
+                    status="error",
+                )
+                return True
+        if not step.optional and step.issue_id not in state.handoff_reasons_by_issue:
+            state.handoff_reasons_by_issue[step.issue_id] = detail
+
+    return False
 
 
 async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
@@ -224,8 +148,16 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
     if await handoff_composer.check_wall_clock(state, hooks, stage="investigate"):
         return state
 
+    # Synthesize optional travel_conditions steps (flight status & advisories) without altering playbooks.
+    extra_steps = synthesize_travel_condition_steps(state)
+    if extra_steps:
+        state.plan.extend(extra_steps)
+
     tools = tools_for_runtime()
     step_by_id = {s.id: s for s in state.plan}
+    intent_by_issue = {issue.id: issue.intent_code for issue in state.issues}
+    calls_used_by_specialist: dict[tuple[str, InvestigatorName], int] = {}
+    cap_reported_by_specialist: set[tuple[str, InvestigatorName]] = set()
 
     while True:
         if await handoff_composer.check_wall_clock(state, hooks, stage="investigate"):
@@ -253,69 +185,79 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
                 break
             continue
 
+        # Group ready steps by (issue_id, investigator) and dispatch all specialists concurrently.
+        groups: OrderedDict[tuple[str, InvestigatorName], list[PlanStep]] = OrderedDict()
         for step in ready:
-            if await handoff_composer.check_wall_clock(state, hooks, stage="investigate"):
-                return state
+            inv_name = investigator_for_step(step, intent_by_issue.get(step.issue_id))
+            step.investigator = inv_name
+            groups.setdefault((step.issue_id, inv_name), []).append(step)
 
-            call = await registry.execute(
-                step.tool,
-                step.args,
+        coros = [
+            run_investigator(
+                INVESTIGATORS[inv_name],
+                group_steps,
+                issue_id=issue_id,
+                booking_ref=state.booking_ref_by_issue.get(issue_id, ""),
                 principal=principal,
-                stage="investigate",
                 run_id=state.run_id,
-                step_id=deterministic_id("stp", state.run_id, "investigate", step.id),
                 session_id=state.session_id,
                 tools=tools,
+                prior_calls=calls_used_by_specialist.get((issue_id, inv_name), 0),
+                cap_already_reported=(issue_id, inv_name) in cap_reported_by_specialist,
+                max_calls=investigators.MAX_TOOL_CALLS_PER_INVESTIGATOR,
+                timeout_s=investigators.INVESTIGATOR_TIMEOUT_S,
             )
-            state.steps.append(call.step)
-            state.step_counter += 1
-            await persistence.upsert_step(principal, call.step)
-            hooks.emit(state.session_id, StepCompletedEvent(data=call.step))
+            for (issue_id, inv_name), group_steps in groups.items()
+        ]
+        wave_results: list[InvestigatorRunResult] = list(await asyncio.gather(*coros))
 
-            if call.result.ok and call.result.data is not None:
-                step.status = "done"
-                finding = _record_finding_from_step(
-                    state,
-                    step,
-                    call.result.data,
-                    call.result.sources,
-                    call.result.as_of,
-                )
-                if finding is not None:
-                    if all(f.id != finding.id for f in state.findings):
-                        state.findings.append(finding)
-                    await persistence.upsert_finding(principal, finding, state.run_id)
-                    hooks.emit(state.session_id, FindingAddedEvent(data=finding))
-            else:
-                step.status = "failed"
-                err_code = call.result.error.code if call.result.error else "error"
-                detail = call.result.error.detail if call.result.error else f"Tool {step.tool} failed."
-                step.reason = detail
-                if err_code not in {"not_found", "validation_failed", "forbidden"}:
-                    failures = state.tool_failure_counts.get(step.tool, 0) + 1
-                    state.tool_failure_counts[step.tool] = failures
-                    if failures >= handoff_composer.REPEATED_TOOL_FAILURE_LIMIT:
-                        reason = (
-                            f"Tool {step.tool} failed twice after retries ({detail}); "
-                            "handing off to an operations specialist."
-                        )
-                        state.handoff_trigger = "repeated_tool_failure"
-                        state.handoff_reason = reason
-                        state.trigger_by_issue[step.issue_id] = "repeated_tool_failure"
-                        state.handoff_reasons_by_issue[step.issue_id] = reason
-                        state.route = "handoff"
-                        await handoff_composer.record_guardrail_step(
-                            state,
-                            hooks,
-                            step_id=deterministic_id("stp", state.run_id, "handoff_trigger", "tool_fail", step.tool),
-                            stage="investigate",
-                            name="handoff_trigger",
-                            summary=f"repeated_tool_failure: {reason}",
-                            status="error",
-                        )
-                        return state
-                if not step.optional and step.issue_id not in state.handoff_reasons_by_issue:
-                    state.handoff_reasons_by_issue[step.issue_id] = detail
+        # Deterministically merge wave outputs in dispatch order.
+        for inv_result in wave_results:
+            spec_key = (inv_result.issue_id, inv_result.investigator)
+            calls_used_by_specialist[spec_key] = inv_result.calls_used
+            if inv_result.cap_reached:
+                cap_reported_by_specialist.add(spec_key)
+            for outcome in inv_result.outcomes:
+                if await _merge_outcome(state, hooks, outcome):
+                    return state
+            for guard_step in inv_result.guardrail_steps:
+                await _record_step(state, hooks, guard_step)
+
+    # Detect conflicts across findings on the same issue; never silently resolve them.
+    prior_links = {f.id: list(f.conflicts_with or []) for f in state.findings}
+    conflicts = detect_and_link_conflicts(state.findings)
+    if conflicts:
+        state.conflicts = [c.model_dump(mode="json") for c in conflicts]
+        finding_by_id = {f.id: f for f in state.findings}
+        for finding in state.findings:
+            if list(finding.conflicts_with or []) != prior_links.get(finding.id, []):
+                await persistence.upsert_finding(principal, finding, state.run_id)
+
+        conflict_sources = []
+        seen_source_refs: set[tuple[str, str]] = set()
+        for conflict in conflicts:
+            for fid in (conflict.winning_finding_id, conflict.conflicting_finding_id):
+                fnd = finding_by_id.get(fid)
+                if fnd is not None:
+                    src_key = (fnd.source.kind, fnd.source.ref)
+                    if src_key not in seen_source_refs:
+                        seen_source_refs.add(src_key)
+                        conflict_sources.append(fnd.source)
+
+        decision_summary = "; ".join(c.summary for c in conflicts)
+        decision_step = AgentStep(
+            id=deterministic_id("stp", state.run_id, "investigate", "conflict_resolution"),
+            run_id=state.run_id,
+            stage="investigate",
+            kind="decision",
+            name="conflict_resolution",
+            summary=decision_summary[:400],
+            status="ok",
+            latency_ms=0,
+            sources=conflict_sources,
+            at=now(),
+        )
+        await _record_step(state, hooks, decision_step)
 
     if state.budget.exceeded:
         await handoff_composer.trigger_budget_handoff(state, hooks, stage="investigate")

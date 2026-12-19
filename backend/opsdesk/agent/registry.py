@@ -38,7 +38,7 @@ STAGE_SIDE_EFFECTS: dict[Stage, frozenset[SideEffect]] = {
     "analyse_documents": frozenset({"read", "compute"}),
     "reason": frozenset({"read", "compute", "propose"}),
     "converse": frozenset({"read", "propose", "communicate", "write"}),
-    "execute": frozenset({"read", "write", "transact"}),
+    "execute": frozenset({"read", "write", "communicate", "transact"}),
     "verify": frozenset({"read"}),
     "handoff": frozenset({"read", "write", "communicate"}),
     "done": frozenset(),

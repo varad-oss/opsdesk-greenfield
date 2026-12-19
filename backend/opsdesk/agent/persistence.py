@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal, cast
 
@@ -221,7 +222,13 @@ async def upsert_issue(principal: Principal, issue: CaseIssue) -> None:
 async def upsert_finding(principal: Principal, finding: Finding, run_id: str) -> None:
     with tenancy.use(principal):
         async with db.session() as dbs:
-            if await dbs.get(FindingRow, finding.id) is not None:
+            row = await dbs.get(FindingRow, finding.id)
+            conflicts = list(finding.conflicts_with) if finding.conflicts_with is not None else None
+            if row is not None:
+                row.claim = finding.claim
+                row.data = dict(finding.data)
+                row.confidence = finding.confidence
+                row.conflicts_with = conflicts
                 return
             dbs.add(
                 FindingRow(
@@ -234,7 +241,7 @@ async def upsert_finding(principal: Principal, finding: Finding, run_id: str) ->
                     source=finding.source.model_dump(mode="json"),
                     authority_rank=finding.authority_rank,
                     confidence=finding.confidence,
-                    conflicts_with=list(finding.conflicts_with) if finding.conflicts_with is not None else None,
+                    conflicts_with=conflicts,
                 )
             )
 
@@ -375,6 +382,42 @@ async def resolve_wait(principal: Principal, correlation_key: str, resolved_at: 
             )
             for row in rows:
                 row.resolved_at = at
+
+
+@dataclass(frozen=True)
+class WaitingRunRecord:
+    run_id: str
+    session_id: str
+    agency_id: str
+    user_id: str | None
+    waiting_for: str
+    correlation_key: str
+
+
+async def find_waiting_runs(principal: Principal, correlation_key: str) -> list[WaitingRunRecord]:
+    with tenancy.use(principal):
+        async with db.session() as dbs:
+            stmt = (
+                select(WaitRow, RunRow, SessionRow)
+                .join(RunRow, WaitRow.run_id == RunRow.id)
+                .join(SessionRow, RunRow.session_id == SessionRow.id)
+                .where(
+                    WaitRow.correlation_key == correlation_key,
+                    WaitRow.resolved_at.is_(None),
+                )
+            )
+            rows = (await dbs.execute(stmt)).all()
+            return [
+                WaitingRunRecord(
+                    run_id=wait_row.run_id,
+                    session_id=session_row.id,
+                    agency_id=session_row.agency_id,
+                    user_id=session_row.user_id,
+                    waiting_for=wait_row.waiting_for,
+                    correlation_key=wait_row.correlation_key,
+                )
+                for wait_row, _run_row, session_row in rows
+            ]
 
 
 async def load_session_view(principal: Principal, session_id: str) -> AssistSessionView | None:

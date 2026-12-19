@@ -38,6 +38,10 @@ ReplyKind = Literal[
     "requote",
     "cancelled_verified",
     "declined",
+    "waiver_requested",
+    "waiver_declined",
+    "approval_waiting",
+    "approval_rejected",
     "refund_status",
     "reconfirmation",
     "clarify",
@@ -91,18 +95,40 @@ def _render_consent_ask(state: CaseFile, part: ReplyPart, *, numbered: bool) -> 
     extra_cond = (quote.conditions_text or "").strip()
     cond_suffix = f" Conditions: {extra_cond}" if extra_cond and not extra_cond.startswith("Policy tier:") else ""
 
+    if op is not None and op.type == "change_dates":
+        if numbered:
+            ordinal = _issue_ordinal(state, part)
+            return (
+                f"{ordinal}. Booking {ref} ({booking.hotel}, {booking.city}; "
+                f"travellers: {travellers}): date change ({quote.policy_tier_label}) — "
+                f"charge {charge_text}.{cond_suffix} "
+                "Please review and approve or decline the consent card to proceed."
+            )
+        return (
+            f"Booking {ref} ({booking.hotel}, {booking.city}; travellers: {travellers}) "
+            f"can be amended under '{quote.policy_tier_label}' with a charge of {charge_text}.{cond_suffix} "
+            "Please review and approve or decline the consent card to proceed."
+        )
+
+    alt_suffix = ""
+    if issue is not None:
+        other_opts = [o for o in state.options_by_issue.get(issue.id, []) if o.rank > 1]
+        if other_opts:
+            alt_titles = "; ".join(o.title for o in other_opts)
+            alt_suffix = f" Other options available: {alt_titles}."
+
     if numbered:
         ordinal = _issue_ordinal(state, part)
         return (
             f"{ordinal}. Booking {ref} ({booking.hotel}, {booking.city}; "
             f"travellers: {travellers}): '{quote.policy_tier_label}' cancellation tier — "
-            f"charge {charge_text}, refund {refund_text}.{cond_suffix} "
+            f"charge {charge_text}, refund {refund_text}.{cond_suffix}{alt_suffix} "
             "Please review and approve or decline the consent card to proceed."
         )
     return (
         f"Booking {ref} ({booking.hotel}, {booking.city}; travellers: {travellers}) is in the "
         f"'{quote.policy_tier_label}' cancellation tier. "
-        f"Cancelling now incurs a charge of {charge_text} and refunds {refund_text}.{cond_suffix} "
+        f"Cancelling now incurs a charge of {charge_text} and refunds {refund_text}.{cond_suffix}{alt_suffix} "
         "Please review and approve or decline the consent card to proceed."
     )
 
@@ -111,27 +137,52 @@ def _render_requote(state: CaseFile, part: ReplyPart) -> str:
     ref = str(part.data.get("booking_ref") or state.actionable_booking_ref() or "")
     booking = state.bookings.get(ref)
     op = state.operations[-1] if state.operations else None
+    is_date_change = op is not None and op.type == "change_dates"
+    op_noun = "date change" if is_date_change else "cancellation"
     if booking is None or op is None:
-        return "A fresh cancellation quote has been prepared. Please review the updated consent card to proceed."
+        return f"A fresh {op_noun} quote has been prepared. Please review the updated consent card to proceed."
 
     prior_quote = state.prior_quote
     new_quote = op.quote
     requote_reason = str(part.data.get("requote_reason") or state.requote_reason or "")
     new_charge = format_inr(new_quote.breakdown.charge)
     new_refund = format_inr(new_quote.breakdown.refund)
+    refund_part = "" if is_date_change else f" (refund {new_refund})"
+
+    if requote_reason == "waiver_declined":
+        return (
+            f"The supplier declined the waiver request for booking {ref} ({booking.hotel}, {booking.city}), "
+            "so the fee-waived cancellation option is not available. No cancellation has been executed yet. "
+            f"The standard '{new_quote.policy_tier_label}' cancellation quote is {new_charge}{refund_part}. "
+            "Please review and approve or decline the updated consent card if you would like to proceed."
+        )
+
+    if requote_reason == "max_charge_exceeded":
+        return (
+            f"The current {op_noun} charge of {new_charge}{refund_part} for booking {ref} "
+            f"({booking.hotel}, {booking.city}) exceeds your maximum charge condition, so no {op_noun} "
+            "has been executed yet. Please review and approve or decline the updated consent card if you "
+            "would like to proceed at this charge."
+        )
 
     if prior_quote is not None:
         old_charge = format_inr(prior_quote.breakdown.charge)
         if requote_reason == "tier_crossed":
             why = f"the policy tier crossed from '{prior_quote.policy_tier_label}' to '{new_quote.policy_tier_label}'"
-        elif requote_reason == "waiver_decided":
-            why = "the supplier waiver decision updated the applicable charge"
+        elif requote_reason in ("waiver_decided", "waiver_approved"):
+            why = "the supplier approved the waiver request"
         else:
             why = "the previous quote expired"
         return (
-            f"The previous cancellation quote for booking {ref} ({booking.hotel}, {booking.city}) is no longer valid "
-            f"because {why}. The cancellation charge changed from {old_charge} to {new_charge} "
-            f"(refund {new_refund}). No cancellation has been executed yet. "
+            f"The previous {op_noun} quote for booking {ref} ({booking.hotel}, {booking.city}) is no longer valid "
+            f"because {why}. The {op_noun} charge changed from {old_charge} to {new_charge}"
+            f"{refund_part}. No {op_noun} has been executed yet. "
+            "Please review and approve or decline the updated consent card to proceed."
+        )
+    if is_date_change:
+        return (
+            f"A fresh date change quote has been prepared for booking {ref} ({booking.hotel}, {booking.city}) "
+            f"({new_quote.policy_tier_label}): charge {new_charge}. "
             "Please review and approve or decline the updated consent card to proceed."
         )
     return (
@@ -154,6 +205,11 @@ def _render_cancelled_verified(state: CaseFile, part: ReplyPart) -> str:
     refund_ref = f" (refund reference {op.refund_ref})" if op.refund_ref else ""
     ext_ref = op.external_ref or ""
     ext_part = f" Supplier confirmation: {ext_ref}." if ext_ref else ""
+    if op.type == "change_dates":
+        return (
+            f"Date change for booking {ref}{hotel_part} is confirmed and verified (completed).{ext_part} "
+            f"Amendment charge: {charge_text}."
+        )
     return (
         f"Booking {ref}{hotel_part} is cancelled and verified (completed).{ext_part} "
         f"Cancellation charge: {charge_text}; refund due: {refund_text}{refund_ref}."
@@ -165,7 +221,47 @@ def _render_declined(state: CaseFile, part: ReplyPart) -> str:
     ref = str(part.data.get("booking_ref") or (op.booking_ref if op else ""))
     booking = state.bookings.get(ref)
     hotel = f" ({booking.hotel})" if booking else ""
-    return f"Understood — no changes were made to booking {ref}{hotel}. The cancellation request has been withdrawn."
+    req_label = "date change" if (op is not None and op.type == "change_dates") else "cancellation"
+    return f"Understood — no changes were made to booking {ref}{hotel}. The {req_label} request has been withdrawn."
+
+
+def _render_waiver_requested(state: CaseFile, part: ReplyPart) -> str:
+    ref = str(part.data.get("booking_ref") or state.actionable_booking_ref() or "")
+    booking = state.bookings.get(ref)
+    hotel_part = f" ({booking.hotel}, {booking.city})" if booking else ""
+    waiver_ref = str(part.data.get("waiver_ref") or state.pending_waiver_ref or "").strip()
+    ref_suffix = f" ({waiver_ref})" if waiver_ref else ""
+    return (
+        f"I have submitted a force-majeure waiver request{ref_suffix} to the supplier for booking {ref}{hotel_part}. "
+        "No cancellation has been executed yet; I will update you and proceed as soon as the supplier responds."
+    )
+
+
+def _render_waiver_declined(state: CaseFile, part: ReplyPart) -> str:
+    ref = str(part.data.get("booking_ref") or state.actionable_booking_ref() or "")
+    booking = state.bookings.get(ref)
+    hotel_part = f" ({booking.hotel}, {booking.city})" if booking else ""
+    return f"The supplier declined the waiver request for booking {ref}{hotel_part}. No cancellation has been executed."
+
+
+def _render_approval_waiting(state: CaseFile, part: ReplyPart) -> str:
+    ref = str(part.data.get("booking_ref") or state.actionable_booking_ref() or "")
+    booking = state.bookings.get(ref)
+    hotel_part = f" ({booking.hotel}, {booking.city})" if booking else ""
+    return (
+        f"This operation for booking {ref}{hotel_part} requires internal approval before execution. "
+        "No changes have been finalised yet; I will update you once the approval is decided."
+    )
+
+
+def _render_approval_rejected(state: CaseFile, part: ReplyPart) -> str:
+    ref = str(part.data.get("booking_ref") or state.actionable_booking_ref() or "")
+    booking = state.bookings.get(ref)
+    hotel_part = f" ({booking.hotel}, {booking.city})" if booking else ""
+    return (
+        f"The internal approval request for booking {ref}{hotel_part} was rejected. "
+        "No changes were made to the booking."
+    )
 
 
 def _render_refund_status(state: CaseFile, part: ReplyPart, *, numbered: bool) -> str:
@@ -300,11 +396,13 @@ def _render_consent_remind(state: CaseFile) -> str:
     if len(pending) == 1:
         cr = pending[0]
         ref = state.actionable_booking_ref() or ""
+        op = next((o for o in state.operations if o.id == cr.operation_id), None)
+        op_noun = "date change" if (op is not None and op.type == "change_dates") else "cancellation"
         charge_text = format_inr(cr.charge)
         ref_part = f" for booking {ref}" if ref else ""
         return (
             "I didn't record a consent decision from that message. "
-            f"Please use the consent card to approve or decline the cancellation{ref_part} "
+            f"Please use the consent card to approve or decline the {op_noun}{ref_part} "
             f"(charge {charge_text}), or reply clearly with 'yes' or 'no'."
         )
     return (
@@ -329,6 +427,14 @@ def compose(state: CaseFile, parts: Sequence[ReplyPart]) -> str:
             lines.append(_render_cancelled_verified(state, part))
         elif part.kind == "declined":
             lines.append(_render_declined(state, part))
+        elif part.kind == "waiver_requested":
+            lines.append(_render_waiver_requested(state, part))
+        elif part.kind == "waiver_declined":
+            lines.append(_render_waiver_declined(state, part))
+        elif part.kind == "approval_waiting":
+            lines.append(_render_approval_waiting(state, part))
+        elif part.kind == "approval_rejected":
+            lines.append(_render_approval_rejected(state, part))
         elif part.kind == "refund_status":
             lines.append(_render_refund_status(state, part, numbered=numbered))
         elif part.kind == "reconfirmation":

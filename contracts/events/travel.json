@@ -1,3 +1,86 @@
 {
-  "events": {}
+  "events": {
+    "travel.disruption.detected": {
+      "additionalProperties": false,
+      "properties": {
+        "affected_count": {
+          "title": "Affected Count",
+          "type": "integer"
+        },
+        "airports": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Airports",
+          "type": "array"
+        },
+        "disruption_id": {
+          "title": "Disruption Id",
+          "type": "string"
+        },
+        "kind": {
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "disruption_id",
+        "kind",
+        "airports",
+        "affected_count"
+      ],
+      "title": "DisruptionDetected",
+      "type": "object"
+    },
+    "travel.refund.status_changed": {
+      "additionalProperties": false,
+      "properties": {
+        "booking_ref": {
+          "title": "Booking Ref",
+          "type": "string"
+        },
+        "from": {
+          "anyOf": [
+            {
+              "enum": [
+                "initiated",
+                "pending_supplier",
+                "processing",
+                "completed",
+                "failed"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "From"
+        },
+        "refund_ref": {
+          "title": "Refund Ref",
+          "type": "string"
+        },
+        "to": {
+          "enum": [
+            "initiated",
+            "pending_supplier",
+            "processing",
+            "completed",
+            "failed"
+          ],
+          "title": "To",
+          "type": "string"
+        }
+      },
+      "required": [
+        "refund_ref",
+        "booking_ref",
+        "from",
+        "to"
+      ],
+      "title": "RefundStatusChanged",
+      "type": "object"
+    }
+  }
 }

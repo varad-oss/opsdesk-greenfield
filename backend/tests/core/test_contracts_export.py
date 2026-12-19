@@ -20,4 +20,5 @@ def test_each_openapi_file_holds_only_its_module(tmp_path: Path) -> None:
     sla = json.loads((tmp_path / "openapi/sla.json").read_text("utf-8"))
     assert list(sla["paths"]) == ["/api/v1/sla/policies"]
     assert list(sla["components"]["schemas"]) == ["FieldError", "Problem", "SlaPolicy"]
-    assert json.loads((tmp_path / "openapi/travel.json").read_text("utf-8"))["paths"] == {}
+    travel = json.loads((tmp_path / "openapi/travel.json").read_text("utf-8"))
+    assert all(path.startswith("/api/v1/travel/") for path in travel["paths"])

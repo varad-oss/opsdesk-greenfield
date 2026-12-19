@@ -10,7 +10,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Recompute */
+        /**
+         * Recompute
+         * @description Sorts recent tickets into themes again. `insights.themes.recomputed` announces the end.
+         */
         post: operations["insights_recompute"];
         delete?: never;
         options?: never;
@@ -25,7 +28,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Themes */
+        /**
+         * Themes
+         * @description Themes that came up in the window, the most frequent first. The trend compares it with the week before.
+         */
         get: operations["insights_themes"];
         put?: never;
         post?: never;
@@ -44,7 +50,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Link Product */
+        /**
+         * Link Product
+         * @description Replaces the theme's earlier link.
+         */
         post: operations["insights_link_product"];
         delete?: never;
         options?: never;
@@ -59,7 +68,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Theme Tickets */
+        /**
+         * Theme Tickets
+         * @description The tickets `ticket_count_7d` counts, newest first.
+         */
         get: operations["insights_theme_tickets"];
         put?: never;
         post?: never;

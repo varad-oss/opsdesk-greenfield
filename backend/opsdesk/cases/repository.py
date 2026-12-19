@@ -5,12 +5,13 @@ from datetime import datetime, timedelta
 from typing import Any, Literal
 
 from sqlalchemy import ColumnElement, Interval, and_, case, func, literal, literal_column, or_, select, text, tuple_
+from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute, aliased
 
 from opsdesk.cases.models import DuplicateRow, EscalationRow, MessageRow, TicketRow, TimelineRow, ticket_number_seq
 from opsdesk.cases.rules import LINK_WINDOW
-from opsdesk.cases.schemas import TicketFilters
+from opsdesk.cases.schemas import ThemeActivity, TicketFilters
 from opsdesk.core.errors import FieldError, ProblemError
 from opsdesk.core.pagination import PageParams, decode_cursor, encode_cursor
 from opsdesk.core.time import iso_z, now, to_utc
@@ -96,6 +97,41 @@ async def open_load(session: AsyncSession) -> dict[str, int]:
 
 async def agencies_with_open_tickets(session: AsyncSession) -> list[str]:
     return list(await session.scalars(text("SELECT agency_id FROM cases.agencies_with_open_tickets()")))
+
+
+async def agencies_with_tickets_since(session: AsyncSession, since: datetime) -> list[str]:
+    query = text("SELECT agency_id FROM cases.agencies_with_tickets_since(:since)")
+    return list(await session.scalars(query, {"since": since}))
+
+
+THEME_SAMPLES = 5
+
+
+async def theme_activity(session: AsyncSession, since: datetime, length: timedelta) -> list[ThemeActivity]:
+    themed = (
+        select(
+            TicketRow.id, TicketRow.created_at, func.jsonb_array_elements_text(TicketRow.theme_ids).label("theme_id")
+        )
+        .where(TicketRow.created_at >= since - length)
+        .subquery()
+    )
+    recent = themed.c.created_at >= since
+    newest = func.array_agg(aggregate_order_by(themed.c.id, themed.c.created_at.desc(), themed.c.id.desc()))
+    query = select(
+        themed.c.theme_id,
+        func.count().filter(recent).label("tickets"),
+        func.count().filter(~recent).label("tickets_before"),
+        newest.filter(recent).label("ids"),
+    ).group_by(themed.c.theme_id)
+    return [
+        ThemeActivity(
+            theme_id=row.theme_id,
+            tickets=row.tickets,
+            tickets_before=row.tickets_before,
+            latest_ticket_ids=(row.ids or [])[:THEME_SAMPLES],
+        )
+        for row in await session.execute(query)
+    ]
 
 
 def _order(sort: Sort) -> tuple[InstrumentedAttribute[datetime], bool]:

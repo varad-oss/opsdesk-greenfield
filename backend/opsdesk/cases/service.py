@@ -4,9 +4,10 @@ Each function runs in one transaction. Functions called inside another one join 
 entry, its event and its idempotency record are saved together or not at all.
 """
 
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
+from datetime import datetime, timedelta
 from typing import Any, get_args
 
 from pydantic import BaseModel
@@ -35,6 +36,7 @@ from opsdesk.cases.schemas import (
     LinkedTicket,
     LinkReason,
     MessageKind,
+    ThemeActivity,
     Ticket,
     TicketFilters,
     TicketLink,
@@ -163,6 +165,27 @@ async def open_load() -> dict[str, int]:
 async def agencies_with_open_tickets() -> list[str]:
     async with transaction() as session:
         return await repository.agencies_with_open_tickets(session)
+
+
+async def agencies_with_tickets_since(since: datetime) -> list[str]:
+    async with transaction() as session:
+        return await repository.agencies_with_tickets_since(session, since)
+
+
+async def theme_activity(since: datetime, length: timedelta) -> list[ThemeActivity]:
+    async with transaction() as session:
+        return await repository.theme_activity(session, since, length)
+
+
+async def tickets_since(since: datetime, page: PageParams, theme_id: str | None = None) -> Page[Ticket]:
+    return await ticket_page(TicketFilters(theme_id=theme_id), page, where=[TicketRow.created_at >= since])
+
+
+async def set_themes(themes: Mapping[str, list[str]]) -> None:
+    """Sorting tickets into themes is not work on the ticket, so it leaves the updated time alone."""
+    async with transaction() as session:
+        for ticket_id, theme_ids in themes.items():
+            await session.execute(update(TicketRow).where(TicketRow.id == ticket_id).values(theme_ids=theme_ids))
 
 
 async def at_risk() -> list[Ticket]:

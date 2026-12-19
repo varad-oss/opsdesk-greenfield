@@ -109,8 +109,8 @@ test('clarifying question shows candidate booking quick-reply buttons while keep
   const messageBox = screen.getByLabelText('Message')
   expect(messageBox).toBeEnabled()
 
-  // Live region for conversation messages is present.
-  expect(screen.getByRole('log', { name: 'Conversation messages' })).toHaveAttribute('aria-live', 'polite')
+  // Live region for conversation transcript is present.
+  expect(screen.getByRole('log', { name: 'Conversation transcript' })).toHaveAttribute('aria-live', 'polite')
 
   const quickGroup = screen.getByRole('group', { name: 'Choose a booking' })
   expect(quickGroup).toBeInTheDocument()

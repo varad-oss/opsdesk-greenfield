@@ -249,7 +249,7 @@ export function AssistantPage() {
             role="log"
             aria-live="polite"
             aria-relevant="additions"
-            aria-label="Conversation messages"
+            aria-label="Conversation transcript"
             className="flex flex-1 flex-col gap-3 overflow-y-auto"
           >
             {state.messages.length === 0 ? (

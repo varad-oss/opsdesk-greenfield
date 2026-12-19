@@ -49,7 +49,8 @@ async def test_a_retry_creates_one_ticket(api: httpx.AsyncClient) -> None:
 
 async def test_the_same_key_from_two_users_is_two_requests(api: httpx.AsyncClient) -> None:
     mine = await create(api, "same")
-    theirs = await create(api, "same", "arjun_bnr", agency_id="agy_bnr")
+    theirs = await create(api, "same", "arjun_bnr", agency_id="agy_bnr", booking_ref=None)
+    assert (mine.status_code, theirs.status_code) == (201, 201)
     assert mine.json()["id"] != theirs.json()["id"]
 
 

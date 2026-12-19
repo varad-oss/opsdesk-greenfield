@@ -1,53 +1,66 @@
-"""Fakes for consumers of travel. Placeholder: M3 replaces it with typed DTOs in M3-02."""
+"""In-memory facade for consumers without a database."""
 
-from datetime import timedelta
-from typing import Any
+from datetime import date
 
 from opsdesk.core.errors import not_found
-from opsdesk.core.time import iso_z, now
+from opsdesk.core.time import now
+from opsdesk.travel.flagship import flagship_travel
+from opsdesk.travel.public import matches, snapshot, visible
+from opsdesk.travel.schemas import Booking, BookingSnapshot, CancellationPolicy, Payment, Refund
 
 
 class FakeTravel:
-    """Contract-shaped excerpts of the flagship bookings (contract §16.2), as plain JSON values."""
-
     def __init__(self) -> None:
-        self.bookings: dict[str, dict[str, Any]] = {
-            "TBOH-418230": self._hotel(
-                "TBOH-418230", "Anil Rao", "Azure Creek Hotel", "Dubai", "middle_east", "Asia/Dubai", 2
-            ),
-            "TBOH-415907": self._hotel(
-                "TBOH-415907", "Kapoor", "Lotus Bay Resort", "Phuket", "southeast_asia", "Asia/Bangkok", -5
-            )
-            | {"status": "cancelled"},
-            "TBOH-421664": self._hotel(
-                "TBOH-421664",
-                "Lakshmi Iyer",
-                "Harbourlight Hotel",
-                "Singapore",
-                "southeast_asia",
-                "Asia/Singapore",
-                30,
-            ),
-        }
+        self.data = flagship_travel(now())
+        self.bookings = {b.booking_ref: b for b in self.data.bookings}
 
-    @staticmethod
-    def _hotel(ref: str, lead: str, name: str, city: str, region: str, tz: str, days: int) -> dict[str, Any]:
-        check_in = now() + timedelta(days=days)
-        return {
-            "booking_ref": ref,
-            "agency_id": "agy_mns",
-            "status": "confirmed",
-            "lead_traveller": lead,
-            "items": [
-                {
-                    "type": "hotel",
-                    "hotel": {"name": name, "city": city, "region": region, "timezone": tz},
-                    "check_in_at": iso_z(check_in),
-                }
-            ],
-        }
+    def _visible(self, booking: Booking) -> bool:
+        return visible(booking)
 
-    async def get_booking(self, booking_ref: str) -> dict[str, Any]:
-        if booking_ref not in self.bookings:
+    async def get_booking(self, booking_ref: str) -> BookingSnapshot:
+        b = self.bookings.get(booking_ref)
+        if b is None or not self._visible(b):
             raise not_found("booking")
-        return self.bookings[booking_ref]
+        terms = next((p for p in self.data.policies if p.booking_item_id == b.items[0].id), None)
+        return snapshot(b, terms)
+
+    async def get_policy(self, booking_ref: str, item_id: str | None = None) -> CancellationPolicy:
+        p = (await self.get_booking(booking_ref)).policy
+        if not p or item_id not in (None, p.booking_item_id):
+            raise not_found("policy")
+        return p
+
+    async def search_bookings(
+        self,
+        q: str | None = None,
+        traveller: str | None = None,
+        check_in_from: date | None = None,
+        check_in_to: date | None = None,
+        destination: str | None = None,
+    ) -> list[Booking]:
+        return sorted(
+            (
+                b
+                for b in self.bookings.values()
+                if self._visible(b) and matches(b, q, traveller, check_in_from, check_in_to, destination)
+            ),
+            key=lambda b: b.booking_ref,
+        )
+
+    async def get_payments(self, booking_ref: str) -> list[Payment]:
+        await self.get_booking(booking_ref)
+        return [p for p in self.data.payments if p.booking_ref == booking_ref]
+
+    async def get_refunds(self, booking_ref: str | None = None, refund_ref: str | None = None) -> list[Refund]:
+        if booking_ref is not None:
+            await self.get_booking(booking_ref)
+        rows = [
+            r
+            for r in self.data.refunds
+            if self._visible(self.bookings[r.booking_ref])
+            and booking_ref in (None, r.booking_ref)
+            and refund_ref in (None, r.refund_ref)
+        ]
+        if not rows and refund_ref is not None:
+            raise not_found("refund")
+        return rows

@@ -1,6 +1,15 @@
-"""Events this module emits, and the events it listens to (contract §10)."""
+"""documents event contracts (§10.2)."""
 
 from opsdesk.core.events import EventPayload, Handler
 
-EVENTS: list[type[EventPayload]] = []
+
+class DocumentAnalyzed(EventPayload):
+    event_type = "documents.document.analyzed"
+    document_id: str
+    analysis_id: str
+    doc_type: str
+    discrepancy_count: int
+
+
+EVENTS: list[type[EventPayload]] = [DocumentAnalyzed]
 SUBSCRIPTIONS: list[tuple[str, Handler]] = []

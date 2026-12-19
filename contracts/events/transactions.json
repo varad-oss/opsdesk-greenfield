@@ -1,3 +1,145 @@
 {
-  "events": {}
+  "events": {
+    "transactions.approval.decided": {
+      "additionalProperties": false,
+      "properties": {
+        "approval_id": {
+          "title": "Approval Id",
+          "type": "string"
+        },
+        "operation_id": {
+          "title": "Operation Id",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "approved",
+            "rejected"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "approval_id",
+        "operation_id",
+        "state"
+      ],
+      "title": "ApprovalDecided",
+      "type": "object"
+    },
+    "transactions.approval.requested": {
+      "additionalProperties": false,
+      "properties": {
+        "approval_id": {
+          "title": "Approval Id",
+          "type": "string"
+        },
+        "operation_id": {
+          "title": "Operation Id",
+          "type": "string"
+        },
+        "state": {
+          "const": "pending",
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "approval_id",
+        "operation_id",
+        "state"
+      ],
+      "title": "ApprovalRequested",
+      "type": "object"
+    },
+    "transactions.consent.recorded": {
+      "additionalProperties": false,
+      "properties": {
+        "consent_id": {
+          "title": "Consent Id",
+          "type": "string"
+        },
+        "decision": {
+          "enum": [
+            "approved",
+            "declined"
+          ],
+          "title": "Decision",
+          "type": "string"
+        },
+        "operation_id": {
+          "title": "Operation Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "operation_id",
+        "consent_id",
+        "decision"
+      ],
+      "title": "ConsentRecorded",
+      "type": "object"
+    },
+    "transactions.operation.state_changed": {
+      "additionalProperties": false,
+      "properties": {
+        "booking_ref": {
+          "title": "Booking Ref",
+          "type": "string"
+        },
+        "from": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "From"
+        },
+        "operation_id": {
+          "title": "Operation Id",
+          "type": "string"
+        },
+        "session_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Session Id"
+        },
+        "ticket_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ticket Id"
+        },
+        "to": {
+          "title": "To",
+          "type": "string"
+        }
+      },
+      "required": [
+        "operation_id",
+        "booking_ref",
+        "from",
+        "to"
+      ],
+      "title": "OperationStateChanged",
+      "type": "object"
+    }
+  }
 }

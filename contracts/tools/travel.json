@@ -1,1 +1,586 @@
-[]
+[
+  {
+    "allowed_roles": [
+      "admin",
+      "agency_user",
+      "escalation_manager",
+      "ops_agent",
+      "ops_lead",
+      "supplier",
+      "system"
+    ],
+    "approval_policy": "never",
+    "description": "Check a flight on its departure date.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "carrier": {
+          "title": "Carrier",
+          "type": "string"
+        },
+        "date": {
+          "format": "date",
+          "title": "Date",
+          "type": "string"
+        },
+        "number": {
+          "title": "Number",
+          "type": "string"
+        }
+      },
+      "required": [
+        "carrier",
+        "number",
+        "date"
+      ],
+      "title": "FlightQuery",
+      "type": "object"
+    },
+    "model_visible": true,
+    "name": "travel.get_flight_status",
+    "output_schema": {
+      "$defs": {
+        "SourceRef": {
+          "properties": {
+            "as_of": {
+              "title": "As Of",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "opsdesk_ledger",
+                "booking_system",
+                "supplier_system",
+                "flight_status",
+                "official_advisory",
+                "policy_kb",
+                "case_history",
+                "uploaded_document",
+                "agency_statement",
+                "web"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "label": {
+              "title": "Label",
+              "type": "string"
+            },
+            "ref": {
+              "title": "Ref",
+              "type": "string"
+            },
+            "url": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Url"
+            }
+          },
+          "required": [
+            "kind",
+            "ref",
+            "label",
+            "as_of"
+          ],
+          "title": "SourceRef",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "carrier": {
+          "title": "Carrier",
+          "type": "string"
+        },
+        "date": {
+          "format": "date",
+          "title": "Date",
+          "type": "string"
+        },
+        "number": {
+          "title": "Number",
+          "type": "string"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        },
+        "rebooking_options": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Rebooking Options",
+          "type": "array"
+        },
+        "source": {
+          "$ref": "#/$defs/SourceRef"
+        },
+        "status": {
+          "enum": [
+            "scheduled",
+            "delayed",
+            "cancelled",
+            "diverted",
+            "departed",
+            "arrived"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "updated_at": {
+          "title": "Updated At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "carrier",
+        "number",
+        "date",
+        "status",
+        "rebooking_options",
+        "updated_at",
+        "source"
+      ],
+      "title": "FlightStatus",
+      "type": "object"
+    },
+    "requires_consent": false,
+    "side_effect": "read",
+    "source_kind": "flight_status",
+    "version": 1
+  },
+  {
+    "allowed_roles": [
+      "admin",
+      "agency_user",
+      "escalation_manager",
+      "ops_agent",
+      "ops_lead",
+      "supplier",
+      "system"
+    ],
+    "approval_policy": "never",
+    "description": "Find advisories for an airport or region.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "airport": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Airport"
+        },
+        "from": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "From"
+        },
+        "region": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Region"
+        },
+        "to": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "To"
+        }
+      },
+      "title": "AdvisoryQuery",
+      "type": "object"
+    },
+    "model_visible": true,
+    "name": "travel.get_advisories",
+    "output_schema": {
+      "$defs": {
+        "Advisory": {
+          "properties": {
+            "airports": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Airports",
+              "type": "array"
+            },
+            "id": {
+              "title": "Id",
+              "type": "string"
+            },
+            "issuer": {
+              "title": "Issuer",
+              "type": "string"
+            },
+            "region": {
+              "enum": [
+                "india",
+                "middle_east",
+                "southeast_asia",
+                "europe",
+                "global"
+              ],
+              "title": "Region",
+              "type": "string"
+            },
+            "severity": {
+              "enum": [
+                "info",
+                "warning",
+                "critical"
+              ],
+              "title": "Severity",
+              "type": "string"
+            },
+            "source": {
+              "$ref": "#/$defs/SourceRef"
+            },
+            "summary": {
+              "title": "Summary",
+              "type": "string"
+            },
+            "title": {
+              "title": "Title",
+              "type": "string"
+            },
+            "valid_from": {
+              "title": "Valid From",
+              "type": "string"
+            },
+            "valid_to": {
+              "title": "Valid To",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "region",
+            "airports",
+            "severity",
+            "title",
+            "summary",
+            "valid_from",
+            "valid_to",
+            "issuer",
+            "source"
+          ],
+          "title": "Advisory",
+          "type": "object"
+        },
+        "SourceRef": {
+          "properties": {
+            "as_of": {
+              "title": "As Of",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "opsdesk_ledger",
+                "booking_system",
+                "supplier_system",
+                "flight_status",
+                "official_advisory",
+                "policy_kb",
+                "case_history",
+                "uploaded_document",
+                "agency_statement",
+                "web"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "label": {
+              "title": "Label",
+              "type": "string"
+            },
+            "ref": {
+              "title": "Ref",
+              "type": "string"
+            },
+            "url": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Url"
+            }
+          },
+          "required": [
+            "kind",
+            "ref",
+            "label",
+            "as_of"
+          ],
+          "title": "SourceRef",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "advisories": {
+          "items": {
+            "$ref": "#/$defs/Advisory"
+          },
+          "title": "Advisories",
+          "type": "array"
+        }
+      },
+      "required": [
+        "advisories"
+      ],
+      "title": "Advisories",
+      "type": "object"
+    },
+    "requires_consent": false,
+    "side_effect": "read",
+    "source_kind": "official_advisory",
+    "version": 1
+  },
+  {
+    "allowed_roles": [
+      "admin",
+      "agency_user",
+      "escalation_manager",
+      "ops_agent",
+      "ops_lead",
+      "system"
+    ],
+    "approval_policy": "never",
+    "description": "Check availability for a different stay.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "booking_ref": {
+          "minLength": 1,
+          "title": "Booking Ref",
+          "type": "string"
+        },
+        "check_in": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Check In"
+        },
+        "kind": {
+          "default": "date_change",
+          "enum": [
+            "date_change",
+            "alternative_hotel"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "nights": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Nights"
+        }
+      },
+      "required": [
+        "booking_ref"
+      ],
+      "title": "OptionsQuery",
+      "type": "object"
+    },
+    "model_visible": true,
+    "name": "travel.find_alternatives",
+    "output_schema": {
+      "$defs": {
+        "Alternative": {
+          "properties": {
+            "available": {
+              "title": "Available",
+              "type": "boolean"
+            },
+            "booking_ref": {
+              "title": "Booking Ref",
+              "type": "string"
+            },
+            "description": {
+              "title": "Description",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "date_change",
+                "alternative_hotel"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "price_difference": {
+              "$ref": "#/$defs/Money"
+            },
+            "source": {
+              "$ref": "#/$defs/SourceRef"
+            },
+            "valid_until": {
+              "title": "Valid Until",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "booking_ref",
+            "description",
+            "price_difference",
+            "available",
+            "valid_until",
+            "source"
+          ],
+          "title": "Alternative",
+          "type": "object"
+        },
+        "Money": {
+          "properties": {
+            "amount_minor": {
+              "title": "Amount Minor",
+              "type": "integer"
+            },
+            "currency": {
+              "const": "INR",
+              "default": "INR",
+              "title": "Currency",
+              "type": "string"
+            }
+          },
+          "required": [
+            "amount_minor"
+          ],
+          "title": "Money",
+          "type": "object"
+        },
+        "SourceRef": {
+          "properties": {
+            "as_of": {
+              "title": "As Of",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "opsdesk_ledger",
+                "booking_system",
+                "supplier_system",
+                "flight_status",
+                "official_advisory",
+                "policy_kb",
+                "case_history",
+                "uploaded_document",
+                "agency_statement",
+                "web"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "label": {
+              "title": "Label",
+              "type": "string"
+            },
+            "ref": {
+              "title": "Ref",
+              "type": "string"
+            },
+            "url": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Url"
+            }
+          },
+          "required": [
+            "kind",
+            "ref",
+            "label",
+            "as_of"
+          ],
+          "title": "SourceRef",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "alternatives": {
+          "items": {
+            "$ref": "#/$defs/Alternative"
+          },
+          "title": "Alternatives",
+          "type": "array"
+        }
+      },
+      "required": [
+        "alternatives"
+      ],
+      "title": "Options",
+      "type": "object"
+    },
+    "requires_consent": false,
+    "side_effect": "read",
+    "source_kind": "booking_system",
+    "version": 1
+  }
+]

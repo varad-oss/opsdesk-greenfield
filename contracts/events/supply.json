@@ -1,3 +1,73 @@
 {
-  "events": {}
+  "events": {
+    "supply.side_message.added": {
+      "additionalProperties": false,
+      "properties": {
+        "author_kind": {
+          "enum": [
+            "user",
+            "ai_agent",
+            "system",
+            "supplier"
+          ],
+          "title": "Author Kind",
+          "type": "string"
+        },
+        "message_id": {
+          "title": "Message Id",
+          "type": "string"
+        },
+        "side_conversation_id": {
+          "title": "Side Conversation Id",
+          "type": "string"
+        },
+        "ticket_id": {
+          "title": "Ticket Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "side_conversation_id",
+        "ticket_id",
+        "message_id",
+        "author_kind"
+      ],
+      "title": "SideMessageAdded",
+      "type": "object"
+    },
+    "supply.waiver.decided": {
+      "additionalProperties": false,
+      "properties": {
+        "booking_ref": {
+          "title": "Booking Ref",
+          "type": "string"
+        },
+        "outcome": {
+          "enum": [
+            "approved",
+            "declined",
+            "info_requested"
+          ],
+          "title": "Outcome",
+          "type": "string"
+        },
+        "ticket_id": {
+          "title": "Ticket Id",
+          "type": "string"
+        },
+        "waiver_id": {
+          "title": "Waiver Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "waiver_id",
+        "booking_ref",
+        "outcome",
+        "ticket_id"
+      ],
+      "title": "WaiverDecided",
+      "type": "object"
+    }
+  }
 }

@@ -7,7 +7,7 @@
 **New**
 
 - `theme_id` filter on `GET /tickets` and the ticket exports.
-- The `cases.*` events are written to the outbox in the same transaction as the change. The relay is M2-05.
+- The `cases.*` events are written to the outbox in the same transaction as the change. The relay delivers them (see 2026-12-19-m2-platform-delivery.md).
 - Text or numbers Postgres cannot store (for example a NUL character) give 422 `validation_failed`.
 - Staff who create a ticket must name a real agency and one of its users. Assignees must be active staff, and a named
   escalation target must be an escalation manager, ops lead or admin.
@@ -30,4 +30,4 @@
 
 **Differs from section 7:** ticket numbers come from a sequence instead of the `ticket_counter` table, so numbers can
 have gaps. The 18 intents stay in code (`cases/intents.py`) instead of an `intent` table. `cases.done_once` holds the
-answers of idempotent writes until the shared middleware (M2-05).
+answers of idempotent writes, in the same transaction as the change.

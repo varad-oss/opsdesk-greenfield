@@ -10,6 +10,7 @@ import structlog
 from pydantic import BaseModel
 from sqlalchemy import Select, literal, select, tuple_
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
 from opsdesk.core import db, jobs, tenancy
@@ -47,26 +48,35 @@ class Notification(BaseModel):
     read_at: UtcDatetime | None = None
 
 
-async def audit(action: str, entity_type: str, entity_id: str, data: dict[str, Any], actor: ActorRef) -> None:
-    """Append to the audit log, in a transaction of its own."""
+async def audit(
+    action: str,
+    entity_type: str,
+    entity_id: str,
+    data: dict[str, Any],
+    actor: ActorRef,
+    session: AsyncSession | None = None,
+) -> None:
+    """Append to the audit log: with the caller's change when given its session, else in a transaction of its own."""
     context = tenancy.current_or_none()
     data = json.loads(json.dumps(data, default=str))  # hash exactly what is stored
     canonical = json.dumps(data, sort_keys=True, separators=(",", ":"))
-    async with db.session() as session:
-        await session.execute(
-            # A plain insert: people who may add a row may not read it back.
-            insert(AuditRow).values(
-                id=new_id("aud"),
-                at=now(),
-                actor=actor.model_dump(mode="json"),
-                action=action,
-                entity_type=entity_type,
-                entity_id=entity_id,
-                agency_id=context.agency_id if context else None,
-                data=data,
-                data_hash=hashlib.sha256(canonical.encode()).hexdigest(),
-            )
-        )
+    # A plain insert: people who may add a row may not read it back.
+    row = insert(AuditRow).values(
+        id=new_id("aud"),
+        at=now(),
+        actor=actor.model_dump(mode="json"),
+        action=action,
+        entity_type=entity_type,
+        entity_id=entity_id,
+        agency_id=context.agency_id if context else None,
+        data=data,
+        data_hash=hashlib.sha256(canonical.encode()).hexdigest(),
+    )
+    if session is not None:
+        await session.execute(row)
+        return
+    async with db.session() as own:
+        await own.execute(row)
 
 
 async def audit_page(

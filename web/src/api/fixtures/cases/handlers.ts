@@ -73,7 +73,8 @@ export const handlers = [
   http.post('*/api/v1/intents/suggest', async ({ request }) => {
     const { text } = (await request.json()) as { text: string }
     const code = /refund/i.test(text) ? 'refund_status' : 'other'
-    return HttpResponse.json([{ code, confidence: code === 'other' ? 0.1 : 0.5, rationale: 'Mock match.' }])
+    const [confidence, rationale] = code === 'other' ? [0.1, 'no clear cue in the text'] : [0.5, "mentions 'refund'"]
+    return HttpResponse.json([{ code, confidence, rationale }])
   }),
   http.get('*/api/v1/tickets/:id', ({ params, request }) => {
     const ticket = find(request, params.id)
@@ -86,6 +87,14 @@ export const handlers = [
     const others = visible(request).filter((t) => t.id !== ticket.id && t.booking_ref && t.booking_ref === ticket.booking_ref)
     const link = { ticket_id: ticket.id, reason: 'same_booking', score: 1, created_at: ticket.created_at }
     return HttpResponse.json(others.map((other) => ({ ticket: other, link: { ...link, linked_ticket_id: other.id } })))
+  }),
+  http.patch('*/api/v1/tickets/:id', async ({ params, request }) => {
+    const ticket = find(request, params.id)
+    if (!ticket) return missing()
+    const { intent_code } = (await request.json()) as Pick<Ticket, 'intent_code'>
+    const fields = { intent_code, intent_source: 'manual' as const, intent_confidence: null }
+    change(request, ticket, fields, 'ticket.updated', 'Type changed')
+    return HttpResponse.json(ticket)
   }),
   http.get('*/api/v1/tickets/:id/messages', ({ params, request }) =>
     HttpResponse.json({

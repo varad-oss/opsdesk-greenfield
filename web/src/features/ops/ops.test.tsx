@@ -105,6 +105,36 @@ test('the ticket page has every slot, and leaves out the booking when there is n
   expect(await screen.findByText('No agent brief for this ticket')).toBeInTheDocument()
 })
 
+test('staff see where the type came from and can correct it', async () => {
+  const [first] = demoTickets()
+  resetCases([{ ...first!, intent_code: 'overbooking_relocation', intent_source: 'suggested', intent_confidence: 0.48 }])
+  const user = open('/ops/tickets/tkt_11015')
+  const details = await screen.findByRole('region', { name: 'Details' })
+  expect(await within(details).findByText('Overbooking')).toBeInTheDocument()
+  expect(within(details).getByText('Suggested, 48% match')).toBeInTheDocument()
+
+  await user.click(within(details).getByRole('button', { name: 'Change type' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Change type of request' })
+  const suggestion = await within(dialog).findByRole('button', { name: 'Use “Refund status”' })
+  expect(suggestion).toHaveAccessibleDescription("50% match: mentions 'refund'")
+  await user.click(suggestion)
+  expect(within(dialog).getByLabelText('Type of request')).toHaveDisplayValue('Refund status')
+  await user.click(within(dialog).getByRole('button', { name: 'Save type' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  expect(await within(details).findByText('Refund status')).toBeInTheDocument()
+  expect(within(details).queryByText(/% match/)).not.toBeInTheDocument()
+})
+
+test('a refused correction keeps the dialog open and says why', async () => {
+  server.use(http.patch('*/api/v1/tickets/:id', () => refusal(403, 'forbidden', 'Not for you.')))
+  const user = open('/ops/tickets/tkt_11015')
+  await user.click(await screen.findByRole('button', { name: 'Change type' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Change type of request' })
+  await user.selectOptions(within(dialog).getByLabelText('Type of request'), 'Overbooking')
+  await user.click(within(dialog).getByRole('button', { name: 'Save type' }))
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('Not for you.')
+})
+
 test('linked tickets say why they are linked, and open on a click', async () => {
   const user = open('/ops/tickets/tkt_11015')
   const panel = await screen.findByRole('region', { name: 'Linked tickets' })

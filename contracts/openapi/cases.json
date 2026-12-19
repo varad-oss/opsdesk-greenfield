@@ -2130,6 +2130,7 @@
     },
     "/api/v1/intents/suggest": {
       "post": {
+        "description": "The best three, most likely first.",
         "operationId": "cases_suggest",
         "requestBody": {
           "content": {

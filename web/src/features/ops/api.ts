@@ -107,12 +107,15 @@ export function useIntents() {
   return { intents: data, label: (code: string) => data.find((intent) => intent.code === code)?.label ?? code }
 }
 
-/** The best guess for a text, or null when nothing matches. */
+// Weaker guesses have no clear cue, or cues for several types (backend `cases/intents.py`, CLEAR).
+const CLEAR = 0.4
+
+/** The best guess for a text, or null when there is no clear one. */
 export const useSuggestedIntent = (text: string) =>
   useQuery({
     queryKey: ['ops', 'suggest', text],
     queryFn: async () => (await api.POST('/api/v1/intents/suggest', { body: { text } })).data!,
-    select: ([best]) => (best && best.code !== 'other' ? best.code : null),
+    select: ([best]) => (best && best.code !== 'other' && best.confidence >= CLEAR ? best : null),
     enabled: text.length >= 10,
     retry: false,
   })
@@ -166,6 +169,15 @@ export function useSetStatus(id: string) {
   return useMutation({
     mutationFn: ({ to, reason }: { to: TicketStatus; reason?: string }) =>
       api.POST('/api/v1/tickets/{ticket_id}/status', { params: { path: { ticket_id: id } }, body: { to, reason } }),
+    onSettled: () => refresh(id),
+  })
+}
+
+export function useSetIntent(id: string) {
+  const refresh = useRefresh()
+  return useMutation({
+    mutationFn: (intent_code: IntentCode) =>
+      api.PATCH('/api/v1/tickets/{ticket_id}', { params: { path: { ticket_id: id } }, body: { intent_code } }),
     onSettled: () => refresh(id),
   })
 }

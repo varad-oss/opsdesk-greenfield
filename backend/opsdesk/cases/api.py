@@ -5,8 +5,8 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Header, Query
 from pydantic import BaseModel, ConfigDict, Field
 
+from opsdesk.cases import intents as taxonomy
 from opsdesk.cases import service
-from opsdesk.cases.intents import INTENTS, suggest_placeholder
 from opsdesk.cases.schemas import (
     Body,
     BookingRef,
@@ -197,9 +197,10 @@ async def view(_: Staff, view: str, page: Annotated[PageParams, Query()]) -> Pag
 
 @router.get("/intents")
 async def intents(_: CurrentPrincipal) -> list[Intent]:
-    return INTENTS
+    return taxonomy.INTENTS
 
 
 @router.post("/intents/suggest")
 async def suggest(_: CurrentPrincipal, body: SuggestRequest) -> list[IntentSuggestion]:
-    return suggest_placeholder(body.text)
+    """The best three, most likely first."""
+    return await taxonomy.suggest(body.text, body.booking_ref)

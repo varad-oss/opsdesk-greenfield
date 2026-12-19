@@ -18,10 +18,12 @@ import {
 import { AgentBriefPanel, AgentTracePanel, CopilotActions } from '@/features/assist'
 import { BookingContextCard, DocumentList, OperationsPanel, SideConversationsPanel } from '@/features/travel'
 import { type Ticket, useLiveTickets, useNames, useRoutingReason, useTicket } from './api'
+import { ChangeIntent } from './ChangeIntent'
 import { Conversation } from './Conversation'
 import { useDraft } from './drafts'
 import { formatHotelTime, formatTime, REGION } from './format'
 import { History } from './History'
+import { formatMatch } from './IntentPicker'
 import { LinkedTickets } from './LinkedTickets'
 import { Fact, FreeCancellation, LoadError, PriorityBadge, RaisedVia } from './parts'
 import { TicketActions } from './TicketActions'
@@ -136,7 +138,18 @@ function Details({ ticket, names }: { ticket: Ticket; names: ReturnType<typeof u
           </Fact>
           <Fact label="Agency">{names.agency(ticket.agency_id)}</Fact>
           <Fact label="Requester">{names.user(ticket.requester_id)}</Fact>
-          <Fact label="Request">{ticket.intent_code ? names.intent(ticket.intent_code) : 'Not set'}</Fact>
+          <Fact label="Request">
+            {ticket.intent_code ? names.intent(ticket.intent_code) : 'Not set'}
+            {ticket.intent_source === 'suggested' && (
+              <span className="block text-xs text-muted">
+                Suggested{ticket.intent_confidence != null && `, ${formatMatch(ticket.intent_confidence)}`}
+              </span>
+            )}
+            {ticket.intent_source === 'agent' && <span className="block text-xs text-muted">Set by the assistant</span>}
+            <span className="block">
+              <ChangeIntent ticket={ticket} />
+            </span>
+          </Fact>
           {ticket.region && <Fact label="Region">{REGION[ticket.region]}</Fact>}
           {ticket.booking_ref && <Fact label="Booking">{ticket.booking_ref}</Fact>}
           {ticket.check_in_at && (

@@ -1,8 +1,13 @@
-"""Intent taxonomy v1 (contract §8.3; codes are frozen) and the placeholder suggester."""
+"""Intent taxonomy v1 (contract §8.3; codes are frozen) and how a ticket gets its type."""
 
-import re
+import asyncio
 
-from opsdesk.cases.schemas import Intent, IntentCode, IntentSuggestion
+import structlog
+
+from opsdesk.ai.public import suggest_intents
+from opsdesk.cases.schemas import CreateTicket, Intent, IntentCode, IntentSource, IntentSuggestion
+
+log = structlog.get_logger(__name__)
 
 _TAXONOMY: list[tuple[IntentCode, str, str, str | None, str]] = [
     ("cancellation", "Cancellation", "Cancel a booking under its policy.", None, "Please cancel this hotel"),
@@ -47,26 +52,37 @@ INTENTS = [
     for code, label, description, parent, example in _TAXONOMY
 ]
 
-# First match wins within a word; several intents can match one text.
-_KEYWORDS: list[tuple[IntentCode, str]] = [
-    ("refund_status", "refund"),
-    ("cancellation", "cancel"),
-    ("reconfirmation", "reconfirm"),
-    ("overbooking_relocation", "overbook"),
-    ("invoice_request", "invoice"),
-    ("payment_issue", "payment"),
-    ("disruption_flight", "flight"),
-    ("disruption_advisory", "airspace"),
-    ("amendment_name", "name"),
-    ("amendment_dates", "date"),
-]
+LABELS: dict[str | None, str] = {intent.code: intent.label for intent in INTENTS} | {None: "not set"}
+
+# Below this the suggester has found no clear cue in the text, or cues for several types. On the demo tickets
+# and nine invented ones, texts with a cue scored 0.46 or more and the others 0.26 or less (fastembed).
+CLEAR = 0.4
+SUGGEST_TIMEOUT_S = 3.0
 
 
-def suggest_placeholder(text: str) -> list[IntentSuggestion]:
-    """Keyword matching, until ai.public.suggest_intents replaces it (M2-09). Confidences are fixed, not measured."""
-    found = [
-        IntentSuggestion(code=code, confidence=0.5, rationale=f'Placeholder match on the word "{word}".')
-        for code, word in _KEYWORDS
-        if re.search(rf"\b{word}", text, re.IGNORECASE)
-    ]
-    return found[:3] or [IntentSuggestion(code="other", confidence=0.1, rationale="No keyword matched.")]
+async def suggest(text: str, booking_ref: str | None = None) -> list[IntentSuggestion]:
+    found = await suggest_intents(text, booking_ref)
+    return [IntentSuggestion.model_validate(entry, from_attributes=True) for entry in found]
+
+
+async def decide(new: CreateTicket) -> tuple[IntentCode | None, IntentSource | None, float | None]:
+    """The type of a new ticket, where it came from and, if it was suggested, the confidence.
+
+    Without a type the ticket gets a clear suggestion. A caller who says a type was suggested is not taken at their
+    word. The suggester only helps: a ticket is created without it when it fails or is slow.
+    """
+    if new.intent_code and new.intent_source != "suggested":
+        return new.intent_code, new.intent_source or "manual", None
+    try:
+        async with asyncio.timeout(SUGGEST_TIMEOUT_S):
+            found = await suggest(f"{new.title}\n{new.description}", new.booking_ref)
+    except Exception:
+        log.exception("intent_suggestion_failed")
+        return new.intent_code, new.intent_code and new.intent_source, None
+    if new.intent_code:
+        confidence = next((entry.confidence for entry in found if entry.code == new.intent_code), None)
+        return new.intent_code, "suggested" if confidence is not None else "manual", confidence
+    best = found[0] if found else None
+    if best is None or best.code == "other" or best.confidence < CLEAR:
+        return None, None, None
+    return best.code, "suggested", best.confidence

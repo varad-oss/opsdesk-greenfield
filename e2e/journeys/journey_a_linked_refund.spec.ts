@@ -8,7 +8,7 @@ test('a new refund ticket shows the two earlier contacts about its booking', asy
   await priya.getByRole('navigation').getByRole('link', { name: 'Tickets', exact: true }).click()
   await priya.getByRole('button', { name: 'New ticket' }).click()
   await priya.getByLabel('Subject').fill(subject)
-  await priya.getByLabel('Details').fill('Nine days since the cancellation.')
+  await priya.getByLabel('Details').fill('Refund not received after nine days.')
   await priya.getByLabel('Booking reference (optional)').fill('TBOH-415907')
   await priya.getByRole('button', { name: 'Use “Refund status”' }).click()
   await priya.getByRole('button', { name: 'Raise ticket' }).click()

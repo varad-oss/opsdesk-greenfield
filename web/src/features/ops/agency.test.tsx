@@ -90,7 +90,9 @@ test('a new ticket takes the suggested type and opens once it is raised', async 
   await user.type(screen.getByLabelText('Subject'), 'Kapoor refund')
   await user.type(screen.getByLabelText('Details'), 'The refund has not arrived.')
   await user.type(screen.getByLabelText('Booking reference (optional)'), ' tboh-415907')
-  await user.click(await screen.findByRole('button', { name: 'Use “Refund status”' }))
+  const suggestion = await screen.findByRole('button', { name: 'Use “Refund status”' })
+  expect(suggestion).toHaveAccessibleDescription("50% match: mentions 'refund'")
+  await user.click(suggestion)
   expect(screen.getByLabelText('Type of request')).toHaveDisplayValue('Refund status')
   await user.click(screen.getByRole('button', { name: 'Raise ticket' }))
 

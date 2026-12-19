@@ -14,7 +14,7 @@ from sqlalchemy import insert, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from opsdesk.cases import bookings, events, repository, transitions
+from opsdesk.cases import bookings, events, intents, repository, transitions
 from opsdesk.cases.models import DoneOnceRow, EscalationRow, MessageRow, TicketRow, TimelineRow
 from opsdesk.cases.repository import Condition, Found, Sort
 from opsdesk.cases.rules import AGENCY_TIMELINE, MESSAGE_LABELS, REOPEN_WINDOW, can_operate, triage_queue
@@ -45,6 +45,7 @@ from opsdesk.core.tenancy import STAFF_ROLES, Principal, Region, Role
 from opsdesk.core.time import now
 from opsdesk.core.types import ActorRef
 from opsdesk.iam import public as iam
+from opsdesk.platform.public import audit
 from opsdesk.sla.public import TicketSla, evaluate
 
 ESCALATION_ROLES: frozenset[Role] = frozenset({"escalation_manager", "ops_lead", "admin"})
@@ -306,10 +307,11 @@ async def create_ticket(new: CreateTicket, key: str | None = None) -> Ticket:
     if not context.is_staff and context.agency_id != new.agency_id:
         raise not_found("agency")
     details = await bookings.look_up(new.booking_ref, new.agency_id, new.booking_item_id)
+    intent_code, intent_source, intent_confidence = await intents.decide(new)
 
     async def run() -> Ticket:
         async with transaction() as session:
-            fields = new.model_dump(exclude={"attachment_document_ids", "priority", "intent_source"})
+            fields = new.model_dump(exclude={"attachment_document_ids", "priority", "intent_code", "intent_source"})
             at = now()
             row = TicketRow(
                 **fields,
@@ -318,7 +320,9 @@ async def create_ticket(new: CreateTicket, key: str | None = None) -> Ticket:
                 ticket_number=await repository.next_number(session),
                 priority=new.priority or "p3",
                 status="new",
-                intent_source=(new.intent_source or "manual") if new.intent_code else None,
+                intent_code=intent_code,
+                intent_source=intent_source,
+                intent_confidence=intent_confidence,
                 queue=triage_queue(details.region),
                 created_by=_actor(None).model_dump(),
                 theme_ids=[],
@@ -343,14 +347,22 @@ async def update_ticket(ticket_id: str, patch: TicketPatch) -> Ticket:
         row = await _lock(session, ticket_id, operate=bool(set(changes) - {"title", "description"}))
         names = sorted(name for name, value in changes.items() if getattr(row, name) != value)
         if names:
+            old_intent = row.intent_code
+            change = {"from": old_intent, "from_source": row.intent_source, "from_confidence": row.intent_confidence}
             for name in names:
                 setattr(row, name, changes[name])
+            row.updated_at = now()
+            others = [name for name in names if name != "intent_code"]
+            if others:
+                await _record(session, row, "ticket.updated", f"Changed {', '.join(others)}", {"changed": others})
             if "intent_code" in names:
                 by_agent = tenancy.current().principal.acting_as == "ai_agent"
                 row.intent_source, row.intent_confidence = "agent" if by_agent else "manual", None
-            row.updated_at = now()
+                summary = f"Type changed from {intents.LABELS[old_intent]} to {intents.LABELS[row.intent_code]}"
+                await _record(session, row, "ticket.updated", summary, {"changed": ["intent_code"]})
+                change |= {"to": row.intent_code, "to_source": row.intent_source}
+                await audit("cases.intent_changed", "ticket", row.id, change, _actor(None), session)
             set_due(row)
-            await _record(session, row, "ticket.updated", f"Changed {', '.join(names)}", {"changed": names})
             await _publish(session, row, events.TicketUpdated(ticket_id=row.id, changed=names), None)
         return await get_ticket(ticket_id)
 

@@ -3,8 +3,9 @@ import { type ComponentProps, type ReactElement, useEffect, useId, useState } fr
 import { useNavigate } from 'react-router'
 import { ApiError } from '@/api/client'
 import { useAuth } from '@/app/auth'
-import { Button, Dialog, DialogClose, DialogContent, DialogTrigger, Input, Select, Textarea } from '@/design'
-import { type IntentCode, useCreateTicket, useIntents, useSuggestedIntent } from './api'
+import { Button, Dialog, DialogClose, DialogContent, DialogTrigger, Input, Textarea } from '@/design'
+import { type IntentCode, useCreateTicket } from './api'
+import { IntentPicker } from './IntentPicker'
 
 export function NewTicket() {
   return (
@@ -27,13 +28,11 @@ function NewTicketForm() {
   const { principal } = useAuth()
   const navigate = useNavigate()
   const create = useCreateTicket()
-  const { intents, label } = useIntents()
   // The key belongs to these exact fields: sending them again is a retry, changing one makes a new request.
   const [form, setForm] = useState({ ...EMPTY, key: '' })
   const edit = (fields: Partial<typeof EMPTY>) => setForm({ ...form, ...fields, key: crypto.randomUUID() })
 
-  const guess = useSuggestedIntent(useDebounced(`${form.title}\n${form.description}`.trim())).data
-  const suggestion = guess && guess !== form.intent ? guess : null
+  const settledText = useDebounced(`${form.title}\n${form.description}`.trim())
 
   const problem = create.error instanceof ApiError ? create.error.problem : null
   const bookingError = problem?.errors?.find((error) => error.field === 'body.booking_ref')?.message
@@ -91,33 +90,12 @@ function NewTicketForm() {
           />
         )}
       </Field>
-      <div className="space-y-2">
-        <Field label="Type of request">
-          {(props) => (
-            <Select
-              {...props}
-              value={form.intent}
-              onChange={(e) => edit({ intent: e.target.value as IntentCode | '', suggested: false })}
-            >
-              <option value="">Not sure</option>
-              {intents.map((intent) => (
-                <option key={intent.code} value={intent.code}>
-                  {intent.label}
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>
-        {suggestion && (
-          <button
-            type="button"
-            className="rounded-full bg-accent-soft px-3 py-1 text-sm font-medium text-accent-strong hover:brightness-95"
-            onClick={() => edit({ intent: suggestion, suggested: true })}
-          >
-            Use “{label(suggestion)}”
-          </button>
-        )}
-      </div>
+      <IntentPicker
+        value={form.intent}
+        onChange={(intent, suggested) => edit({ intent, suggested })}
+        text={settledText}
+        empty="Not sure"
+      />
       {create.error && !bookingError && (
         <p role="alert" className="text-sm text-danger">
           {create.error.message}

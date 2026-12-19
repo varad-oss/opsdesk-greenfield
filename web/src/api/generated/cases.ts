@@ -101,7 +101,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Suggest */
+        /**
+         * Suggest
+         * @description The best three, most likely first.
+         */
         post: operations["cases_suggest"];
         delete?: never;
         options?: never;

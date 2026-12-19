@@ -63,11 +63,16 @@ test('a matching ticket opens its own alert, source and booking without navigati
 
 test('an expired link does not silently open an unrelated disruption', async () => {
   server.use(http.get('*/api/v1/travel/disruptions', () => HttpResponse.json([alert])))
+  const plan = vi.fn(() => HttpResponse.json({ items: [] }))
+  server.use(http.get('*/api/v1/agent/disruptions/dsr_dubai/plan', plan))
   const user = display('/ops/disruptions?disruption=expired', 'ops_lead')
   expect(await screen.findByText('This disruption is no longer active')).toBeVisible()
   expect(screen.queryByText('TBOH-418230')).toBeNull()
   await user.click(screen.getByRole('link', { name: /DXB/ }))
-  expect(screen.getByText('View bulk plan')).toBeVisible()
+  expect(plan).not.toHaveBeenCalled()
+  await user.click(screen.getByText('View bulk plan'))
+  expect(await screen.findByText('No affected bookings in this bulk plan')).toBeVisible()
+  expect(plan).toHaveBeenCalledTimes(1)
 })
 
 test('hides the banner on session change and skips agency requests', async () => {

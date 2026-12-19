@@ -12,6 +12,7 @@ from opsdesk.core.events import EventPayload, publish
 from opsdesk.core.ids import new_id
 from opsdesk.core.time import now
 from opsdesk.core.types import ActorRef
+from opsdesk.knowledge.public import same_rate_enabled
 from opsdesk.platform import public as platform
 from opsdesk.supply import public as supply
 from opsdesk.transactions import events, rules
@@ -114,6 +115,8 @@ async def calculate(session: AsyncSession, request: QuoteInput, quote_id: str) -
         waiver_ref, conditions = await supply.approved_waiver(
             session, waiver_id, booking.agency_id, booking.booking_ref, item.supplier_id, [item.id]
         )
+    if request.operation_type == "change_dates" and not await same_rate_enabled(session):
+        raise ProblemError("policy_violation", detail="The same-rate policy is unavailable.")
     result = rules.price(request, booking, quote_id, waiver_ref, conditions)
     # Even a same-rate amendment can change which stay a cancellation would affect.
     basis = booking.model_dump(mode="json", include={"id", "created_at", "items", "paid"})

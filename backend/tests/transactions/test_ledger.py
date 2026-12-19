@@ -14,6 +14,7 @@ from opsdesk.core.money import Money
 from opsdesk.core.scenario import SeedContext
 from opsdesk.core.testing import DEMO_PRINCIPALS, as_user
 from opsdesk.core.types import ActorRef
+from opsdesk.knowledge.seed import seed as seed_knowledge
 from opsdesk.seed.scenarios.flagship import flagship
 from opsdesk.seed.seed import load
 from opsdesk.transactions import ledger, public
@@ -32,6 +33,7 @@ ACTOR = ActorRef.from_principal(AGENCY)
 async def scenario(api, frozen_clock, owner_session):
     ctx = SeedContext(session=owner_session, now=frozen_clock)
     await seed_travel(ctx, flagship(frozen_clock))
+    await seed_knowledge(ctx, flagship(frozen_clock))
     await owner_session.commit()
     prior = set(await owner_session.scalars(text("SELECT id FROM travel.refund")))
     with tenancy.use(AGENCY):

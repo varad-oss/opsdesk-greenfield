@@ -11,6 +11,7 @@ from opsdesk.core.errors import not_found
 from opsdesk.core.money import Money
 from opsdesk.core.time import now
 from opsdesk.core.types import SourceRef
+from opsdesk.knowledge.public import same_rate_enabled
 from opsdesk.travel import policy, repository
 from opsdesk.travel.flagship import flagship_travel
 from opsdesk.travel.models import FlightStatusRow
@@ -163,6 +164,9 @@ async def find_alternatives(
     item = b.items[0]
     if not item.hotel or not item.check_in or item.supplier_id != "sup_azure_creek":
         return []
+    async with db.session() as session:
+        if not await same_rate_enabled(session):
+            return []
     offer_date = item.check_in + timedelta(days=1)
     if check_in not in (None, offer_date) or nights not in (None, item.hotel.nights) or offer_date <= now().date():
         return []

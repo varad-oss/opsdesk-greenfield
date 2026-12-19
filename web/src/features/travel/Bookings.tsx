@@ -7,6 +7,7 @@ import type { components } from '@/api/generated/travel'
 import { getSession, onSessionChange } from '@/api/session'
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Input, MoneyText, Skeleton, SourceChip } from '@/design'
 import { BookingAlert } from './Alerts'
+import { PolicyLookup } from './PolicyLookup'
 
 type Booking = components['schemas']['Booking']
 type Policy = components['schemas']['CancellationPolicy']
@@ -100,6 +101,7 @@ export function BookingContextCard({ bookingRef }: { bookingRef: string }) {
           Amount paid <MoneyText className="font-semibold" value={data.paid} />
         </p>
         {data.policy && data.status === 'confirmed' && <PolicyDetails policy={data.policy} />}
+        <PolicyLookup key={data.booking_ref} />
       </CardContent>}
     </Card>
   )

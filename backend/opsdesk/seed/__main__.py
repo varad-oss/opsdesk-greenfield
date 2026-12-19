@@ -15,8 +15,6 @@ async def main() -> None:
     args = parser.parse_args()
     if args.archive_rows < 0:
         parser.error("--archive-rows cannot be negative")
-    if args.archive_rows:
-        print("Archive volume requested. The cases seed currently loads live tickets only.")
     scenario = flagship(archive_rows=args.archive_rows)
     try:
         print(scenario.name, scenario.t0.isoformat(), await load(scenario))

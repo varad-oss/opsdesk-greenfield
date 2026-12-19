@@ -17,6 +17,7 @@ function Impact({ alert, canPlan, scope }: {
   canPlan: boolean
   scope: ReturnType<typeof useDisruptions>['scope']
 }) {
+  const [showPlan, setShowPlan] = useState(false)
   const [expanded, setExpanded] = useState<string>()
   const [filter, setFilter] = useState('')
   const refs = alert.affected_booking_refs.filter(ref => ref.toUpperCase().includes(filter.trim().toUpperCase()))
@@ -65,9 +66,9 @@ function Impact({ alert, canPlan, scope }: {
           </li>)}
         </ul>}
     </section>
-    {canPlan && <details>
+    {canPlan && <details onToggle={event => setShowPlan(event.currentTarget.open)}>
       <summary className="cursor-pointer font-semibold">View bulk plan</summary>
-      <BulkPlanPanel disruptionId={alert.id} />
+      {showPlan && <BulkPlanPanel disruptionId={alert.id} />}
     </details>}
   </div>
 }

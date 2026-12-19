@@ -417,6 +417,21 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
             key=f"waiver_req_{waiver.id}",
             reason=f"Waiting for supplier waiver {waiver.waiver_ref}",
         )
+        if issue.ticket_id:
+            from datetime import timedelta
+
+            from opsdesk.agent import followups
+
+            silence_hours = followups.policy_int(state.policy_rules, "supplier.silence.escalation_hours", 48)
+            await followups.schedule_for_issue(
+                state,
+                hooks,
+                ticket_id=issue.ticket_id,
+                due_at=now() + timedelta(hours=silence_hours),
+                check="waiver_answer",
+                stage="execute",
+                key=f"waiver_{waiver.id}",
+            )
         issue.status = "awaiting_external"
         await persistence.upsert_issue(principal, issue)
         await persistence.update_session_status(principal, state.session_id, "waiting_external")

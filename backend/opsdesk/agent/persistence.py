@@ -7,12 +7,14 @@ from datetime import datetime
 from typing import Any, Literal, cast
 
 from sqlalchemy import or_, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from opsdesk.agent.models import (
     CaseIssueRow,
     ConsentRequestRow,
     FindingRow,
+    FollowUpRow,
     HandoffBriefRow,
     MessageRow,
     ResolutionOptionRow,
@@ -31,6 +33,7 @@ from opsdesk.agent.schemas import (
     ConsentCondition,
     ConsentRequest,
     Finding,
+    FollowUp,
     HandoffBrief,
     IssueEntities,
     ResolutionOption,
@@ -436,6 +439,120 @@ async def find_waiting_runs(principal: Principal, correlation_key: str) -> list[
             ]
 
 
+async def find_open_waits_for_session(
+    principal: Principal,
+    session_id: str,
+    *,
+    waiting_for: WaitingFor | None = None,
+) -> list[WaitingRunRecord]:
+    with tenancy.use(principal):
+        async with db.session() as dbs:
+            stmt = (
+                select(WaitRow, RunRow, SessionRow)
+                .join(RunRow, WaitRow.run_id == RunRow.id)
+                .join(SessionRow, RunRow.session_id == SessionRow.id)
+                .where(
+                    SessionRow.id == session_id,
+                    WaitRow.resolved_at.is_(None),
+                )
+            )
+            if waiting_for is not None:
+                stmt = stmt.where(WaitRow.waiting_for == waiting_for)
+            rows = (await dbs.execute(stmt)).all()
+            return [
+                WaitingRunRecord(
+                    run_id=wait_row.run_id,
+                    session_id=session_row.id,
+                    agency_id=session_row.agency_id,
+                    user_id=session_row.user_id,
+                    waiting_for=wait_row.waiting_for,
+                    correlation_key=wait_row.correlation_key,
+                )
+                for wait_row, _run_row, session_row in rows
+            ]
+
+
+async def upsert_follow_up(
+    principal: Principal,
+    follow_up: FollowUp,
+    *,
+    idempotency_key: str,
+    agency_id: str | None = None,
+) -> FollowUp:
+    with tenancy.use(principal):
+        async with db.session() as dbs:
+            stmt = (
+                pg_insert(FollowUpRow)
+                .values(
+                    id=follow_up.id,
+                    agency_id=_agency_for(principal, agency_id),
+                    ticket_id=follow_up.ticket_id,
+                    due_at=follow_up.due_at,
+                    check=follow_up.check,
+                    state=follow_up.state,
+                    created_by=dict(follow_up.created_by),
+                    idempotency_key=idempotency_key,
+                )
+                .on_conflict_do_nothing(index_elements=["idempotency_key"])
+            )
+            await dbs.execute(stmt)
+            row = (
+                (await dbs.execute(select(FollowUpRow).where(FollowUpRow.idempotency_key == idempotency_key)))
+                .scalars()
+                .one()
+            )
+            return _to_follow_up(row)
+
+
+async def update_issue_status_by_ticket(
+    principal: Principal,
+    ticket_id: str,
+    status: Literal["open", "investigating", "awaiting_user", "awaiting_external", "resolved", "handed_off"],
+) -> None:
+    with tenancy.use(principal):
+        async with db.session() as dbs:
+            rows = (await dbs.execute(select(CaseIssueRow).where(CaseIssueRow.ticket_id == ticket_id))).scalars().all()
+            for row in rows:
+                row.status = status
+                row.updated_at = now()
+
+
+async def get_follow_up(principal: Principal, follow_up_id: str) -> FollowUp | None:
+    with tenancy.use(principal):
+        async with db.session() as dbs:
+            row = await dbs.get(FollowUpRow, follow_up_id)
+            if row is None:
+                return None
+            return _to_follow_up(row)
+
+
+async def update_follow_up_state(
+    principal: Principal,
+    follow_up_id: str,
+    state: Literal["scheduled", "done", "cancelled"],
+) -> FollowUp | None:
+    with tenancy.use(principal):
+        async with db.session() as dbs:
+            row = await dbs.get(FollowUpRow, follow_up_id)
+            if row is None:
+                return None
+            row.state = state
+            row.updated_at = now()
+            return _to_follow_up(row)
+
+
+async def list_follow_ups_for_ticket(principal: Principal, ticket_id: str) -> list[FollowUp]:
+    with tenancy.use(principal):
+        async with db.session() as dbs:
+            stmt = (
+                select(FollowUpRow)
+                .where(FollowUpRow.ticket_id == ticket_id)
+                .order_by(FollowUpRow.due_at, FollowUpRow.id)
+            )
+            rows = (await dbs.execute(stmt)).scalars().all()
+            return [_to_follow_up(r) for r in rows]
+
+
 async def load_session_view(principal: Principal, session_id: str) -> AssistSessionView | None:
     with tenancy.use(principal):
         async with db.session() as dbs:
@@ -749,4 +866,15 @@ def _to_consent(row: ConsentRequestRow) -> ConsentRequest:
         conditions_offered=[ConsentCondition.model_validate(c) for c in row.conditions_offered],
         state=cast(Literal["pending", "approved", "declined", "expired", "superseded"], row.state),
         created_at=row.created_at,
+    )
+
+
+def _to_follow_up(row: FollowUpRow) -> FollowUp:
+    return FollowUp(
+        id=row.id,
+        ticket_id=row.ticket_id,
+        due_at=row.due_at,
+        check=cast(Literal["refund_status", "waiver_answer", "reconfirmation", "custom"], row.check),
+        state=cast(Literal["scheduled", "done", "cancelled"], row.state),
+        created_by=dict(row.created_by),
     )

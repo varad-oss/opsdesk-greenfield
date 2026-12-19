@@ -86,7 +86,11 @@ async def _settle_non_actionable_issues(state: CaseFile, hooks: NodeHooks) -> di
             rf_ref = str(rf.get("ref", ""))
             rf_status = str(rf.get("status", "processing"))
             age_days = int(rf.get("age_days", 0))
-            sla_days = int(state.policy_rules.get("refund.sla.days", 7))
+            from datetime import timedelta
+
+            from opsdesk.agent import followups
+
+            sla_days = followups.policy_int(state.policy_rules, "refund.sla.days", 7)
             raw_amt = rf.get("amount") or {}
             amt = Money(
                 amount_minor=int(raw_amt.get("amount_minor", 0)),
@@ -112,6 +116,17 @@ async def _settle_non_actionable_issues(state: CaseFile, hooks: NodeHooks) -> di
                 key="refund_within_sla",
                 reason=f"Refund {rf_ref} within SLA ({rf_status})",
             )
+            if tid and rf_status.lower() not in ("settled", "completed"):
+                remaining_days = max(1, sla_days - age_days)
+                await followups.schedule_for_issue(
+                    state,
+                    hooks,
+                    ticket_id=tid,
+                    due_at=now() + timedelta(days=remaining_days),
+                    check="refund_status",
+                    stage="converse",
+                    key=f"refund_sla_{rf_ref or item.ordinal}",
+                )
             item.status = "resolved"
             await persistence.upsert_issue(principal, item)
             parts[item.id] = ReplyPart(kind="refund_status", issue_id=item.id, ordinal=item.ordinal)

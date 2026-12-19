@@ -48,25 +48,49 @@ def _refused[T](ctx: ToolContext, error: ProblemError) -> ToolResult[T]:
 
 
 async def schedule_follow_up(ctx: ToolContext, data: ScheduleFollowUp) -> ToolResult[FollowUp]:
+    from opsdesk.agent.followups import FOLLOW_UP_JOB_KIND
+    from opsdesk.platform import public as platform
+
     if ctx.principal.role not in ROLES:
         return _refused(ctx, ProblemError("forbidden"))
     if data.due_at <= ctx.now:
         return _refused(ctx, ProblemError("validation_failed", detail="A follow-up must be due in the future."))
     key = (ctx.principal.user_id or "system", ctx.idempotency_key)
-    # shortcut: ticket visibility is not checked until cases tools are reachable from here (M1-04/M1-17).
-    follow_up = store().follow_ups.setdefault(
-        key,
-        FollowUp(
-            id=new_id("fup"),
-            ticket_id=data.ticket_id,
-            due_at=data.due_at,
-            check=data.check,
-            state="scheduled",
-            created_by=ActorRef.from_principal(ctx.principal).model_dump(),
-        ),
+    scoped_idem_key = f"{ctx.principal.user_id or 'system'}:{ctx.idempotency_key}"
+    candidate = FollowUp(
+        id=new_id("fup"),
+        ticket_id=data.ticket_id,
+        due_at=data.due_at,
+        check=data.check,
+        state="scheduled",
+        created_by=ActorRef.from_principal(ctx.principal).model_dump(),
+    )
+    follow_up = await persistence.upsert_follow_up(
+        ctx.principal,
+        candidate,
+        idempotency_key=scoped_idem_key,
+    )
+    store().follow_ups[key] = follow_up
+    await platform.enqueue_job(
+        kind=FOLLOW_UP_JOB_KIND,
+        payload={
+            "follow_up_id": follow_up.id,
+            "ticket_id": follow_up.ticket_id,
+            "check": follow_up.check,
+            "agency_id": ctx.principal.agency_id,
+            "session_id": ctx.session_id,
+            "requested_by_user_id": ctx.principal.user_id,
+            "requested_by_role": ctx.principal.role,
+            "requested_by_name": ctx.principal.display_name,
+        },
+        run_at=follow_up.due_at,
+        idempotency_key=f"follow_up:{follow_up.id}",
     )
     return ToolResult(
-        ok=True, data=follow_up, as_of=ctx.now, summary=f"Follow-up ({data.check}) scheduled for {data.ticket_id}"
+        ok=True,
+        data=follow_up,
+        as_of=ctx.now,
+        summary=f"Follow-up ({follow_up.check}) scheduled for {follow_up.ticket_id}",
     )
 
 

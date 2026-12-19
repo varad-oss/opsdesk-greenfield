@@ -35,6 +35,7 @@ function visible() {
 }
 
 export const handlers = [
+  http.get('*/api/v1/supply/side-conversations', () => HttpResponse.json([])),
   http.get('*/api/v1/travel/bookings', ({ request }) => {
     const q = new URL(request.url).searchParams.get('q')?.toLowerCase() ?? ''
     const match = 'tboh-418230 anil rao meera rao dubai'.includes(q)

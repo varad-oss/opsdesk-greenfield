@@ -79,3 +79,11 @@ class WaiverRequestRow(AgencyScoped, Timestamps, Base):
     supplier_id: Mapped[str] = mapped_column(sa.String())
     state: Mapped[str] = mapped_column(sa.String())
     details: Mapped[Any] = mapped_column(postgresql.JSONB())
+
+
+class CommandReceipt(AgencyScoped, Base):
+    __tablename__ = "command_receipt"
+    __table_args__ = ({"schema": "supply"},)
+    command_key: Mapped[str] = mapped_column(sa.String(), primary_key=True)
+    fingerprint: Mapped[str] = mapped_column(sa.String())
+    result: Mapped[Any] = mapped_column(postgresql.JSONB())

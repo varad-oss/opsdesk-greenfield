@@ -328,9 +328,13 @@ async def test_coordinator_requires_a_bound_decision_and_replays_each_step():
     assert not specs["execute_operation"].model_visible and not specs["record_consent"].model_visible
     assert specs["execute_operation"].requires_consent
 
+    from opsdesk.core.ids import new_id
+
+    run_id = new_id("run")
+
     async def call(name, **args):
         spec = specs[name]
-        ctx = tool_context(AGENCY.as_ai_agent(), name).model_copy(update={"session_id": "ses_demo"})
+        ctx = tool_context(AGENCY.as_ai_agent(), f"{run_id}:{name}").model_copy(update={"session_id": "ses_demo"})
         return await spec.handler(ctx, spec.input_model.model_validate(args))
 
     data = {"booking_ref": REF, "operation_type": "cancel_booking"}

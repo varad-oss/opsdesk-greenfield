@@ -1,1 +1,670 @@
-[]
+[
+  {
+    "allowed_roles": [
+      "admin",
+      "escalation_manager",
+      "ops_agent",
+      "ops_lead",
+      "system"
+    ],
+    "approval_policy": "never",
+    "description": "Open a ticket thread with explicit recipients.",
+    "input_schema": {
+      "$defs": {
+        "Recipient": {
+          "additionalProperties": false,
+          "properties": {
+            "added_at": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Added At"
+            },
+            "display_name": {
+              "maxLength": 240,
+              "minLength": 1,
+              "title": "Display Name",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "supplier",
+                "agency",
+                "tbo_team",
+                "email"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "ref": {
+              "maxLength": 240,
+              "minLength": 1,
+              "title": "Ref",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "ref",
+            "display_name"
+          ],
+          "title": "Recipient",
+          "type": "object"
+        },
+        "SideMessageInput": {
+          "additionalProperties": false,
+          "properties": {
+            "body": {
+              "maxLength": 4000,
+              "minLength": 1,
+              "title": "Body",
+              "type": "string"
+            },
+            "structured": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/SupplierAsk"
+                },
+                {
+                  "$ref": "#/$defs/SupplierAnswer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Structured"
+            }
+          },
+          "required": [
+            "body"
+          ],
+          "title": "SideMessageInput",
+          "type": "object"
+        },
+        "SupplierAnswer": {
+          "additionalProperties": false,
+          "properties": {
+            "details": {
+              "additionalProperties": true,
+              "title": "Details",
+              "type": "object"
+            },
+            "outcome": {
+              "enum": [
+                "approved",
+                "declined",
+                "alternative_offered",
+                "need_info",
+                "confirmed"
+              ],
+              "title": "Outcome",
+              "type": "string"
+            },
+            "reference": {
+              "anyOf": [
+                {
+                  "maxLength": 240,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Reference"
+            }
+          },
+          "required": [
+            "outcome"
+          ],
+          "title": "SupplierAnswer",
+          "type": "object"
+        },
+        "SupplierAsk": {
+          "additionalProperties": false,
+          "properties": {
+            "booking_ref": {
+              "maxLength": 240,
+              "minLength": 1,
+              "title": "Booking Ref",
+              "type": "string"
+            },
+            "details": {
+              "additionalProperties": true,
+              "title": "Details",
+              "type": "object"
+            },
+            "kind": {
+              "enum": [
+                "waiver_request",
+                "reconfirmation",
+                "refund_chase",
+                "availability",
+                "info"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "booking_ref"
+          ],
+          "title": "SupplierAsk",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "first_message": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SideMessageInput"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "participants": {
+          "items": {
+            "$ref": "#/$defs/Recipient"
+          },
+          "maxItems": 30,
+          "minItems": 1,
+          "title": "Participants",
+          "type": "array"
+        },
+        "subject": {
+          "maxLength": 240,
+          "minLength": 1,
+          "title": "Subject",
+          "type": "string"
+        },
+        "ticket_id": {
+          "maxLength": 240,
+          "minLength": 1,
+          "title": "Ticket Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ticket_id",
+        "subject",
+        "participants"
+      ],
+      "title": "OpenConversation",
+      "type": "object"
+    },
+    "model_visible": false,
+    "name": "supply.open_side_conversation",
+    "output_schema": {
+      "$defs": {
+        "ActorRef": {
+          "properties": {
+            "display_name": {
+              "title": "Display Name",
+              "type": "string"
+            },
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Id"
+            },
+            "on_behalf_of": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "On Behalf Of"
+            },
+            "type": {
+              "enum": [
+                "user",
+                "ai_agent",
+                "system",
+                "supplier"
+              ],
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "display_name"
+          ],
+          "title": "ActorRef",
+          "type": "object"
+        },
+        "SideParticipant": {
+          "additionalProperties": false,
+          "properties": {
+            "added_at": {
+              "title": "Added At",
+              "type": "string"
+            },
+            "display_name": {
+              "maxLength": 240,
+              "minLength": 1,
+              "title": "Display Name",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "supplier",
+                "agency",
+                "tbo_team",
+                "email"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "ref": {
+              "maxLength": 240,
+              "minLength": 1,
+              "title": "Ref",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "ref",
+            "display_name",
+            "added_at"
+          ],
+          "title": "SideParticipant",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "created_at": {
+          "title": "Created At",
+          "type": "string"
+        },
+        "created_by": {
+          "$ref": "#/$defs/ActorRef"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "last_message_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Message At"
+        },
+        "participants": {
+          "items": {
+            "$ref": "#/$defs/SideParticipant"
+          },
+          "title": "Participants",
+          "type": "array"
+        },
+        "status": {
+          "enum": [
+            "open",
+            "awaiting_reply",
+            "answered",
+            "closed"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "subject": {
+          "title": "Subject",
+          "type": "string"
+        },
+        "ticket_id": {
+          "title": "Ticket Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ticket_id",
+        "subject",
+        "status",
+        "participants",
+        "created_by",
+        "created_at"
+      ],
+      "title": "SideConversation",
+      "type": "object"
+    },
+    "requires_consent": false,
+    "side_effect": "communicate",
+    "source_kind": "supplier_system",
+    "version": 1
+  },
+  {
+    "allowed_roles": [
+      "admin",
+      "escalation_manager",
+      "ops_agent",
+      "ops_lead",
+      "system"
+    ],
+    "approval_policy": "never",
+    "description": "Send a message to existing thread recipients.",
+    "input_schema": {
+      "$defs": {
+        "SupplierAnswer": {
+          "additionalProperties": false,
+          "properties": {
+            "details": {
+              "additionalProperties": true,
+              "title": "Details",
+              "type": "object"
+            },
+            "outcome": {
+              "enum": [
+                "approved",
+                "declined",
+                "alternative_offered",
+                "need_info",
+                "confirmed"
+              ],
+              "title": "Outcome",
+              "type": "string"
+            },
+            "reference": {
+              "anyOf": [
+                {
+                  "maxLength": 240,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Reference"
+            }
+          },
+          "required": [
+            "outcome"
+          ],
+          "title": "SupplierAnswer",
+          "type": "object"
+        },
+        "SupplierAsk": {
+          "additionalProperties": false,
+          "properties": {
+            "booking_ref": {
+              "maxLength": 240,
+              "minLength": 1,
+              "title": "Booking Ref",
+              "type": "string"
+            },
+            "details": {
+              "additionalProperties": true,
+              "title": "Details",
+              "type": "object"
+            },
+            "kind": {
+              "enum": [
+                "waiver_request",
+                "reconfirmation",
+                "refund_chase",
+                "availability",
+                "info"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "booking_ref"
+          ],
+          "title": "SupplierAsk",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "body": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Body",
+          "type": "string"
+        },
+        "side_conversation_id": {
+          "title": "Side Conversation Id",
+          "type": "string"
+        },
+        "structured": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SupplierAsk"
+            },
+            {
+              "$ref": "#/$defs/SupplierAnswer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Structured"
+        }
+      },
+      "required": [
+        "body",
+        "side_conversation_id"
+      ],
+      "title": "SendInput",
+      "type": "object"
+    },
+    "model_visible": false,
+    "name": "supply.send_side_message",
+    "output_schema": {
+      "$defs": {
+        "ActorRef": {
+          "properties": {
+            "display_name": {
+              "title": "Display Name",
+              "type": "string"
+            },
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Id"
+            },
+            "on_behalf_of": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "On Behalf Of"
+            },
+            "type": {
+              "enum": [
+                "user",
+                "ai_agent",
+                "system",
+                "supplier"
+              ],
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "display_name"
+          ],
+          "title": "ActorRef",
+          "type": "object"
+        },
+        "SupplierAnswer": {
+          "additionalProperties": false,
+          "properties": {
+            "details": {
+              "additionalProperties": true,
+              "title": "Details",
+              "type": "object"
+            },
+            "outcome": {
+              "enum": [
+                "approved",
+                "declined",
+                "alternative_offered",
+                "need_info",
+                "confirmed"
+              ],
+              "title": "Outcome",
+              "type": "string"
+            },
+            "reference": {
+              "anyOf": [
+                {
+                  "maxLength": 240,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Reference"
+            }
+          },
+          "required": [
+            "outcome"
+          ],
+          "title": "SupplierAnswer",
+          "type": "object"
+        },
+        "SupplierAsk": {
+          "additionalProperties": false,
+          "properties": {
+            "booking_ref": {
+              "maxLength": 240,
+              "minLength": 1,
+              "title": "Booking Ref",
+              "type": "string"
+            },
+            "details": {
+              "additionalProperties": true,
+              "title": "Details",
+              "type": "object"
+            },
+            "kind": {
+              "enum": [
+                "waiver_request",
+                "reconfirmation",
+                "refund_chase",
+                "availability",
+                "info"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "booking_ref"
+          ],
+          "title": "SupplierAsk",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "title": "At",
+          "type": "string"
+        },
+        "author": {
+          "$ref": "#/$defs/ActorRef"
+        },
+        "body": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Body",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "side_conversation_id": {
+          "title": "Side Conversation Id",
+          "type": "string"
+        },
+        "structured": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SupplierAsk"
+            },
+            {
+              "$ref": "#/$defs/SupplierAnswer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Structured"
+        }
+      },
+      "required": [
+        "body",
+        "id",
+        "side_conversation_id",
+        "author",
+        "at"
+      ],
+      "title": "SideMessage",
+      "type": "object"
+    },
+    "requires_consent": false,
+    "side_effect": "communicate",
+    "source_kind": "supplier_system",
+    "version": 1
+  }
+]

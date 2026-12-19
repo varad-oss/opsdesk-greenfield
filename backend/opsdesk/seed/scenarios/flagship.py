@@ -37,9 +37,29 @@ def flagship(t0: datetime | None = None, archive_rows: int = 0) -> Scenario:
                     if i.hotel
                 ],
                 "threads": [
-                    {"id": "sdc_10988", "ticket_id": "tkt_10988", "participants": ["sup_lotus_bay"]},
+                    {
+                        "id": "sdc_10988",
+                        "ticket_id": "tkt_10988",
+                        "participants": ["sup_lotus_bay"],
+                        "opened_minutes_ago": 8 * 24 * 60,
+                        "sender": "usr_mei",
+                        "sender_name": "Mei",
+                        "subject": "Refund release · RF-77120",
+                        "body": "Please confirm the refund release date for the cancelled stay.",
+                        "structured": {
+                            "kind": "refund_chase",
+                            "booking_ref": "TBOH-415907",
+                            "details": {"refund_ref": "RF-77120"},
+                        },
+                        "reply": "The refund is awaiting release by our accounts team.",
+                    },
                     {
                         "id": "sdc_10996",
+                        "opened_minutes_ago": 150,
+                        "sender": "usr_omar",
+                        "sender_name": "Omar",
+                        "subject": "Dubai overbooking · room needed tonight",
+                        "body": "Please confirm if a room or a nearby alternative is available for tonight.",
                         "ticket_id": "tkt_10996",
                         "participants": ["sup_azure_creek", "tbo_team:hotel-contracting"],
                     },

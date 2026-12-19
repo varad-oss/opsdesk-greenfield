@@ -1,8 +1,13 @@
 """supply event contracts (§10.2)."""
 
+from datetime import timedelta
 from typing import Literal
 
-from opsdesk.core.events import EventPayload, Handler
+from opsdesk.core import db
+from opsdesk.core.config import get_settings
+from opsdesk.core.events import EventEnvelope, EventPayload, Handler
+from opsdesk.platform import public as platform
+from opsdesk.supply.models import SideMessageRow, WaiverRequestRow
 
 
 class SideMessageAdded(EventPayload):
@@ -22,4 +27,32 @@ class WaiverDecided(EventPayload):
 
 
 EVENTS: list[type[EventPayload]] = [SideMessageAdded, WaiverDecided]
-SUBSCRIPTIONS: list[tuple[str, Handler]] = []
+
+
+async def schedule_response(event: EventEnvelope) -> None:
+    settings = get_settings()
+    if settings.supplier_autoresponder != "auto" or event.data["author_kind"] == "supplier":
+        return
+    async with db.session() as s:
+        row = await s.get(SideMessageRow, event.data["message_id"])
+        if not row or not row.structured or row.structured.get("kind") != "waiver_request":
+            return
+        waiver_id = row.structured["details"]["waiver_id"]
+        waiver = await s.get(WaiverRequestRow, waiver_id)
+        if (
+            not waiver
+            or waiver.side_conversation_id != row.side_conversation_id
+            or waiver.state != "requested"
+            or waiver.supplier_id != "sup_azure_creek"
+            or waiver.details["reason_code"] != "force_majeure_airspace"
+        ):
+            return
+    await platform.enqueue_job(
+        "supply.respond",
+        {"agency_id": event.agency_id, "waiver_id": waiver_id},
+        run_at=event.time + timedelta(seconds=settings.supplier_autoresponder_delay_s),
+        idempotency_key=waiver_id,
+    )
+
+
+SUBSCRIPTIONS: list[tuple[str, Handler]] = [(SideMessageAdded.event_type, schedule_response)]

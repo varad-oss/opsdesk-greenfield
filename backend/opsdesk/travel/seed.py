@@ -4,8 +4,10 @@ from typing import Any
 
 from sqlalchemy.dialects.postgresql import insert
 
+from opsdesk.core import db, tenancy
 from opsdesk.core.scenario import Scenario, SeedContext
 from opsdesk.travel import models as m
+from opsdesk.travel.disruptions import refresh
 from opsdesk.travel.schemas import TravelSection
 
 
@@ -88,3 +90,10 @@ async def seed(ctx: SeedContext, scenario: Scenario) -> None:
             valid_to=advisory.valid_to,
             details=advisory.model_dump(mode="json"),
         )
+
+    # The demo is usable immediately, including with background loops disabled.
+    with tenancy.use(tenancy.system_principal()):
+        await db.apply_tenant_settings(ctx.session)
+        await refresh(ctx.session, ctx.now)
+        await ctx.session.flush()
+    await db.apply_tenant_settings(ctx.session)

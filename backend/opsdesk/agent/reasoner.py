@@ -11,7 +11,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from opsdesk.agent import persistence, verifier
+from opsdesk.agent import documents, persistence, verifier
 from opsdesk.agent.casefile import CaseFile
 from opsdesk.agent.events import StepCompletedEvent
 from opsdesk.agent.nodes import NodeHooks, deterministic_id, format_inr
@@ -184,7 +184,14 @@ def generate_cancellation_options(
     """
     has_charge = quote.breakdown.charge.amount_minor > 0
     has_disruption, _rebooking_date, evidence_label = extract_disruption_evidence(state)
-    can_waive = has_charge and waiver_rule_eligible(state) and has_disruption and state.waiver_outcome != "declined"
+    blocked_by_date_mismatch = documents.has_uncorroborated_date_mismatch(state, issue.id)
+    can_waive = (
+        has_charge
+        and waiver_rule_eligible(state)
+        and has_disruption
+        and not blocked_by_date_mismatch
+        and state.waiver_outcome != "declined"
+    )
 
     options: list[ResolutionOption] = [
         ResolutionOption(

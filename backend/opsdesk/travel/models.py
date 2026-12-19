@@ -130,6 +130,7 @@ class DisruptionRow(Timestamps, Base):
     __table_args__ = ({"schema": "travel"},)
     id: Mapped[str] = mapped_column(sa.String(), primary_key=True)
     kind: Mapped[str] = mapped_column(sa.String())
+    active_key: Mapped[str | None] = mapped_column(sa.String(), unique=True)
     window_from: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True))
     window_to: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True))
     details: Mapped[Any] = mapped_column(postgresql.JSONB())

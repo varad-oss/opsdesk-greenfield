@@ -81,6 +81,54 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
     if sent is None:
         return state
 
+    from datetime import timedelta
+
+    from opsdesk.agent import followups, tickets
+    from opsdesk.agent.nodes import format_inr
+    from opsdesk.core.time import now
+
+    # Record verified completion on the issue's ticket using stage="execute" (keeping verify strictly read-only).
+    tid = await tickets.ensure_ticket(state, hooks, issue=issue, stage="execute")
+    charge_text = format_inr(verified_op.quote.breakdown.charge)
+    refund_text = format_inr(verified_op.quote.breakdown.refund)
+    waiver_part = (
+        f"; waiver applied: {verified_op.quote.breakdown.waiver_applied}"
+        if verified_op.quote.breakdown.waiver_applied
+        else ""
+    )
+    ext_part = f"; supplier ref: {verified_op.external_ref}" if verified_op.external_ref else ""
+    await tickets.add_note(
+        state,
+        hooks,
+        ticket_id=tid,
+        body=(
+            f"Operation {verified_op.id} ({verified_op.type}) on {verified_op.booking_ref} verified: "
+            f"charge {charge_text}, refund {refund_text}{waiver_part}{ext_part}."
+        ),
+        stage="execute",
+        key=f"verified_{verified_op.id}",
+    )
+    await tickets.update_status(
+        state,
+        hooks,
+        ticket_id=tid,
+        status="resolved",
+        stage="execute",
+        key=f"verified_{verified_op.id}",
+        reason=f"Verified {verified_op.type} ({verified_op.external_ref or verified_op.id})",
+    )
+    if tid and (verified_op.refund_ref or verified_op.quote.breakdown.refund.amount_minor > 0):
+        sla_days = followups.policy_int(state.policy_rules, "refund.sla.days", 7)
+        await followups.schedule_for_issue(
+            state,
+            hooks,
+            ticket_id=tid,
+            due_at=now() + timedelta(days=sla_days),
+            check="refund_status",
+            stage="execute",
+            key=f"refund_{verified_op.id}",
+        )
+
     issue.status = "resolved"
     await persistence.upsert_issue(principal, issue)
 

@@ -119,8 +119,10 @@ async def test_f1_waiver_loop_e2e_via_event_outbox(api: httpx.AsyncClient) -> No
                 },
             )
 
-    delivered = await events.relay_once()
-    assert delivered >= 1
+    batches = 0
+    while await events.relay_once():
+        batches += 1
+    assert batches >= 1
 
     # Resumed run requoted at ₹0, auto-executed, verified, and ONLY NOW says 'completed'.
     view3 = (await api.get(f"/assist/sessions/{sid}", headers=_h("priya_mns"))).json()

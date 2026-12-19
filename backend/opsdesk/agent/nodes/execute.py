@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from opsdesk.agent import conversation, persistence, registry
+from opsdesk.agent import conversation, persistence, registry, tickets
 from opsdesk.agent.casefile import CaseFile
 from opsdesk.agent.conversation import ReplyPart
 from opsdesk.agent.events import (
@@ -120,6 +120,26 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
         )
         if sent is None:
             return state
+        await tickets.add_note(
+            state,
+            hooks,
+            ticket_id=issue.ticket_id,
+            body=(
+                f"Agency declined {op.type.replace('_', ' ')} for {op.booking_ref} "
+                "after quote expiry; operation withdrawn."
+            ),
+            stage="execute",
+            key="declined_expired",
+        )
+        await tickets.update_status(
+            state,
+            hooks,
+            ticket_id=issue.ticket_id,
+            status="resolved",
+            stage="execute",
+            key="declined_expired",
+            reason="Agency declined after quote expiry",
+        )
         issue.status = "resolved"
         await persistence.upsert_issue(principal, issue)
         state.route = "done"
@@ -241,6 +261,26 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
         )
         if sent is None:
             return state
+        await tickets.add_note(
+            state,
+            hooks,
+            ticket_id=issue.ticket_id,
+            body=(
+                f"Agency declined {op.type.replace('_', ' ')} for {op.booking_ref}; "
+                "operation withdrawn with no changes made."
+            ),
+            stage="execute",
+            key="declined",
+        )
+        await tickets.update_status(
+            state,
+            hooks,
+            ticket_id=issue.ticket_id,
+            status="resolved",
+            stage="execute",
+            key="declined",
+            reason="Agency declined operation",
+        )
         issue.status = "resolved"
         await persistence.upsert_issue(principal, issue)
         state.route = "done"
@@ -358,6 +398,40 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
         )
         if sent is None:
             return state
+        await tickets.add_note(
+            state,
+            hooks,
+            ticket_id=issue.ticket_id,
+            body=(
+                f"Requested supplier waiver {waiver.waiver_ref} for {op.booking_ref}; waiting for supplier decision."
+            ),
+            stage="execute",
+            key=f"waiver_req_{waiver.id}",
+        )
+        await tickets.update_status(
+            state,
+            hooks,
+            ticket_id=issue.ticket_id,
+            status="pending",
+            stage="execute",
+            key=f"waiver_req_{waiver.id}",
+            reason=f"Waiting for supplier waiver {waiver.waiver_ref}",
+        )
+        if issue.ticket_id:
+            from datetime import timedelta
+
+            from opsdesk.agent import followups
+
+            silence_hours = followups.policy_int(state.policy_rules, "supplier.silence.escalation_hours", 48)
+            await followups.schedule_for_issue(
+                state,
+                hooks,
+                ticket_id=issue.ticket_id,
+                due_at=now() + timedelta(hours=silence_hours),
+                check="waiver_answer",
+                stage="execute",
+                key=f"waiver_{waiver.id}",
+            )
         issue.status = "awaiting_external"
         await persistence.upsert_issue(principal, issue)
         await persistence.update_session_status(principal, state.session_id, "waiting_external")
@@ -471,6 +545,23 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
                 )
                 if sent is None:
                     return state
+                await tickets.add_note(
+                    state,
+                    hooks,
+                    ticket_id=issue.ticket_id,
+                    body=f"Internal approval {approval_key} rejected for {op.booking_ref}; operation withdrawn.",
+                    stage="execute",
+                    key=f"approval_rej_{approval_key}",
+                )
+                await tickets.update_status(
+                    state,
+                    hooks,
+                    ticket_id=issue.ticket_id,
+                    status="resolved",
+                    stage="execute",
+                    key=f"approval_rej_{approval_key}",
+                    reason=f"Internal approval {approval_key} rejected",
+                )
                 issue.status = "resolved"
                 await persistence.upsert_issue(principal, issue)
                 state.route = "done"
@@ -491,6 +582,23 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
                 )
                 if sent is None:
                     return state
+                await tickets.add_note(
+                    state,
+                    hooks,
+                    ticket_id=issue.ticket_id,
+                    body=f"Waiting for internal approval ({approval_key}) for {op.booking_ref}.",
+                    stage="execute",
+                    key=f"approval_wait_{approval_key}",
+                )
+                await tickets.update_status(
+                    state,
+                    hooks,
+                    ticket_id=issue.ticket_id,
+                    status="pending",
+                    stage="execute",
+                    key=f"approval_wait_{approval_key}",
+                    reason=f"Waiting for internal approval {approval_key}",
+                )
                 issue.status = "awaiting_external"
                 await persistence.upsert_issue(principal, issue)
                 await persistence.update_session_status(principal, state.session_id, "waiting_external")

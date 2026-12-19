@@ -107,7 +107,7 @@ async def consent(state: CaseFile, hooks: NodeHooks) -> CaseFile:
 
 async def external(state: CaseFile, hooks: NodeHooks) -> CaseFile:
     """Pause waiting on an external event (supplier waiver, approval, side message, or refund status)."""
-    from opsdesk.agent import conversation, registry
+    from opsdesk.agent import conversation, registry, tickets
     from opsdesk.agent.conversation import ReplyPart
     from opsdesk.agent.events import StepCompletedEvent
     from opsdesk.agent.nodes import deterministic_id, execute
@@ -193,6 +193,18 @@ async def external(state: CaseFile, hooks: NodeHooks) -> CaseFile:
         if isinstance(conditions_text, str) and conditions_text.strip():
             state.waiver_conditions_text = conditions_text.strip()
 
+        waiver_ref_label = state.pending_waiver_ref or waiver_id
+        if issue is not None and issue.ticket_id:
+            cond_part = f" ({state.waiver_conditions_text})" if state.waiver_conditions_text else ""
+            await tickets.add_note(
+                state,
+                hooks,
+                ticket_id=issue.ticket_id,
+                body=f"Supplier waiver {waiver_ref_label} decided: {outcome or 'info_requested'}{cond_part}.",
+                stage="execute",
+                key=f"waiver_decided_{event_id}",
+            )
+
         if outcome == "approved":
             state.waiver_outcome = "approved"
             state.waiver_auto_execute = True
@@ -232,6 +244,15 @@ async def external(state: CaseFile, hooks: NodeHooks) -> CaseFile:
         approval_state = str(data.get("state") or "").lower()
         if approval_state == "approved":
             state.approval_outcome = "approved"
+            if issue is not None and issue.ticket_id:
+                await tickets.add_note(
+                    state,
+                    hooks,
+                    ticket_id=issue.ticket_id,
+                    body=f"Internal approval granted ({correlation_key}); proceeding to execute.",
+                    stage="execute",
+                    key=f"approval_ok_{event_id}",
+                )
             if op is not None:
                 if "transactions.get_operation" in tools:
                     op_call = await registry.execute(
@@ -283,6 +304,23 @@ async def external(state: CaseFile, hooks: NodeHooks) -> CaseFile:
         if sent is None:
             return state
         if issue is not None:
+            await tickets.add_note(
+                state,
+                hooks,
+                ticket_id=issue.ticket_id,
+                body=f"Internal approval rejected ({correlation_key}) for {booking_ref}; operation withdrawn.",
+                stage="execute",
+                key=f"approval_rej_{event_id}",
+            )
+            await tickets.update_status(
+                state,
+                hooks,
+                ticket_id=issue.ticket_id,
+                status="resolved",
+                stage="execute",
+                key=f"approval_rej_{event_id}",
+                reason="Internal approval rejected",
+            )
             issue.status = "resolved"
             await persistence.upsert_issue(principal, issue)
         state.route = "done"
@@ -337,6 +375,23 @@ async def external(state: CaseFile, hooks: NodeHooks) -> CaseFile:
             if sent is None:
                 return state
         if issue is not None:
+            await tickets.add_note(
+                state,
+                hooks,
+                ticket_id=issue.ticket_id,
+                body=f"Refund {refund_ref} status updated to {new_status}.",
+                stage="execute",
+                key=f"refund_upd_{event_id}",
+            )
+            await tickets.update_status(
+                state,
+                hooks,
+                ticket_id=issue.ticket_id,
+                status="resolved",
+                stage="execute",
+                key=f"refund_upd_{event_id}",
+                reason=f"Refund {refund_ref} updated to {new_status}",
+            )
             issue.status = "resolved"
             await persistence.upsert_issue(principal, issue)
         state.route = "done"

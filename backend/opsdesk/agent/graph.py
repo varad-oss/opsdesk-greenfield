@@ -8,6 +8,7 @@ from typing import Literal
 from opsdesk.agent.casefile import CaseFile
 from opsdesk.agent.nodes import (
     NodeHooks,
+    analyse_documents,
     await_user,
     converse,
     execute,
@@ -25,6 +26,7 @@ NodeName = Literal[
     "resolve_context",
     "plan",
     "investigate",
+    "analyse_documents",
     "reason",
     "converse",
     "consent_remind",
@@ -44,6 +46,7 @@ NODES: dict[NodeName, NodeFn] = {
     "resolve_context": resolve_context.run,
     "plan": plan.run,
     "investigate": investigate.run,
+    "analyse_documents": analyse_documents.run,
     "reason": reason.run,
     "converse": converse.run,
     "consent_remind": converse.remind_consent,
@@ -74,7 +77,11 @@ def route_after_plan(state: CaseFile) -> Literal["investigate", "handoff"]:
     return "investigate" if state.route == "continue" else "handoff"
 
 
-def route_after_investigate(state: CaseFile) -> Literal["reason", "handoff"]:
+def route_after_investigate(state: CaseFile) -> Literal["analyse_documents", "handoff"]:
+    return "analyse_documents" if state.route == "continue" else "handoff"
+
+
+def route_after_analyse_documents(state: CaseFile) -> Literal["reason", "handoff"]:
     return "reason" if state.route == "continue" else "handoff"
 
 

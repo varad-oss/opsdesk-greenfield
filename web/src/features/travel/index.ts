@@ -1,11 +1,13 @@
 import { createElement } from 'react'
 import { type AppRoute, STAFF } from '@/app/routes'
 import { ComingSoon } from '@/design'
+import { DisruptionsPage } from './Disruptions'
 import { SupplierInbox, SupplierThread } from './Supplier'
 import { Bookings, BookingPage } from './Bookings'
 
 export { BookingContextCard } from './Bookings'
-export { DisruptionBanner, DocumentList, OperationsPanel } from './slots'
+export { DisruptionBanner } from './Alerts'
+export { DocumentList, OperationsPanel } from './slots'
 export { SideConversationsPanel } from './Supplier'
 
 export const routes: AppRoute[] = [
@@ -21,7 +23,12 @@ export const routes: AppRoute[] = [
     element: createElement(ComingSoon, { title: 'Approvals' }),
     roles: ['escalation_manager', 'ops_lead'],
   },
-  { path: '/ops/disruptions', element: createElement(ComingSoon, { title: 'Disruptions' }), roles: STAFF },
+  {
+    path: '/ops/disruptions',
+    element: createElement(DisruptionsPage),
+    roles: STAFF,
+    nav: { label: 'Disruptions', section: 'ops', order: 35 },
+  },
   {
     path: '/supplier/inbox',
     element: createElement(SupplierInbox),

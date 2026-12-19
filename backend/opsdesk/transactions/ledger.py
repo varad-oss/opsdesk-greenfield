@@ -2,7 +2,7 @@
 
 from typing import Any, Literal
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from opsdesk.cases import public as cases
@@ -16,7 +16,7 @@ from opsdesk.knowledge.public import same_rate_enabled
 from opsdesk.platform import public as platform
 from opsdesk.supply import public as supply
 from opsdesk.transactions import events, rules
-from opsdesk.transactions.models import ApprovalRequestRow, ConsentRow, OperationRow, QuoteRow
+from opsdesk.transactions.models import ApprovalRequestRow, ConsentRow, OperationAttemptRow, OperationRow, QuoteRow
 from opsdesk.transactions.schemas import (
     ApprovalRequest,
     ApprovalView,
@@ -149,6 +149,31 @@ async def quote(
         )
 
 
+async def open_for_booking(session: AsyncSession, booking_ref: str) -> list[Operation]:
+    """Only live requests compete for consent. A submitted change outlives its quote."""
+    stmt = (
+        select(OperationRow.details)
+        .join(QuoteRow, QuoteRow.id == OperationRow.quote_id)
+        .where(
+            OperationRow.booking_ref == booking_ref,
+            OperationRow.state.not_in(("expired", "withdrawn", "verified", "compensated")),
+            or_(
+                QuoteRow.valid_until > now(),
+                OperationRow.state.in_(("executing", "submitted", "confirmed", "compensating")),
+                OperationRow.details["external_ref"].astext.is_not(None),
+            ),
+        )
+        .order_by(OperationRow.id)
+    )
+    return [Operation.model_validate(data) for data in await session.scalars(stmt)]
+
+
+async def _check_available(session: AsyncSession, booking_ref: str, own_id: str | None = None) -> None:
+    # The caller holds the booking row lock until commit, including across different quote IDs.
+    if any(op.id != own_id for op in await open_for_booking(session, booking_ref)):
+        raise ProblemError("conflict", detail="This booking already has an open operation.")
+
+
 async def open_operation(quote_id: str, ticket_id: str | None, session_id: str | None, actor: ActorRef) -> Operation:
     current_actor(actor)
     async with cases.transaction() as session:
@@ -164,6 +189,8 @@ async def open_operation(quote_id: str, ticket_id: str | None, session_id: str |
             ticket = await cases.get_ticket(ticket_id)
             if ticket.agency_id != record.agency_id or ticket.booking_ref not in (None, q.booking_ref):
                 raise ProblemError("validation_failed", detail="The ticket must match the booking.")
+        await travel.locked_snapshot(session, q.booking_ref)
+        await _check_available(session, q.booking_ref)
         op = Operation(
             id=new_id("opn"),
             ticket_id=ticket_id,
@@ -268,12 +295,25 @@ async def refresh(operation_id: str, *, withdraw: bool = False) -> Operation:
     current_actor()
     async with cases.transaction() as session:
         row, op = await locked(session, operation_id)
+        if op.state == "failed":
+            # Only a failure before the provider accepted the action can be abandoned safely.
+            attempt = await session.scalar(
+                select(OperationAttemptRow).where(
+                    OperationAttemptRow.operation_id == op.id, OperationAttemptRow.status != "superseded"
+                )
+            )
+            if not attempt or attempt.status not in ("upstream_unavailable", "upstream_rejected") or op.external_ref:
+                raise ProblemError("invalid_transition", detail="A submitted change needs reconciliation.")
+            attempt.details = attempt.details | {"quote_id": op.quote.id, "failure": attempt.status}
+            attempt.status = "superseded"
         if withdraw:
             await move(session, row, op, "withdrawn")
             return op
         if op.state != "expired":
             await move(session, row, op, "expired", "Superseded by a new quote.")
         op.quote = await _new_quote(session, op.quote)
+        await _check_available(session, op.booking_ref, op.id)
+        op.last_error = None
         await session.flush()
         record = await session.get(QuoteRow, op.quote.id)
         assert record is not None
@@ -327,6 +367,17 @@ async def decide(approval_id: str, decision: Literal["approved", "rejected"], no
             or record.details["quote_hash"] != op.quote.quote_hash
         ):
             raise ProblemError("invalid_transition")
+        if decision == "approved":
+            consent = await session.get(ConsentRow, op.consent_id) if op.consent_id else None
+            if not consent or consent.operation_id != op.id or consent.quote_hash != op.quote.quote_hash:
+                raise ProblemError("consent_mismatch")
+            recorded_by = Consent.model_validate(consent.details["consent"]).actor
+            if not actor.id or any(
+                actor.id in (person.id, person.on_behalf_of) for person in (op.created_by, recorded_by)
+            ):
+                raise ProblemError(
+                    "forbidden", detail="Approval requires a different person from the requester and consent recorder."
+                )
         if now() < op.quote.valid_until:
             record.state = decision
             request = ApprovalRequest.model_validate(

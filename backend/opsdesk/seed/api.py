@@ -27,4 +27,4 @@ class ResetSummary(BaseModel):
 @router.post("/reset", dependencies=[Depends(require_roles("admin"))])
 async def reset(body: ResetRequest) -> ResetSummary:
     scenario = flagship()
-    return ResetSummary(t0=scenario.t0, summary=await load(scenario))
+    return ResetSummary(t0=scenario.t0, summary=await load(scenario, reset=True))

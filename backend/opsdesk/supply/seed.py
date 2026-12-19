@@ -3,11 +3,37 @@
 from datetime import timedelta
 from typing import Any
 
+from sqlalchemy import delete, or_, select
 from sqlalchemy.dialects.postgresql import insert
 
 from opsdesk.core.scenario import Scenario, SeedContext
 from opsdesk.core.types import ActorRef
 from opsdesk.supply import models as m
+
+
+async def reset_bookings(ctx: SeedContext, refs: list[str], tickets: list[str]) -> None:
+    threads = select(m.SideConversationRow.id).where(
+        or_(m.SideConversationRow.booking_ref.in_(refs), m.SideConversationRow.ticket_id.in_(tickets))
+    )
+    receipts = m.CommandReceipt.result
+    await ctx.session.execute(
+        delete(m.CommandReceipt).where(
+            or_(
+                receipts["booking_ref"].astext.in_(refs),
+                receipts["side_conversation_id"].astext.in_(threads),
+                receipts["id"].astext.in_(threads),
+                receipts["ticket_id"].astext.in_(tickets),
+            )
+        )
+    )
+    await ctx.session.execute(
+        delete(m.WaiverRequestRow).where(
+            or_(m.WaiverRequestRow.booking_ref.in_(refs), m.WaiverRequestRow.side_conversation_id.in_(threads))
+        )
+    )
+    for model in (m.SideMessageRow, m.SideParticipantRow):
+        await ctx.session.execute(delete(model).where(model.side_conversation_id.in_(threads)))
+    await ctx.session.execute(delete(m.SideConversationRow).where(m.SideConversationRow.id.in_(threads)))
 
 
 async def seed(ctx: SeedContext, scenario: Scenario) -> None:

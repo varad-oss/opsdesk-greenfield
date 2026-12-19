@@ -28,7 +28,7 @@ TRANSITIONS: dict[OperationState, set[OperationState]] = {
     "submitted": {"confirmed", "failed"},
     "confirmed": {"verified", "failed"},
     "expired": {"quoted", "withdrawn"},
-    "failed": {"executing", "compensating"},
+    "failed": {"executing", "compensating", "expired", "withdrawn"},
     "compensating": {"compensated"},
 }
 

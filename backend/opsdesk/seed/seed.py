@@ -13,8 +13,11 @@ from opsdesk.knowledge.seed import seed as knowledge
 from opsdesk.platform.seed import seed as platform
 from opsdesk.routing.seed import seed as routing
 from opsdesk.sla.seed import seed as sla
+from opsdesk.supply.seed import reset_bookings as reset_supply
 from opsdesk.supply.seed import seed as supply
+from opsdesk.transactions.seed import reset_bookings as reset_transactions
 from opsdesk.transactions.seed import seed as transactions
+from opsdesk.travel.seed import reset_bookings as reset_travel
 from opsdesk.travel.seed import seed as travel
 
 
@@ -23,12 +26,18 @@ async def seed(ctx: SeedContext, scenario: Scenario) -> None:
         await write(ctx, scenario)
 
 
-async def load(scenario: Scenario) -> dict[str, int]:
+async def load(scenario: Scenario, *, reset: bool = False) -> dict[str, int]:
     engine = create_async_engine(get_settings().database_admin_url, poolclass=NullPool)
     try:
         async with AsyncSession(engine) as session:
             ctx = SeedContext(session=session, now=scenario.t0)
             async with session.begin():
+                if reset:
+                    refs = [b["booking_ref"] for b in scenario.sections["travel"]["bookings"]]
+                    tickets = [t["id"] for t in scenario.sections["cases"]["tickets"]]
+                    await reset_transactions(ctx, refs)
+                    await reset_travel(ctx, refs)
+                    await reset_supply(ctx, refs, tickets)
                 await seed(ctx, scenario)
             # Ticket enrichment reads travel through the app role on a separate connection.
             async with session.begin():

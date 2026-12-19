@@ -1,7 +1,7 @@
 """The same guarded transaction service for the agent and the operations console."""
 
 from opsdesk.transactions.execution import execute, verify
-from opsdesk.transactions.ledger import get, list_operations, open_operation, quote, record_consent
+from opsdesk.transactions.ledger import get, list_operations, open_for_booking, open_operation, quote, record_consent
 from opsdesk.transactions.schemas import (
     ApprovalRequest,
     Breakdown,
@@ -27,6 +27,7 @@ __all__ = [
     "execute",
     "get",
     "list_operations",
+    "open_for_booking",
     "open_operation",
     "quote",
     "record_consent",

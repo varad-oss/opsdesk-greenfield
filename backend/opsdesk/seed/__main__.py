@@ -17,7 +17,7 @@ async def main() -> None:
         parser.error("--archive-rows cannot be negative")
     scenario = flagship(archive_rows=args.archive_rows)
     try:
-        print(scenario.name, scenario.t0.isoformat(), await load(scenario))
+        print(scenario.name, scenario.t0.isoformat(), await load(scenario, reset=True))
     finally:
         await db.dispose_engine()
 

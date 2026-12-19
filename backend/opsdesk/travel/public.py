@@ -26,6 +26,7 @@ from opsdesk.travel.schemas import (
     Booking,
     CancellationPolicy,
     FlightStatus,
+    OperationSummary,
     Payment,
     PolicyTerms,
     Refund,
@@ -62,7 +63,20 @@ async def _read(booking_ref: str, item_id: str | None = None) -> BookingSnapshot
         if records and visible(records[0]):
             b = records[0]
             item = next((i for i in b.items if i.hotel and item_id in (None, i.id)), None)
-            return snapshot(b, await repository.terms(session, item.id) if item else None, item_id)
+            from opsdesk.transactions.public import open_for_booking
+
+            result = snapshot(b, await repository.terms(session, item.id) if item else None, item_id)
+            result.open_operations = [
+                OperationSummary(
+                    id=op.id,
+                    type=op.type,
+                    state=op.state,
+                    charge=op.quote.breakdown.charge,
+                    external_ref=op.external_ref,
+                )
+                for op in await open_for_booking(session, b.booking_ref)
+            ]
+            return result
         if await _bootstrap(session):
             data = flagship_travel(now())
             for candidate in data.bookings:

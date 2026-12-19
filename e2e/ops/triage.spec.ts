@@ -16,7 +16,7 @@ test('a ticket the assistant raises appears in open triage, and an agent takes i
   await anita.goto('/ops/triage')
   const raised = anita
     .getByRole('row')
-    .filter({ hasText: 'TBOH-421664' })
+    .filter({ hasText: 'TBOH-415907' })
     .filter({ has: anita.getByText('Assistant', { exact: true }) })
   await expect(anita.getByRole('link', { name: /Airspace closure/ })).toBeVisible()
   const before = await raised.count()

@@ -1,4 +1,4 @@
-"""Events this module emits, and the events it listens to (contract §10). Published from M2-13."""
+"""Events this module emits, and the events it listens to (contract §10)."""
 
 from opsdesk.core.events import EventPayload, Handler
 

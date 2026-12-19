@@ -289,9 +289,9 @@ test('resolving asks for confirmation and records the reason', async () => {
 })
 
 test.each([
-  ['new', ['Reassign', 'Mark as open', 'Resolve']],
-  ['open', ['Reassign', 'Mark as pending', 'Resolve']],
-  ['pending', ['Reassign', 'Mark as open', 'Resolve']],
+  ['new', ['Reassign', 'Escalate', 'Mark as open', 'Resolve']],
+  ['open', ['Reassign', 'Escalate', 'Mark as pending', 'Resolve']],
+  ['pending', ['Reassign', 'Escalate', 'Mark as open', 'Resolve']],
   ['escalated', []],
   ['resolved', ['Close ticket']],
   ['closed', []],

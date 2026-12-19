@@ -11,7 +11,7 @@ from sqlalchemy import delete, or_, text
 
 from opsdesk.cases import bookings
 from opsdesk.cases.models import EscalationRow, MessageRow, TicketRow, TimelineRow
-from opsdesk.cases.rules import MESSAGE_LABELS, triage_queue
+from opsdesk.cases.rules import MESSAGE_LABELS, theme_id, triage_queue
 from opsdesk.cases.schemas import IntentCode, TicketStatus
 from opsdesk.cases.service import set_due
 from opsdesk.core import tenancy
@@ -59,10 +59,6 @@ class TicketSeed(BaseModel):
 class CasesSection(BaseModel):
     tickets: list[TicketSeed] = Field(default_factory=list)
     archive_rows: int = 0
-
-
-def theme_id(label: str) -> str:
-    return f"thm_{label.replace(' ', '_')}"
 
 
 def _person(users: dict[str, UserSeed], user_id: str) -> dict[str, Any]:
@@ -142,6 +138,7 @@ def _rows(seed: TicketSeed, t0: datetime, users: dict[str, UserSeed], details: b
         rows.append(event("moved", "ticket.assigned", f"Assigned to {seed.assignee_id}", last, actor, **data))
     if seed.escalate_to:
         ticket.escalation_id = f"esc_{suffix}"
+        ticket.assignee_id = seed.escalate_to  # assignee_id in the seed is who escalated it
         sender = seed.assignee_id or seed.escalate_to
         reason = next((m.body for m in reversed(seed.messages) if m.kind == "internal"), "Needs an escalation manager")
         rows.append(

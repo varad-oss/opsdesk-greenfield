@@ -4,9 +4,10 @@ Each function runs in one transaction. Functions called inside another one join 
 entry, its event and its idempotency record are saved together or not at all.
 """
 
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
+from datetime import datetime, timedelta
 from typing import Any, get_args
 
 from pydantic import BaseModel
@@ -35,6 +36,7 @@ from opsdesk.cases.schemas import (
     LinkedTicket,
     LinkReason,
     MessageKind,
+    ThemeActivity,
     Ticket,
     TicketFilters,
     TicketLink,
@@ -163,6 +165,27 @@ async def open_load() -> dict[str, int]:
 async def agencies_with_open_tickets() -> list[str]:
     async with transaction() as session:
         return await repository.agencies_with_open_tickets(session)
+
+
+async def agencies_with_tickets_since(since: datetime) -> list[str]:
+    async with transaction() as session:
+        return await repository.agencies_with_tickets_since(session, since)
+
+
+async def theme_activity(since: datetime, length: timedelta) -> list[ThemeActivity]:
+    async with transaction() as session:
+        return await repository.theme_activity(session, since, length)
+
+
+async def tickets_since(since: datetime, page: PageParams, theme_id: str | None = None) -> Page[Ticket]:
+    return await ticket_page(TicketFilters(theme_id=theme_id), page, where=[TicketRow.created_at >= since])
+
+
+async def set_themes(themes: Mapping[str, list[str]]) -> None:
+    """Sorting tickets into themes is not work on the ticket, so it leaves the updated time alone."""
+    async with transaction() as session:
+        for ticket_id, theme_ids in themes.items():
+            await session.execute(update(TicketRow).where(TicketRow.id == ticket_id).values(theme_ids=theme_ids))
 
 
 async def at_risk() -> list[Ticket]:
@@ -492,7 +515,7 @@ async def escalate(
             created_at=now(),
         )
         session.add(EscalationRow(**escalation.model_dump(), agency_id=row.agency_id))
-        row.escalation_id, row.queue = escalation.id, "escalations"
+        row.escalation_id, row.queue, row.assignee_id = escalation.id, "escalations", to_user_id
         data = {"escalation_id": escalation.id, "reason": reason, "to_user_id": to_user_id}
         await _record(session, row, "ticket.escalated", "Escalated", data, actor)
         payload = events.TicketEscalated(ticket_id=row.id, escalation_id=escalation.id, to_user_id=to_user_id)
@@ -514,6 +537,8 @@ async def move_escalation(escalation_id: str, to: EscalationState, note: str | N
         if to == "accepted":
             escalation.to_user_id = row.assignee_id = user_id
             row.updated_at = now()
+            changed = events.TicketUpdated(ticket_id=row.id, changed=["assignee_id", "escalation"])
+            await _publish(session, row, changed, None)
         elif to == "resolved":
             await _move(session, row, "resolved", note, None)
         elif to == "returned":

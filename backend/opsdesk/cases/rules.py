@@ -1,5 +1,6 @@
 """Small rules shared by the service and by FakeCases."""
 
+import re
 from datetime import datetime, timedelta
 
 from opsdesk.core.tenancy import Principal, Region
@@ -22,6 +23,11 @@ def default_priority(check_in_at: datetime | None, intent_code: str | None) -> P
     if check_in_at is None or intent_code in PAPERWORK:
         return "p3"
     return "p1" if timedelta(hours=-12) <= check_in_at - now() <= timedelta(hours=24) else "p3"
+
+
+def theme_id(label: str) -> str:
+    """The same name is always the same theme."""
+    return f"thm_{re.sub(r'[^a-z0-9]+', '_', label.lower()).strip('_')}"
 
 
 def triage_queue(region: Region | str | None) -> str:

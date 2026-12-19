@@ -1,12 +1,15 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, useSse } from '@/api/client'
-import type { Page, TicketStatus } from '@/api/common'
+import type { Page, Role, TicketStatus } from '@/api/common'
 import { STAFF } from '@/app/routes'
 import type { components as cases } from '@/api/generated/cases'
+import type { components as insights } from '@/api/generated/insights'
 
 export type Ticket = cases['schemas']['Ticket']
 export type TicketMessage = cases['schemas']['TicketMessage']
 export type LinkedTicket = cases['schemas']['LinkedTicket']
+export type Theme = insights['schemas']['Theme']
+export type ProductSystem = insights['schemas']['ProductLink']['system']
 export type MessageKind = Exclude<TicketMessage['kind'], 'system'>
 
 export type NewTicket = Omit<cases['schemas']['CreateTicket'], 'attachment_document_ids' | 'created_via' | 'tags'>
@@ -14,7 +17,11 @@ export type IntentCode = NonNullable<NewTicket['intent_code']>
 
 export type Queue = 'triage' | 'mine' | 'at_risk' | `region:${string}` | `intent:${string}`
 
+/** Who works the escalation queue (backend `cases/api.py`, EscalationDesk). */
+export const ESCALATION_DESK: Role[] = ['escalation_manager', 'ops_lead', 'admin']
+
 const queueKey = ['ops', 'queue']
+const themesKey = ['ops', 'themes']
 const ticketKey = (id: string) => ['ops', 'ticket', id]
 const names = { staleTime: 5 * 60_000 }
 // Refetched on every visit, since events are missed while no ops screen is open, and each minute, since time
@@ -158,6 +165,7 @@ export function useStaff() {
     .map((user) => ({
       id: user.id,
       name: user.display_name,
+      role: user.role,
       status: presence.data?.find((entry) => entry.user_id === user.id)?.status ?? 'offline',
     }))
 }
@@ -220,6 +228,48 @@ export function useReassign(id: string) {
   })
 }
 
+export function useEscalate(id: string) {
+  const refresh = useRefresh()
+  return useMutation({
+    mutationFn: async ({ key, reason, to }: { key: string; reason: string; to?: string }) => {
+      const params = { path: { ticket_id: id }, header: { 'Idempotency-Key': key } }
+      await api.POST('/api/v1/tickets/{ticket_id}/escalate', { params, body: { reason, to_user_id: to } })
+    },
+    onSettled: () => refresh(id),
+  })
+}
+
+/** Unfinished escalations, the ticket that is due first on top. Kept with the queues, so events refresh it. */
+export const useEscalations = () =>
+  useQuery({
+    queryKey: [...queueKey, 'escalation-desk'],
+    queryFn: async () => {
+      const read = (state: 'open' | 'accepted') =>
+        all((query) => api.GET('/api/v1/escalations', { params: { query: { ...query, state } } }))
+      const found = (await Promise.all([read('open'), read('accepted')])).flat()
+      const left = ({ ticket }: (typeof found)[number]) => ticket.sla.minutes_remaining ?? Infinity
+      // Accepted between the two reads, an escalation would be listed twice.
+      return [...new Map(found.map((item) => [item.id, item])).values()].sort((a, b) => left(a) - left(b) || 0)
+    },
+    ...live,
+  })
+
+const STEPS = {
+  accept: '/api/v1/escalations/{escalation_id}/accept',
+  resolve: '/api/v1/escalations/{escalation_id}/resolve',
+  return: '/api/v1/escalations/{escalation_id}/return',
+} as const
+
+export function useMoveEscalation(ticketId: string, escalationId: string, step: keyof typeof STEPS) {
+  const refresh = useRefresh()
+  return useMutation({
+    mutationFn: async (note: string | undefined) => {
+      await api.POST(STEPS[step], { params: { path: { escalation_id: escalationId } }, body: { note } })
+    },
+    onSettled: () => refresh(ticketId),
+  })
+}
+
 export function useAssign(id: string) {
   const refresh = useRefresh()
   return useMutation({
@@ -249,5 +299,42 @@ export function useSendMessage(id: string) {
         body: { kind, body, attachment_document_ids: [] },
       }),
     onSuccess: () => refresh(id),
+  })
+}
+
+/** This week's themes, the most frequent first. Read again when the job has sorted new tickets. */
+export function useThemes() {
+  const client = useQueryClient()
+  useSse('/api/v1/events/stream', {
+    'insights.themes.recomputed': () => void client.invalidateQueries({ queryKey: themesKey }),
+  })
+  return useQuery({
+    queryKey: themesKey,
+    queryFn: async () => (await api.GET('/api/v1/insights/themes')).data!,
+    ...live,
+  })
+}
+
+export const useThemeTickets = (id: string) =>
+  useInfiniteQuery({
+    queryKey: [...themesKey, id],
+    queryFn: async ({ pageParam }) => {
+      const params = { path: { theme_id: id }, query: { limit: 20, cursor: pageParam } }
+      return (await api.GET('/api/v1/insights/themes/{theme_id}/tickets', { params })).data!
+    },
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+    staleTime: 0,
+  })
+
+/** Only starts the job: useThemes hears when it is done. */
+export const useRecomputeThemes = () => useMutation({ mutationFn: () => api.POST('/api/v1/insights/recompute') })
+
+export function useLinkProduct(id: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (body: insights['schemas']['NewProductLink']) =>
+      api.POST('/api/v1/insights/themes/{theme_id}/product-link', { params: { path: { theme_id: id } }, body }),
+    onSuccess: () => client.invalidateQueries({ queryKey: themesKey }),
   })
 }

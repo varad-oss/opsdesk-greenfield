@@ -27,7 +27,8 @@ async def story(cases: Any) -> list[Any]:
         seen += [after.status, after.assignee_id, after.queue]
         seen.append((await cases.append_timeline(ticket.id, "operation.state_changed", "Confirmed")).type)
         seen.append((await cases.escalate(ticket.id, "Silent")).state)
-        seen.append((await cases.get_ticket(ticket.id)).queue)
+        escalated = await cases.get_ticket(ticket.id)
+        seen += [escalated.queue, escalated.assignee_id]
         for call in (cases.set_status(ticket.id, "closed"), cases.get_ticket("tkt_missing")):
             with pytest.raises(ProblemError) as caught:
                 await call

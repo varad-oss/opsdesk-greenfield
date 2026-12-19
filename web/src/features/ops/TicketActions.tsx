@@ -1,9 +1,11 @@
-import { useId, useState } from 'react'
 import type { TicketStatus } from '@/api/common'
 import { useAuth } from '@/app/auth'
-import { Button, Dialog, DialogClose, DialogContent, DialogTrigger, Textarea } from '@/design'
+import { Button } from '@/design'
 import { AssignTicket } from './AssignTicket'
 import { type Ticket, useAssign, useSetStatus } from './api'
+import { EscalateTicket } from './EscalateTicket'
+import { EscalationActions } from './Escalation'
+import { NoteDialog } from './NoteDialog'
 
 type Action = { to: TicketStatus; label: string; confirm?: string }
 
@@ -32,18 +34,21 @@ export function TicketActions({ ticket }: { ticket: Ticket }) {
   const status = useSetStatus(ticket.id)
   const me = principal?.user_id
   const finished = ticket.status === 'resolved' || ticket.status === 'closed'
+  const escalated = ticket.status === 'escalated'
   const busy = assign.isPending || status.isPending
   const error = status.error ?? assign.error
 
   return (
     <div className="space-y-2">
       <div role="group" aria-label="Ticket actions" className="flex flex-wrap gap-2">
-        {me && !ticket.assignee_id && !finished && (
+        {me && !ticket.assignee_id && !finished && !escalated && (
           <Button size="sm" disabled={busy} onClick={() => assign.mutate(me)}>
             Assign to me
           </Button>
         )}
-        {!finished && ticket.status !== 'escalated' && <AssignTicket ticket={ticket} />}
+        {!finished && !escalated && <AssignTicket ticket={ticket} />}
+        {!finished && !escalated && <EscalateTicket ticket={ticket} />}
+        {escalated && ticket.escalation && <EscalationActions ticket={ticket} escalation={ticket.escalation} />}
         {ACTIONS[ticket.status].map((action) =>
           action.confirm ? (
             <ConfirmStatus key={action.to} ticket={ticket} action={action} />
@@ -70,48 +75,14 @@ export function TicketActions({ ticket }: { ticket: Ticket }) {
 }
 
 function ConfirmStatus({ ticket, action }: { ticket: Ticket; action: Action }) {
-  const [open, setOpen] = useState(false)
-  const [reason, setReason] = useState('')
-  const status = useSetStatus(ticket.id)
-  const id = useId()
-  const verb = action.label.split(' ')[0]
-
+  const { mutate, isPending, error } = useSetStatus(ticket.id)
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="secondary" size="sm">
-          {action.label}
-        </Button>
-      </DialogTrigger>
-      <DialogContent title={`${verb} ${ticket.ticket_number}`} description={action.confirm}>
-        <form
-          className="space-y-3"
-          onSubmit={(event) => {
-            event.preventDefault()
-            status.mutate({ to: action.to, reason: reason.trim() || undefined }, { onSuccess: () => setOpen(false) })
-          }}
-        >
-          <label htmlFor={id} className="text-sm font-medium">
-            Reason (optional)
-          </label>
-          <Textarea id={id} className="mt-1" maxLength={1_000} value={reason} onChange={(e) => setReason(e.target.value)} />
-          {status.error && (
-            <p role="alert" className="text-sm text-danger">
-              {status.error.message}
-            </p>
-          )}
-          <div className="flex justify-end gap-2">
-            <DialogClose asChild>
-              <Button variant="ghost" size="sm">
-                Cancel
-              </Button>
-            </DialogClose>
-            <Button type="submit" size="sm" disabled={status.isPending}>
-              {action.label}
-            </Button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <NoteDialog
+      label={action.label}
+      title={`${action.label.split(' ')[0]} ${ticket.ticket_number}`}
+      description={action.confirm}
+      noteLabel="Reason (optional)"
+      save={{ mutate: (reason, options) => mutate({ to: action.to, reason }, options), isPending, error }}
+    />
   )
 }

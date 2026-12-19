@@ -3,11 +3,13 @@ import { DEMO_USERS } from '../iam/demo-users'
 import { demoTickets, ticket as newTicket, type Ticket, type TicketMessage, type TimelineEvent } from './tickets'
 import type { components } from '@/api/generated/cases'
 
+type Escalation = components['schemas']['Escalation']
 type CreateTicket = components['schemas']['CreateTicket']
 
 let tickets: Ticket[] = demoTickets()
 let messages: TicketMessage[] = []
 let timeline: TimelineEvent[] = []
+let escalations: Escalation[] = []
 const answered = new Map<string, TicketMessage>()
 
 /** Tests call this first, so that one test never sees the changes of another. */
@@ -15,6 +17,7 @@ export function resetCases(next: Ticket[] = demoTickets()) {
   tickets = next
   messages = []
   timeline = []
+  escalations = []
   answered.clear()
 }
 
@@ -162,6 +165,47 @@ export const handlers = [
     const assignee_id = ticket.region === 'middle_east' ? 'usr_anita' : 'usr_mei'
     change(request, ticket, { assignee_id }, 'ticket.assigned', `Assigned to ${assignee_id}`, { assignee_id })
     return HttpResponse.json({ id: 'rtd_1', ticket_id: ticket.id, assignee_id, queue: ticket.queue, reason_text: 'Mock route' })
+  }),
+  http.post('*/api/v1/tickets/:id/escalate', async ({ params, request }) => {
+    const ticket = find(request, params.id)
+    if (!ticket) return missing()
+    const { reason, to_user_id = null } = (await request.json()) as { reason: string; to_user_id?: string | null }
+    const created_at = new Date().toISOString()
+    const id = `esc_${escalations.length + 1}`
+    const escalation: Escalation = {
+      id, ticket_id: ticket.id, from_user_id: actor(request).id!, to_user_id, reason, state: 'open', created_at,
+    }
+    escalations.unshift(escalation)
+    const summary = { escalation_id: id, state: 'open' as const, to_user_id, escalated_at: created_at }
+    const fields = { status: 'escalated' as const, assignee_id: to_user_id, queue: 'escalations', escalation: summary }
+    change(request, ticket, fields, 'ticket.escalated', 'Escalated', { escalation_id: id, reason, to_user_id })
+    return HttpResponse.json(escalation, { status: 201 })
+  }),
+  http.get('*/api/v1/escalations', ({ request }) => {
+    const state = new URL(request.url).searchParams.get('state')
+    const items = escalations
+      .filter((escalation) => !state || escalation.state === state)
+      .map((escalation) => ({ ...escalation, ticket: tickets.find((ticket) => ticket.id === escalation.ticket_id) }))
+    return HttpResponse.json({ items, next_cursor: null })
+  }),
+  http.post('*/api/v1/escalations/:id/:step', async ({ params, request }) => {
+    const escalation = escalations.find(({ id }) => id === params.id)
+    const ticket = escalation && find(request, escalation.ticket_id)
+    if (!escalation || !ticket) return missing()
+    const { note } = (await request.json()) as { note?: string }
+    const me = actor(request).id!
+    const [state, fields] = (
+      {
+        accept: ['accepted', { assignee_id: me }],
+        resolve: ['resolved', { status: 'resolved' }],
+        return: ['returned', { status: 'open', assignee_id: null }],
+      } as const
+    )[params.step as 'accept' | 'resolve' | 'return']
+    escalation.state = state
+    if (state === 'accepted') escalation.to_user_id = me
+    const summary = { ...ticket.escalation!, state, to_user_id: escalation.to_user_id }
+    change(request, ticket, { ...fields, escalation: summary }, `escalation.${state}`, `Escalation ${state}`, { reason: note })
+    return HttpResponse.json(escalation)
   }),
   http.get('*/api/v1/tickets/:id/routing', () => HttpResponse.json([])),
   http.get('*/api/v1/intents', () =>

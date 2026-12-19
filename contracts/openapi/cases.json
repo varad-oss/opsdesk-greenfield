@@ -3096,6 +3096,7 @@
     },
     "/api/v1/tickets/{ticket_id}/escalate": {
       "post": {
+        "description": "Hands the ticket over: to the named person, or to whoever accepts it from the escalation queue.",
         "operationId": "cases_escalate",
         "parameters": [
           {

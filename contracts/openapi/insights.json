@@ -707,6 +707,7 @@
   "paths": {
     "/api/v1/insights/recompute": {
       "post": {
+        "description": "Sorts recent tickets into themes again. `insights.themes.recomputed` announces the end.",
         "operationId": "insights_recompute",
         "responses": {
           "200": {
@@ -808,6 +809,7 @@
     },
     "/api/v1/insights/themes": {
       "get": {
+        "description": "Themes that came up in the window, the most frequent first. The trend compares it with the week before.",
         "operationId": "insights_themes",
         "parameters": [
           {
@@ -926,6 +928,7 @@
     },
     "/api/v1/insights/themes/{theme_id}/product-link": {
       "post": {
+        "description": "Replaces the theme's earlier link.",
         "operationId": "insights_link_product",
         "parameters": [
           {
@@ -1048,6 +1051,7 @@
     },
     "/api/v1/insights/themes/{theme_id}/tickets": {
       "get": {
+        "description": "The tickets `ticket_count_7d` counts, newest first.",
         "operationId": "insights_theme_tickets",
         "parameters": [
           {

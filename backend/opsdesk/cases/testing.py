@@ -18,7 +18,15 @@ from opsdesk.cases import transitions
 from opsdesk.cases.bookings import stand_in
 from opsdesk.cases.demo_tickets import TICKETS
 from opsdesk.cases.demo_tickets import load as load_demo_tickets
-from opsdesk.cases.rules import LINK_WINDOW, MESSAGE_LABELS, REOPEN_WINDOW, can_operate, default_priority, triage_queue
+from opsdesk.cases.rules import (
+    LINK_WINDOW,
+    MESSAGE_LABELS,
+    REOPEN_WINDOW,
+    can_operate,
+    default_priority,
+    theme_id,
+    triage_queue,
+)
 from opsdesk.cases.schemas import (
     CreateTicket,
     Escalation,
@@ -31,7 +39,6 @@ from opsdesk.cases.schemas import (
     TicketStatus,
     TimelineEvent,
 )
-from opsdesk.cases.seed import theme_id
 from opsdesk.core import tenancy
 from opsdesk.core.config import get_settings
 from opsdesk.core.errors import ProblemError, not_found
@@ -272,7 +279,7 @@ class FakeCases:
             created_at=now(),
         )
         self._save_escalation(escalation)
-        self._change(ticket_id, queue="escalations")
+        self._change(ticket_id, queue="escalations", assignee_id=to_user_id)
         data = {"escalation_id": escalation.id, "reason": reason, "to_user_id": to_user_id}
         await self.append_timeline(ticket_id, "ticket.escalated", "Escalated", data, actor)
         return escalation

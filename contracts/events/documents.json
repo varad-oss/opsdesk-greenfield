@@ -1,3 +1,33 @@
 {
-  "events": {}
+  "events": {
+    "documents.document.analyzed": {
+      "additionalProperties": false,
+      "properties": {
+        "analysis_id": {
+          "title": "Analysis Id",
+          "type": "string"
+        },
+        "discrepancy_count": {
+          "title": "Discrepancy Count",
+          "type": "integer"
+        },
+        "doc_type": {
+          "title": "Doc Type",
+          "type": "string"
+        },
+        "document_id": {
+          "title": "Document Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "document_id",
+        "analysis_id",
+        "doc_type",
+        "discrepancy_count"
+      ],
+      "title": "DocumentAnalyzed",
+      "type": "object"
+    }
+  }
 }

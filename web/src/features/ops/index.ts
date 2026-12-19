@@ -1,9 +1,18 @@
 import { createElement } from 'react'
 import { type AppRoute, STAFF } from '@/app/routes'
+import { AgencyTicketPage } from './AgencyTicketPage'
+import { AgencyTicketsPage } from './AgencyTicketsPage'
 import { QueuePage } from './QueuePage'
 import { TicketPage } from './TicketPage'
 
 export const routes: AppRoute[] = [
+  {
+    path: '/agency/tickets',
+    element: createElement(AgencyTicketsPage),
+    roles: ['agency_user'],
+    nav: { label: 'Tickets', section: 'agency', order: 10 },
+  },
+  { path: '/agency/tickets/:ticketId', element: createElement(AgencyTicketPage), roles: ['agency_user'] },
   {
     path: '/ops/triage',
     element: createElement(QueuePage, { key: 'triage', view: 'triage' }),

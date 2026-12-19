@@ -5,12 +5,11 @@ import type { Draft } from './drafts'
 import { formatTime } from './format'
 import { LoadError } from './parts'
 
-type Props = { ticket: Ticket; requester: string; reply: Draft; note: Draft }
-
-export function Conversation({ ticket, requester, reply, note }: Props) {
+/** The request and every message on the ticket. The API leaves internal notes out for agency users. */
+export function Thread({ ticket, requester }: { ticket: Ticket; requester: string }) {
   const messages = useMessages(ticket.id)
   return (
-    <div className="space-y-4">
+    <>
       <ol aria-label="Conversation" className="space-y-3">
         <Entry author={requester} at={ticket.created_at} body={ticket.description} />
         {messages.data?.map((message) => (
@@ -25,7 +24,16 @@ export function Conversation({ ticket, requester, reply, note }: Props) {
       </ol>
       {messages.isPending && <Skeleton className="h-20" />}
       {messages.isError && <LoadError error={messages.error} retry={() => void messages.refetch()} />}
+    </>
+  )
+}
 
+type Props = { ticket: Ticket; requester: string; reply: Draft; note: Draft }
+
+export function Conversation({ ticket, requester, reply, note }: Props) {
+  return (
+    <div className="space-y-4">
+      <Thread ticket={ticket} requester={requester} />
       <Tabs defaultValue="reply" className="rounded-lg border border-line bg-surface p-4">
         <TabsList aria-label="Write">
           <TabsTrigger value="reply">Reply</TabsTrigger>
@@ -63,7 +71,7 @@ function Entry({ author, at, body, internal }: { author: string; at: string; bod
 
 type ComposerProps = { draft: Draft; label: string; action: string; className?: string; children: ReactNode }
 
-function Composer({ draft, label, action, className, children }: ComposerProps) {
+export function Composer({ draft, label, action, className, children }: ComposerProps) {
   const id = useId()
   return (
     <form

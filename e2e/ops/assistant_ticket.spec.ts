@@ -1,12 +1,5 @@
-import { type Browser, expect, test } from '@playwright/test'
-
-async function signIn(browser: Browser, name: string) {
-  const page = await (await browser.newContext({ baseURL: 'http://localhost:5173' })).newPage()
-  await page.goto('/login')
-  await page.getByRole('button', { name }).click()
-  await expect(page.getByRole('banner')).toContainText(name)
-  return page
-}
+import { expect, test } from '@playwright/test'
+import { signIn } from '../support'
 
 // Thin slice (contract section 18, I1): what the assistant cannot finish reaches the operations team. The assistant
 // routes its ticket, so it goes to the desk's agent rather than waiting in triage.

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Badge, Button, type Tone } from '@/design'
 import type { Ticket } from './api'
 import { formatHotelTime, hasPassed } from './format'
@@ -33,3 +34,11 @@ export function LoadError({ error, retry }: { error: Error; retry: () => void })
     </div>
   )
 }
+
+/** One line of a details list (`dl` with two grid columns). */
+export const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
+  <>
+    <dt className="text-muted">{label}</dt>
+    <dd className="break-words tabular-nums">{children}</dd>
+  </>
+)

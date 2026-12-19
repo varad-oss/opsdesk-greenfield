@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '@/api/client'
 import {
@@ -23,7 +22,7 @@ import { Conversation } from './Conversation'
 import { useDraft } from './drafts'
 import { formatHotelTime, formatTime, REGION } from './format'
 import { History } from './History'
-import { FreeCancellation, LoadError, PriorityBadge, RaisedVia } from './parts'
+import { Fact, FreeCancellation, LoadError, PriorityBadge, RaisedVia } from './parts'
 import { TicketActions } from './TicketActions'
 
 export function TicketPage() {
@@ -159,10 +158,3 @@ function Details({ ticket, names }: { ticket: Ticket; names: ReturnType<typeof u
     </Card>
   )
 }
-
-const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
-  <>
-    <dt className="text-muted">{label}</dt>
-    <dd className="break-words tabular-nums">{children}</dd>
-  </>
-)

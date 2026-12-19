@@ -1,6 +1,9 @@
 import { http, HttpResponse } from 'msw'
 import { DEMO_USERS } from '../iam/demo-users'
-import { demoTickets, type Ticket, type TicketMessage, type TimelineEvent } from './tickets'
+import { demoTickets, ticket as newTicket, type Ticket, type TicketMessage, type TimelineEvent } from './tickets'
+import type { components } from '@/api/generated/cases'
+
+type CreateTicket = components['schemas']['CreateTicket']
 
 let tickets: Ticket[] = demoTickets()
 let messages: TicketMessage[] = []
@@ -21,13 +24,19 @@ const problem = (status: number, code: string, detail: string) =>
     { status, headers: { 'Content-Type': 'application/problem+json' } },
   )
 const missing = () => problem(404, 'not_found', 'No such ticket.')
-const find = (id: unknown) => tickets.find((ticket) => ticket.id === id)
 
 function actor(request: Request) {
   const id = request.headers.get('Authorization')?.replace('Bearer mock.', '')
   const user = DEMO_USERS.find((candidate) => candidate.id === id)
   return { type: 'user' as const, id, display_name: user?.name ?? 'Unknown' }
 }
+
+const agencyOf = (request: Request) => DEMO_USERS.find((user) => user.id === actor(request).id)?.agency
+
+/** Like the API: another agency's ticket does not exist for an agency user. */
+const visible = (request: Request) =>
+  tickets.filter((ticket) => !agencyOf(request) || ticket.agency_id === agencyOf(request))
+const find = (request: Request, id: unknown) => visible(request).find((ticket) => ticket.id === id)
 
 function change(request: Request, ticket: Ticket, fields: Partial<Ticket>, type: string, summary: string, data = {}) {
   Object.assign(ticket, fields, { updated_at: new Date().toISOString() })
@@ -54,15 +63,30 @@ export const handlers = [
     const open = tickets.filter((ticket) => !['resolved', 'closed'].includes(ticket.status))
     return HttpResponse.json({ items: open.filter((ticket) => shown(ticket, actor(request).id)), next_cursor: null })
   }),
-  http.get('*/api/v1/tickets/:id', ({ params }) => {
-    const ticket = find(params.id)
+  http.get('*/api/v1/tickets', ({ request }) => HttpResponse.json({ items: visible(request), next_cursor: null })),
+  http.post('*/api/v1/tickets', async ({ request }) => {
+    const body = (await request.json()) as CreateTicket
+    const created = { ...newTicket(11021 + tickets.length, { ...body, priority: body.priority ?? 'p3' }), status: 'new' as const, created_by: actor(request) }
+    tickets = [created, ...tickets]
+    return HttpResponse.json(created, { status: 201 })
+  }),
+  http.post('*/api/v1/intents/suggest', async ({ request }) => {
+    const { text } = (await request.json()) as { text: string }
+    const code = /refund/i.test(text) ? 'refund_status' : 'other'
+    return HttpResponse.json([{ code, confidence: code === 'other' ? 0.1 : 0.5, rationale: 'Mock match.' }])
+  }),
+  http.get('*/api/v1/tickets/:id', ({ params, request }) => {
+    const ticket = find(request, params.id)
     return ticket ? HttpResponse.json(ticket) : missing()
   }),
-  http.get('*/api/v1/tickets/:id/messages', ({ params }) =>
-    HttpResponse.json({ items: messages.filter((m) => m.ticket_id === params.id), next_cursor: null }),
+  http.get('*/api/v1/tickets/:id/messages', ({ params, request }) =>
+    HttpResponse.json({
+      items: messages.filter((m) => m.ticket_id === params.id && (m.kind === 'public' || !agencyOf(request))),
+      next_cursor: null,
+    }),
   ),
   http.post('*/api/v1/tickets/:id/messages', async ({ params, request }) => {
-    const ticket = find(params.id)
+    const ticket = find(request, params.id)
     if (!ticket) return missing()
     const key = request.headers.get('Idempotency-Key') ?? ''
     const before = answered.get(key)
@@ -79,7 +103,7 @@ export const handlers = [
     }
     messages.push(message)
     answered.set(key, message)
-    const status = ticket.status === 'new' ? 'open' : ticket.status
+    const status = ticket.status === (agencyOf(request) ? 'resolved' : 'new') ? 'open' : ticket.status
     change(request, ticket, { status }, `message.${kind}`, kind === 'public' ? 'Reply sent' : 'Internal note added')
     return HttpResponse.json(message, { status: 201 })
   }),
@@ -87,14 +111,14 @@ export const handlers = [
     HttpResponse.json({ items: timeline.filter((event) => event.ticket_id === params.id), next_cursor: null }),
   ),
   http.post('*/api/v1/tickets/:id/status', async ({ params, request }) => {
-    const ticket = find(params.id)
+    const ticket = find(request, params.id)
     if (!ticket) return missing()
     const { to, reason } = (await request.json()) as { to: Ticket['status']; reason?: string }
     change(request, ticket, { status: to }, 'ticket.status_changed', `Status: ${ticket.status} to ${to}`, { reason })
     return HttpResponse.json(ticket)
   }),
   http.post('*/api/v1/tickets/:id/assign', async ({ params, request }) => {
-    const ticket = find(params.id)
+    const ticket = find(request, params.id)
     if (!ticket) return missing()
     const { assignee_id } = (await request.json()) as { assignee_id: string }
     change(request, ticket, { assignee_id }, 'ticket.assigned', `Assigned to ${assignee_id}`, { assignee_id })

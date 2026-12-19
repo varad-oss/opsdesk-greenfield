@@ -1,30 +1,14 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
-import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, expect, test } from 'vitest'
 import { resetCases } from '@/api/fixtures/cases/handlers'
 import { demoTickets, ticket } from '@/api/fixtures/cases/tickets'
-import { DEMO_USERS, toPrincipal } from '@/api/fixtures/iam/demo-users'
-import { setSession } from '@/api/session'
-import { Providers } from '@/app/Providers'
-import { buildRoutes } from '@/app/router'
 import { server } from '@/mocks/server'
-import { routes } from '.'
+import { openAs } from './testing'
+
+const open = (path: string, userId = 'usr_anita') => openAs(userId, path)
 
 beforeEach(() => resetCases())
-
-function open(path: string, userId = 'usr_anita') {
-  const principal = toPrincipal(DEMO_USERS.find((user) => user.id === userId)!)
-  setSession({ access_token: `mock.${userId}`, expires_at: new Date(Date.now() + 3_600_000).toISOString(), principal })
-  const router = createMemoryRouter(buildRoutes(routes), { initialEntries: [path] })
-  render(
-    <Providers>
-      <RouterProvider router={router} />
-    </Providers>,
-  )
-  return userEvent.setup()
-}
 
 const row = async (name: RegExp) => (await screen.findByRole('link', { name })).closest('tr')!
 

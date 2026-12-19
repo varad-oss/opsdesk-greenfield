@@ -63,6 +63,12 @@ async def current(api):
 
 
 async def test_flagship_alert_impact_replay_and_access(api, owner_session, frozen_clock):
+    # Other suites may clear outbox history while leaving the seeded alert active.
+    # Downgrade the advisory first so this test witnesses a new incident opening.
+    warning = flagship(frozen_clock)
+    warning.sections["travel"]["advisories"][0]["severity"] = "warning"
+    await load(warning)
+    assert not any(a["kind"] == "airspace_closure" for a in await current(api))
     data = flagship(frozen_clock)
     await load(data)
     flight = data.sections["travel"]["flights"][0]

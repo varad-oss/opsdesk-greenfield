@@ -1,8 +1,10 @@
+import { useRef } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, useSse } from '@/api/client'
 import type { Page, Role, TicketStatus } from '@/api/common'
 import { STAFF } from '@/app/routes'
 import type { components as cases } from '@/api/generated/cases'
+import type { paths as exports } from '@/api/generated/exports'
 import type { components as insights } from '@/api/generated/insights'
 
 export type Ticket = cases['schemas']['Ticket']
@@ -10,6 +12,9 @@ export type TicketMessage = cases['schemas']['TicketMessage']
 export type LinkedTicket = cases['schemas']['LinkedTicket']
 export type Theme = insights['schemas']['Theme']
 export type ProductSystem = insights['schemas']['ProductLink']['system']
+export type ExportFormat = 'csv' | 'ndjson'
+type ExportQuery = NonNullable<exports['/api/v1/exports/tickets.csv']['get']['parameters']['query']>
+export type ExportFilters = Pick<ExportQuery, 'status' | 'priority' | 'region' | 'intent_code'>
 export type MessageKind = Exclude<TicketMessage['kind'], 'system'>
 
 export type NewTicket = Omit<cases['schemas']['CreateTicket'], 'attachment_document_ids' | 'created_via' | 'tags'>
@@ -179,10 +184,28 @@ function useRefresh() {
     ])
 }
 
-/** Keeps the open screen current while other people and the assistant work. */
+const BATCH_MS = 200
+
+/**
+ * Keeps the open screen current while other people and the assistant work. Events come in bursts, so they are
+ * collected, and the next reload waits for the last one: reloading for each would cancel the reload before it.
+ */
 export function useLiveTickets() {
-  const refresh = useRefresh()
-  const changed = (event: { subject: string }) => void refresh(event.subject) // the subject is the ticket id
+  const client = useQueryClient()
+  const waiting = useRef(new Set<string>())
+  const busy = useRef(false)
+  const changed = async (event: { subject: string }) => {
+    waiting.current.add(event.subject) // the ticket id
+    if (busy.current) return
+    busy.current = true
+    while (waiting.current.size > 0) {
+      await new Promise((resolve) => setTimeout(resolve, BATCH_MS))
+      const ids = [...waiting.current]
+      waiting.current.clear()
+      await Promise.all([queueKey, ...ids.map(ticketKey)].map((queryKey) => client.invalidateQueries({ queryKey })))
+    }
+    busy.current = false
+  }
   useSse('/api/v1/events/stream', {
     'cases.ticket.created': changed,
     'cases.ticket.updated': changed,
@@ -338,3 +361,21 @@ export function useLinkProduct(id: string) {
     onSuccess: () => client.invalidateQueries({ queryKey: themesKey }),
   })
 }
+
+/** Downloads a file and returns its name. The browser saves it only once it has arrived completely. */
+export const useExportTickets = () =>
+  useMutation({
+    mutationFn: async ({ format, filters }: { format: ExportFormat; filters: ExportFilters }) => {
+      const options = { params: { query: filters }, parseAs: 'blob' as const }
+      const { data } =
+        format === 'csv'
+          ? await api.GET('/api/v1/exports/tickets.csv', options)
+          : await api.GET('/api/v1/exports/tickets.ndjson', options)
+      const link = document.createElement('a')
+      link.download = `opsdesk-tickets-${new Date().toISOString().slice(0, 10)}.${format}`
+      link.href = URL.createObjectURL(data!)
+      link.click()
+      URL.revokeObjectURL(link.href)
+      return link.download
+    },
+  })

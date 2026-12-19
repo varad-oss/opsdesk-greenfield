@@ -167,6 +167,13 @@ async def agencies_with_open_tickets() -> list[str]:
         return await repository.agencies_with_open_tickets(session)
 
 
+async def export(filters: TicketFilters) -> AsyncIterator[list[dict[str, Any]]]:
+    # Not transaction(): this one stays open for as long as the reader takes.
+    async with db.session() as session:
+        async for chunk in repository.export(session, filters):
+            yield chunk
+
+
 async def agencies_with_tickets_since(since: datetime) -> list[str]:
     async with transaction() as session:
         return await repository.agencies_with_tickets_since(session, since)

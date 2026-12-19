@@ -13,18 +13,7 @@ from opsdesk.core.db import AgencyScoped, Base
 ticket_number_seq = Sequence("ticket_number_seq", schema="cases", metadata=Base.metadata)
 
 
-class TicketRow(AgencyScoped, Base):
-    __tablename__ = "ticket"
-    __table_args__ = (
-        Index("ix_ticket_agency_id_created_at", "agency_id", "created_at"),
-        Index("ix_ticket_created_at_id", "created_at", "id"),
-        Index("ix_ticket_updated_at_id", "updated_at", "id"),
-        Index("ix_ticket_booking_ref", "booking_ref"),
-        Index("ix_ticket_assignee_id", "assignee_id"),
-        Index("ix_ticket_unfinished_due_at", "due_at", postgresql_where=text("resolved_at IS NULL")),
-        {"schema": "cases"},
-    )
-
+class TicketColumns(AgencyScoped):
     id: Mapped[str] = mapped_column(primary_key=True)
     ticket_number: Mapped[str] = mapped_column(unique=True)
     requester_id: Mapped[str]
@@ -54,6 +43,26 @@ class TicketRow(AgencyScoped, Base):
     resolved_at: Mapped[datetime | None]
     created_at: Mapped[datetime]
     updated_at: Mapped[datetime]
+
+
+class TicketRow(TicketColumns, Base):
+    __tablename__ = "ticket"
+    __table_args__ = (
+        Index("ix_ticket_agency_id_created_at", "agency_id", "created_at"),
+        Index("ix_ticket_created_at_id", "created_at", "id"),
+        Index("ix_ticket_updated_at_id", "updated_at", "id"),
+        Index("ix_ticket_booking_ref", "booking_ref"),
+        Index("ix_ticket_assignee_id", "assignee_id"),
+        Index("ix_ticket_unfinished_due_at", "due_at", postgresql_where=text("resolved_at IS NULL")),
+        {"schema": "cases"},
+    )
+
+
+class ArchivedTicketRow(TicketColumns, Base):
+    """Closed tickets that left the working table. Only exports read them."""
+
+    __tablename__ = "ticket_archive"
+    __table_args__ = (Index("ix_ticket_archive_created_at_id", "created_at", "id"), {"schema": "cases"})
 
 
 class MessageRow(AgencyScoped, Base):

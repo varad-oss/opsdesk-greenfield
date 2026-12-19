@@ -3,7 +3,7 @@
 Each call is its own transaction. For tests without a database, use opsdesk.cases.testing.FakeCases.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import AsyncIterator, Mapping, Sequence
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -41,8 +41,8 @@ __all__ = [
     "IntentSource", "LinkReason", "LinkedTicket", "MessageKind", "Priority", "ThemeActivity", "Ticket",
     "TicketFilters", "TicketLink", "TicketMessage", "TicketSla", "TicketStatus", "TimelineEvent", "add_message",
     "agencies_with_open_tickets", "agencies_with_tickets_since", "append_timeline", "assign", "at_risk",
-    "create_ticket", "escalate", "find_tickets", "get_ticket", "open_load", "set_status", "set_themes",
-    "theme_activity", "theme_id", "tickets_since", "transaction",
+    "create_ticket", "escalate", "export_tickets", "find_tickets", "get_ticket", "open_load", "set_status",
+    "set_themes", "theme_activity", "theme_id", "tickets_since", "transaction",
 ]  # fmt: skip
 
 
@@ -58,6 +58,11 @@ async def get_ticket(ticket_id: str) -> Ticket:
 async def find_tickets(filters: TicketFilters | None = None) -> list[Ticket]:
     """Newest first, limited to what the current principal may see."""
     return await service.find_tickets(filters)
+
+
+def export_tickets(filters: TicketFilters) -> AsyncIterator[list[dict[str, Any]]]:
+    """Every matching ticket, archived ones too, in chunks of plain columns. Nothing is capped or held in memory."""
+    return service.export(filters)
 
 
 async def add_message(

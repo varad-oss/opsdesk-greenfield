@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { signIn } from '../support'
 
@@ -33,4 +34,25 @@ test('a lead finds a theme, opens its tickets and links it to product work', asy
 
   await vikram.getByRole('link', { name: subject }).click()
   await expect(vikram.getByRole('heading', { level: 1, name: subject })).toBeVisible()
+})
+
+// Journey E, part 2: a large export streams. The 60,000-row timing is in the README; this checks the download itself.
+test('a lead exports every ticket, and an agent only their own', async ({ browser }) => {
+  const download = async (name: string, format: 'CSV' | 'NDJSON') => {
+    const page = await signIn(browser, name)
+    await page.getByRole('link', { name: 'Exports' }).click()
+    await page.getByRole('radio', { name: new RegExp(`^${format}`) }).check()
+    const started = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Download tickets' }).click()
+    const file = await started
+    expect(file.suggestedFilename()).toContain(`.${format.toLowerCase()}`)
+    return readFile(await file.path(), 'utf8')
+  }
+  const everything = await download('Vikram', 'CSV')
+  expect(everything.split('\r\n')[0]).toContain('ticket_number,id,agency_id')
+  for (const number of ['OD-10941', 'OD-11002', 'OD-11007']) expect(everything).toContain(number)
+
+  const own = (await download('Mei', 'NDJSON')).trim().split('\n').map((line) => JSON.parse(line))
+  expect(own.map((ticket) => ticket.ticket_number)).toContain('OD-11011')
+  expect(new Set(own.map((ticket) => ticket.assignee_id))).toEqual(new Set(['usr_mei']))
 })

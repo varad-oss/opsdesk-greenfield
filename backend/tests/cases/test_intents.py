@@ -1,10 +1,13 @@
 """The type of a ticket: suggested from its text, chosen by hand, and every correction audited (M2-09)."""
 
+import asyncio
 from typing import Any
 
 import httpx
 import pytest
 
+from opsdesk.ai import intents as ai_intents
+from opsdesk.ai.embeddings import HashEmbedder
 from opsdesk.cases import intents
 from opsdesk.core.testing import as_user
 from opsdesk.platform.testing import audit_log
@@ -97,3 +100,24 @@ async def test_an_agency_cannot_change_the_type(api: httpx.AsyncClient) -> None:
     response = await api.patch(f"/tickets/{ticket['id']}", json=body, headers=as_user("priya_mns"))
     assert response.status_code == 403
     assert await audit_log("ticket", ticket["id"]) == []
+
+
+async def test_suggestions_that_arrive_together_on_a_fresh_server_agree(monkeypatch: pytest.MonkeyPatch) -> None:
+    class SlowEmbedder(HashEmbedder):
+        async def embed(self, texts: list[str]) -> list[list[float]]:
+            await asyncio.sleep(0)  # lets the other requests run, as the real model does
+            return await super().embed(texts)
+
+    monkeypatch.setattr(ai_intents, "get_embedder", SlowEmbedder)
+    monkeypatch.setattr(ai_intents, "_example_vectors", {})
+    text = "Invoice for TBOH-415907\nPlease send the GST invoice."
+
+    async def arrive(turns: int) -> list[ai_intents.IntentSuggestion]:
+        for _ in range(turns):
+            await asyncio.sleep(0)
+        return await ai_intents.suggest_intents(text)
+
+    together = await asyncio.gather(*(arrive(turns) for turns in range(5)))
+    later = await ai_intents.suggest_intents(text)
+    assert later[0].code == "invoice_request"
+    assert together == [later] * 5

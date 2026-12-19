@@ -113,9 +113,11 @@ _example_vectors: dict[str, list[tuple[str, list[float]]]] = {}
 async def _examples() -> dict[str, list[tuple[str, list[float]]]]:
     if not _example_vectors:
         embedder = get_embedder()
+        built = {}
         for code, (_, _, examples) in INTENTS.items():
             vecs = await embedder.embed(list(examples))
-            _example_vectors[code] = list(zip(examples, vecs, strict=True))
+            built[code] = list(zip(examples, vecs, strict=True))
+        _example_vectors.update(built)  # all at once: other requests must never see a part of it
     return _example_vectors
 
 

@@ -85,7 +85,7 @@ Co-Authored-By: Claude <noreply@anthropic.com>
 - **Closing issues:** write `Closes #<n>` in the commit message.
 - **Evidence:** the commit message and `planning/status/Mx.md` say what was built and tested. The clean-room rule applies to every commit.
 - **Approvals by the IO** (a breaking contract change, or a change to another workstream's file) are commit trailers: `Approved: contract-change`, `Approved: cross-ownership-approved`. Add one only after the IO agreed in an issue.
-- **`fix/*` and `revert/*` branches, and changes to `.github/workflows/`** (GitHub does not let a job push those) still go through a pull request by M2.
+- **`fix/*` and `revert/*` branches** are not delivered automatically; M2 opens a pull request for them, or makes the fix on `feature/ops-platform`.
 
 ---
 

@@ -286,7 +286,7 @@ git push                                         # CI runs; when all checks are 
 gh run watch "$(gh run list --branch feature/$WS --limit 1 --json databaseId --jq '.[0].databaseId')"
 ```
 
-If the `deliver` job says that main has moved, run the block again. `fix/*`, `revert/*` and changes to `.github/workflows/` still need a pull request by M2.
+If the `deliver` job says that main has moved, run the block again. Only `fix/*` and `revert/*` branches still need a pull request by M2.
 
 ### 6.5 Resolve merge conflicts (while merging `origin/main` into your branch)
 

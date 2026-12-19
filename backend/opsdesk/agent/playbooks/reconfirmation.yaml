@@ -1,0 +1,27 @@
+id: reconfirmation
+version: "1.0.0"
+intents:
+  - reconfirmation
+required_facts:
+  - booking_ref
+steps:
+  - id: reconfirm_booking
+    tool: supply.reconfirm_booking
+    args:
+      booking_ref: "{booking_ref}"
+    optional: false
+    depends_on: []
+policy_rules: []
+option_generators:
+  - reconfirm_status_report
+consent:
+  required: false
+  conditions: []
+verification:
+  tool: null
+  required: false
+follow_ups:
+  - reconfirmation
+handoff_when:
+  - reconfirmation_not_confirmed
+  - booking_not_found

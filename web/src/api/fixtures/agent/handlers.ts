@@ -3,8 +3,12 @@ import type { AgentMessage, AgentSession, AssistSessionView, ConsentRequest } fr
 import {
   F1_CONSENT_REQUEST,
   F1_EVALS_LATEST,
+  F1_FINDINGS,
   F1_HANDOFF_BRIEF,
   F1_INITIAL_VIEW,
+  F1_ISSUES,
+  F1_OPERATION,
+  F1_OPTIONS,
   F1_RUN_DETAIL,
   F1_SESSION,
   F1_STREAM_EVENTS,
@@ -206,7 +210,42 @@ export const handlers = [
       state: body.decision,
     }
     consentStates.set(updated.id, updated)
+    const view = sessions.get(sessionId)
+    if (view) {
+      const nextConsents = (view.consent_requests ?? []).some((c) => c.id === updated.id)
+        ? (view.consent_requests ?? []).map((c) => (c.id === updated.id ? updated : c))
+        : [...(view.consent_requests ?? []), updated]
+      const baseOps = (view.operations?.length ?? 0) > 0 ? (view.operations ?? []) : [F1_OPERATION]
+      const nextOps =
+        body.decision === 'approved'
+          ? baseOps.map((op) =>
+              op.id === updated.operation_id
+                ? { ...op, state: 'verified' as const, external_ref: 'CXL-88412', refund_ref: 'RF-99104' }
+                : op,
+            )
+          : baseOps
+      sessions.set(sessionId, {
+        ...view,
+        session: { ...view.session, status: 'active' },
+        issues: (view.issues?.length ?? 0) > 0 ? view.issues : F1_ISSUES,
+        findings: (view.findings?.length ?? 0) > 0 ? view.findings : F1_FINDINGS,
+        options: (view.options?.length ?? 0) > 0 ? view.options : F1_OPTIONS,
+        handoffs: (view.handoffs?.length ?? 0) > 0 ? view.handoffs : [F1_HANDOFF_BRIEF],
+        consent_requests: nextConsents,
+        operations: nextOps,
+      })
+    }
     return HttpResponse.json(updated)
+  }),
+
+  http.get('*/api/v1/agent/runs', ({ request }) => {
+    const url = new URL(request.url)
+    const ticketId = url.searchParams.get('ticket_id')
+    const sessionId = url.searchParams.get('session_id')
+    const matchesTicket = !ticketId || ticketId === F1_HANDOFF_BRIEF.ticket_id
+    const matchesSession = !sessionId || sessionId === F1_SESSION.id
+    const items = matchesTicket && matchesSession ? [F1_RUN_DETAIL.run] : []
+    return HttpResponse.json({ items, next_cursor: null })
   }),
 
   http.get('*/api/v1/agent/runs/:runId', ({ params }) => {

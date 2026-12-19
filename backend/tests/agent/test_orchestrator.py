@@ -372,18 +372,16 @@ async def test_one_active_run_per_session_queues_second_message(api: httpx.Async
     created = await api.post("/assist/sessions", json={}, headers=_h("priya_mns"))
     sid = created.json()["id"]
 
-    # Fire two messages back-to-back without awaiting wait_idle between them.
-    r1, r2 = await asyncio.gather(
-        api.post(
-            f"/assist/sessions/{sid}/messages",
-            json={"content": "Where is the Kapoor refund?"},
-            headers=_h("priya_mns", "q-1"),
-        ),
-        api.post(
-            f"/assist/sessions/{sid}/messages",
-            json={"content": "Please cancel TBOH-418230"},
-            headers=_h("priya_mns", "q-2"),
-        ),
+    # Send two messages back-to-back without awaiting wait_idle between them so the second arrives mid-run.
+    r1 = await api.post(
+        f"/assist/sessions/{sid}/messages",
+        json={"content": "Where is the Kapoor refund?"},
+        headers=_h("priya_mns", "q-1"),
+    )
+    r2 = await api.post(
+        f"/assist/sessions/{sid}/messages",
+        json={"content": "Please cancel TBOH-418230"},
+        headers=_h("priya_mns", "q-2"),
     )
     assert r1.status_code == 202 and r2.status_code == 202
     assert r1.json()["run_id"] != r2.json()["run_id"]

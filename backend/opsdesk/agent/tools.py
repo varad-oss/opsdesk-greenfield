@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from opsdesk.agent import persistence
 from opsdesk.agent.schemas import Calculation, FollowUp, HandoffBrief
 from opsdesk.agent.testing import store
 from opsdesk.core.errors import ProblemError
@@ -77,7 +78,7 @@ async def create_handoff_brief(ctx: ToolContext, data: NewHandoffBrief) -> ToolR
     if brief is None:
         brief = HandoffBrief(id=new_id("hof"), created_at=ctx.now, **data.model_dump())
         store().tool_briefs[key] = brief
-        store().add_brief(brief)
+        await persistence.upsert_handoff_brief(ctx.principal, brief)
     return ToolResult(ok=True, data=brief, as_of=ctx.now, summary=f"Hand-off brief {brief.id} for {data.ticket_id}")
 
 

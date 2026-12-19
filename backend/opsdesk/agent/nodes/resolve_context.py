@@ -1,14 +1,14 @@
-"""Resolve-context stage: resolve bookings per issue, asking at most one clarifying question."""
+"""Resolve-context stage: resolve bookings per issue and gather prior tickets, SLA, side conversations, and open ops."""
 
 from __future__ import annotations
 
 import re
 from collections.abc import Mapping
 
-from opsdesk.agent import nlu, persistence, registry
-from opsdesk.agent.casefile import CaseFile
+from opsdesk.agent import conversation, handoff_composer, nlu, persistence, registry
+from opsdesk.agent.casefile import CaseFile, IssueContext
+from opsdesk.agent.conversation import ReplyPart
 from opsdesk.agent.events import (
-    AssistantMessageEvent,
     RunWaitingData,
     RunWaitingEvent,
     StageChangedData,
@@ -16,10 +16,16 @@ from opsdesk.agent.events import (
     StepCompletedEvent,
 )
 from opsdesk.agent.nodes import NodeHooks, deterministic_id
-from opsdesk.agent.schemas import AgentMessage, CaseIssue
-from opsdesk.agent.standins import BookingSnapshot, SearchBookingsOutput, tools_for_runtime
+from opsdesk.agent.playbooks import playbook_for_intent
+from opsdesk.agent.schemas import CaseIssue
+from opsdesk.agent.standins import (
+    BookingSnapshot,
+    SearchBookingsOutput,
+    SideConversationsOutput,
+    standin_store,
+    tools_for_runtime,
+)
 from opsdesk.core.tenancy import Principal
-from opsdesk.core.time import now
 from opsdesk.core.tools import ToolSpec
 
 _REF_RE = re.compile(r"\bTBOH-\d{6}\b")
@@ -174,43 +180,170 @@ async def _resolve_single_issue(
     return "ambiguous"
 
 
-async def _select_actionable_and_route(state: CaseFile, principal: Principal) -> CaseFile:
-    """Pick the first resolved cancellation issue to execute; mark all others for handoff."""
-    # shortcut: one cancellation per run; later cancellation issues are handed off until M1-09 sequences them
+async def _gather_issue_context(
+    state: CaseFile,
+    hooks: NodeHooks,
+    *,
+    principal: Principal,
+    tools: Mapping[str, ToolSpec],
+    issue: CaseIssue,
+    booking_ref: str,
+) -> None:
+    """Gather prior tickets, their SLA state, side conversations, and open operations for one resolved issue."""
+    ctx_data = IssueContext()
+
+    # 1. Prior tickets for this booking (real M2 cases.find_tickets tool).
+    if "cases.find_tickets" in tools:
+        tickets_call = await registry.execute(
+            "cases.find_tickets",
+            {"booking_ref": booking_ref},
+            principal=principal,
+            stage="resolve_context",
+            run_id=state.run_id,
+            step_id=deterministic_id("stp", state.run_id, "resolve_context", f"tickets_{issue.ordinal}_{booking_ref}"),
+            session_id=state.session_id,
+            tools=tools,
+        )
+        state.steps.append(tickets_call.step)
+        state.step_counter += 1
+        await persistence.upsert_step(principal, tickets_call.step)
+        hooks.emit(state.session_id, StepCompletedEvent(data=tickets_call.step))
+
+        if tickets_call.result.ok and tickets_call.result.data is not None:
+            raw_items = getattr(tickets_call.result.data, "items", []) or []
+            for idx, t in enumerate(raw_items):
+                ticket_id = getattr(t, "id", None)
+                entry = {
+                    "id": ticket_id,
+                    "ticket_number": getattr(t, "ticket_number", None),
+                    "title": getattr(t, "title", ""),
+                    "status": getattr(t, "status", ""),
+                    "intent_code": getattr(t, "intent_code", None),
+                }
+                # Fetch SLA for up to 5 most recent prior tickets when sla.get_ticket_sla is available.
+                if idx < 5 and isinstance(ticket_id, str) and "sla.get_ticket_sla" in tools:
+                    sla_call = await registry.execute(
+                        "sla.get_ticket_sla",
+                        {"ticket_id": ticket_id},
+                        principal=principal,
+                        stage="resolve_context",
+                        run_id=state.run_id,
+                        step_id=deterministic_id(
+                            "stp", state.run_id, "resolve_context", f"sla_{issue.ordinal}_{ticket_id}"
+                        ),
+                        session_id=state.session_id,
+                        ticket_id=ticket_id,
+                        tools=tools,
+                    )
+                    state.steps.append(sla_call.step)
+                    state.step_counter += 1
+                    await persistence.upsert_step(principal, sla_call.step)
+                    hooks.emit(state.session_id, StepCompletedEvent(data=sla_call.step))
+                    if sla_call.result.ok and sla_call.result.data is not None:
+                        entry["sla"] = sla_call.result.data.model_dump(mode="json")
+                ctx_data.prior_tickets.append(entry)
+
+    # 2. Supplier side conversations for this booking.
+    if "supply.list_side_conversations" in tools:
+        sc_call = await registry.execute(
+            "supply.list_side_conversations",
+            {"booking_ref": booking_ref},
+            principal=principal,
+            stage="resolve_context",
+            run_id=state.run_id,
+            step_id=deterministic_id("stp", state.run_id, "resolve_context", f"sc_{issue.ordinal}_{booking_ref}"),
+            session_id=state.session_id,
+            tools=tools,
+        )
+        state.steps.append(sc_call.step)
+        state.step_counter += 1
+        await persistence.upsert_step(principal, sc_call.step)
+        hooks.emit(state.session_id, StepCompletedEvent(data=sc_call.step))
+        if sc_call.result.ok and isinstance(sc_call.result.data, SideConversationsOutput):
+            ctx_data.side_conversations = [c.model_dump(mode="json") for c in sc_call.result.data.conversations]
+
+    # 3. Open ledger operations on this booking for the principal's agency.
+    agency_scope = None if principal.is_staff else principal.agency_id
+    open_ops = standin_store().open_operations_for_booking(booking_ref, agency_scope)
+    ctx_data.open_operations = [
+        {"id": op.id, "type": op.type, "state": op.state, "booking_ref": op.booking_ref} for op in open_ops
+    ]
+
+    state.context[issue.id] = ctx_data
+
+
+async def _gather_all_resolved_context(
+    state: CaseFile,
+    hooks: NodeHooks,
+    *,
+    principal: Principal,
+    tools: Mapping[str, ToolSpec],
+) -> None:
+    for issue in state.issues:
+        ref = state.booking_ref_by_issue.get(issue.id)
+        if ref and issue.id not in state.context:
+            await _gather_issue_context(
+                state,
+                hooks,
+                principal=principal,
+                tools=tools,
+                issue=issue,
+                booking_ref=ref,
+            )
+
+
+async def _select_actionable_and_route(
+    state: CaseFile,
+    hooks: NodeHooks,
+    *,
+    principal: Principal,
+    tools: Mapping[str, ToolSpec],
+) -> CaseFile:
+    """Gather context for all resolved issues, pick the first cancellation if any, and route to plan or handoff."""
+    await _gather_all_resolved_context(state, hooks, principal=principal, tools=tools)
+
+    # shortcut: one cancellation executes per run; additional cancellations hand off until M1-09 sequences them
     actionable: CaseIssue | None = None
     for issue in state.issues:
         if issue.explicit_request == "cancel_booking" and issue.id in state.booking_ref_by_issue:
             actionable = issue
             break
 
-    if actionable is not None:
-        state.actionable_issue_id = actionable.id
-        actionable.status = "investigating"
-        await persistence.upsert_issue(principal, actionable)
-        for other in state.issues:
-            if other.id == actionable.id:
-                continue
-            if other.id not in state.handoff_reasons_by_issue:
-                if other.explicit_request == "cancel_booking" and other.id in state.booking_ref_by_issue:
-                    state.handoff_reasons_by_issue[other.id] = (
-                        "Additional cancellation request queued for follow-up by an operations specialist."
-                    )
-                else:
-                    label = other.intent_code.replace("_", " ")
-                    state.handoff_reasons_by_issue[other.id] = (
-                        f"Request ({label}) requires follow-up by an operations specialist."
-                    )
+    state.actionable_issue_id = actionable.id if actionable is not None else None
+
+    has_plannable_issue = False
+    for issue in state.issues:
+        ref = state.booking_ref_by_issue.get(issue.id)
+        if not ref:
+            continue
+        if issue.explicit_request == "cancel_booking" and actionable is not None and issue.id != actionable.id:
+            if issue.id not in state.handoff_reasons_by_issue:
+                state.handoff_reasons_by_issue[issue.id] = (
+                    "Additional cancellation request queued for follow-up by an operations specialist."
+                )
+            continue
+        pb = playbook_for_intent(issue.intent_code)
+        if pb is not None:
+            has_plannable_issue = True
+            issue.status = "investigating"
+            await persistence.upsert_issue(principal, issue)
+        elif issue.id not in state.handoff_reasons_by_issue:
+            label = issue.intent_code.replace("_", " ")
+            state.handoff_reasons_by_issue[issue.id] = (
+                f"Request ({label}) requires follow-up by an operations specialist."
+            )
+
+    if has_plannable_issue:
         state.route = "continue"
         return state
 
-    state.actionable_issue_id = None
     if len(state.issues) == 1:
         only = state.issues[0]
         state.handoff_reason = state.handoff_reasons_by_issue.get(only.id) or (
-            f"Request intent '{only.intent_code}' is outside the automated cancellation flow."
+            f"Request intent '{only.intent_code}' has no automated playbook."
         )
     else:
-        state.handoff_reason = "None of the identified requests can be executed automatically."
+        state.handoff_reason = "None of the identified requests can be handled automatically."
     state.route = "handoff"
     return state
 
@@ -219,6 +352,9 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
     principal = state.principal.to_principal()
     state.stage = "resolve_context"
     hooks.emit(state.session_id, StageChangedEvent(data=StageChangedData(run_id=state.run_id, stage="resolve_context")))
+
+    if await handoff_composer.check_wall_clock(state, hooks, stage="resolve_context"):
+        return state
 
     tools = tools_for_runtime()
     ambiguous_issues: list[CaseIssue] = []
@@ -244,60 +380,66 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
         candidates = state.candidates_by_issue.get(target.id, [])
         if candidates:
             state.clarify_mode = "disambiguate"
-            options_text = "; ".join(
-                f"{i + 1}) {b.ref} — {b.hotel}, {b.city} ({', '.join(b.travellers)})" for i, b in enumerate(candidates)
-            )
-            question = f"I found multiple matching bookings: {options_text}. Which booking did you mean?"
             target.ambiguities = [b.ref for b in candidates]
         else:
             state.clarify_mode = "missing"
-            question = (
-                "Which booking would you like me to help with? Please share the booking reference, "
-                "traveller name, or hotel and city."
-            )
             if "booking_ref" not in target.missing:
                 target.missing.append("booking_ref")
 
-        if not state.clarify_prompted:
-            msg = AgentMessage(
-                id=deterministic_id("amsg", state.run_id, "clarify"),
-                session_id=state.session_id,
-                role="assistant",
-                content=question,
-                created_at=now(),
-                run_id=state.run_id,
+        question = conversation.compose(
+            state,
+            [ReplyPart(kind="clarify", issue_id=target.id, data={"mode": state.clarify_mode})],
+        )
+
+        if not state.clarify_prompted and question not in state.answered_questions:
+            sent = await conversation.say(
+                state,
+                hooks,
+                question,
+                key="clarify",
+                template_fallback=question,
+                stage="resolve_context",
+                is_question=True,
             )
-            state.messages.append(msg)
-            state.open_questions = [question]
-            state.clarify_prompted = True
-            target.status = "awaiting_user"
-            await persistence.upsert_issue(principal, target)
-            await persistence.add_message(principal, msg)
-            await persistence.update_session_status(principal, state.session_id, "waiting_user")
-            await persistence.register_wait(principal, state.run_id, "user", f"clarify:{state.run_id}")
-            hooks.emit(state.session_id, AssistantMessageEvent(data=msg))
-            hooks.emit(
-                state.session_id,
-                RunWaitingEvent(
-                    data=RunWaitingData(
-                        run_id=state.run_id,
-                        waiting_for="user",
-                        detail="Waiting for booking clarification",
-                    )
-                ),
-            )
+            if sent is None:
+                if state.route == "handoff":
+                    return state
+            else:
+                state.open_questions = [question]
+                state.clarify_prompted = True
+                target.status = "awaiting_user"
+                await persistence.upsert_issue(principal, target)
+                await persistence.update_session_status(principal, state.session_id, "waiting_user")
+                await persistence.register_wait(principal, state.run_id, "user", f"clarify:{state.run_id}")
+                hooks.emit(
+                    state.session_id,
+                    RunWaitingEvent(
+                        data=RunWaitingData(
+                            run_id=state.run_id,
+                            waiting_for="user",
+                            detail="Waiting for booking clarification",
+                        )
+                    ),
+                )
 
         state.route = "ask"
         return state
 
-    return await _select_actionable_and_route(state, principal)
+    return await _select_actionable_and_route(state, hooks, principal=principal, tools=tools)
 
 
 async def apply_answer(state: CaseFile, answer: str, hooks: NodeHooks) -> CaseFile:
     """Resolve the clarifying question with the user's reply (runs in await_clarify after interrupt)."""
+    if await handoff_composer.check_wall_clock(state, hooks, stage="resolve_context"):
+        return state
     principal = state.principal.to_principal()
+    tools = tools_for_runtime()
     issue = state.get_issue(state.clarify_issue_id) or (state.issues[0] if state.issues else None)
     state.clarify_answer = answer
+    for q in state.open_questions:
+        if q not in state.answered_questions:
+            state.answered_questions.append(q)
+    state.open_questions = []
     await persistence.resolve_wait(principal, f"clarify:{state.run_id}")
     await persistence.update_session_status(principal, state.session_id, "active")
 
@@ -316,13 +458,11 @@ async def apply_answer(state: CaseFile, answer: str, hooks: NodeHooks) -> CaseFi
         else:
             state.bookings[chosen.ref] = chosen
             state.booking_ref_by_issue[issue.id] = chosen.ref
-            state.open_questions = []
             issue.entities.booking_refs = [chosen.ref]
             issue.ambiguities = []
             issue.status = "investigating"
             await persistence.upsert_issue(principal, issue)
     else:
-        # Missing booking details: extract ref / names / cities from the user's reply and resolve once.
         refs = nlu.extract_booking_refs(answer)
         if refs:
             issue.entities.booking_refs = [refs[0]]
@@ -334,10 +474,8 @@ async def apply_answer(state: CaseFile, answer: str, hooks: NodeHooks) -> CaseFi
             if cities:
                 state.cities_by_issue[issue.id] = cities
 
-        tools = tools_for_runtime()
         outcome = await _resolve_single_issue(state, hooks, principal=principal, tools=tools, issue=issue)
-        state.open_questions = []
         if outcome != "resolved" and issue.id not in state.handoff_reasons_by_issue:
             state.handoff_reasons_by_issue[issue.id] = "Could not identify a single matching booking from your reply."
 
-    return await _select_actionable_and_route(state, principal)
+    return await _select_actionable_and_route(state, hooks, principal=principal, tools=tools)

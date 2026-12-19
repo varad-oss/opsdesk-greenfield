@@ -1,0 +1,43 @@
+id: refund_status
+version: "1.0.0"
+intents:
+  - refund_status
+required_facts:
+  - booking_ref
+steps:
+  - id: get_refunds
+    tool: travel.get_refunds
+    args:
+      booking_ref: "{booking_ref}"
+    optional: false
+    depends_on: []
+  - id: get_refund_sla
+    tool: knowledge.get_policy_rule
+    args:
+      code: "refund.sla.days"
+    optional: false
+    depends_on: []
+  - id: list_side_conversations
+    tool: supply.list_side_conversations
+    args:
+      booking_ref: "{booking_ref}"
+    optional: true
+    depends_on:
+      - get_refunds
+policy_rules:
+  - refund.sla.days
+  - supplier.silence.escalation_hours
+option_generators:
+  - refund_status_report
+consent:
+  required: false
+  conditions: []
+verification:
+  tool: null
+  required: false
+follow_ups:
+  - refund_status
+handoff_when:
+  - refund_overdue_beyond_sla
+  - supplier_silent_over_48h
+  - refund_not_found

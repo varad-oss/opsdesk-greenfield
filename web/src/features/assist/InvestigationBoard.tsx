@@ -1,8 +1,12 @@
-import { Clock, Layers } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Clock, Layers, Ticket } from 'lucide-react'
 import { Badge, Card, CardContent, CardHeader, CardTitle, cn, EmptyState, MoneyText } from '@/design'
 import {
   type BoardState,
+  formatOperationError,
+  handoffForIssue,
+  operationsForIssue,
   operationStatusMeta,
+  outcomeForIssue,
   STAGE_LABEL,
   STAGES,
 } from './board'
@@ -33,9 +37,10 @@ function opStepIndex(state: OperationState): number {
 function OperationProgressCard({ operation }: { operation: Operation }) {
   const meta = operationStatusMeta(operation.state)
   const activeIndex = opStepIndex(operation.state)
+  const errorText = formatOperationError(operation.last_error)
 
   return (
-    <Card>
+    <Card data-operation-state={operation.state}>
       <CardHeader className="pb-2">
         <div className="flex flex-wrap items-center gap-2">
           <CardTitle>
@@ -43,16 +48,20 @@ function OperationProgressCard({ operation }: { operation: Operation }) {
           </CardTitle>
           <Badge tone={meta.tone}>{meta.label}</Badge>
         </div>
-        <span className="text-xs text-muted">Attempts: {operation.attempts}</span>
+        <span className="text-xs text-muted">Attempts: {operation.attempts ?? 0}</span>
       </CardHeader>
       <CardContent className="space-y-3 pt-2">
-        <ol className="grid grid-cols-5 gap-1.5 text-center text-[11px]">
+        <ol
+          className="grid grid-cols-5 gap-1.5 text-center text-[11px]"
+          aria-label={`Progress for ${operation.booking_ref}`}
+        >
           {OP_PROGRESS_STEPS.map((step, index) => {
             const reached = activeIndex >= index
             const current = activeIndex === index
             return (
               <li
                 key={step.state}
+                aria-current={current ? 'step' : undefined}
                 className={cn(
                   'rounded px-1.5 py-1 font-medium',
                   current
@@ -67,9 +76,24 @@ function OperationProgressCard({ operation }: { operation: Operation }) {
             )
           })}
         </ol>
+
+        {(operation.state === 'failed' ||
+          (Boolean(errorText) && operation.state !== 'verified' && operation.state !== 'compensated')) && (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-md border border-danger bg-danger/10 px-3 py-2 text-xs text-danger"
+          >
+            <AlertCircle aria-hidden className="mt-0.5 size-4 shrink-0" />
+            <span>{errorText ?? 'Operation failed before verification.'}</span>
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
           <span>
             Charge: <MoneyText value={operation.quote.breakdown.charge} className="font-medium text-ink" />
+          </span>
+          <span>
+            Refund: <MoneyText value={operation.quote.breakdown.refund} className="font-medium text-ink" />
           </span>
           {operation.refund_ref && (
             <Badge tone="accent">Refund initiated ({operation.refund_ref})</Badge>
@@ -83,9 +107,17 @@ function OperationProgressCard({ operation }: { operation: Operation }) {
 
 export function InvestigationBoard({ state, onConsentUpdated }: Props) {
   const stageIndex = state.stage ? STAGES.indexOf(state.stage) : -1
+  const orderedIssues = [...state.issues].sort((a, b) => a.ordinal - b.ordinal)
+  const pendingConsentCount = state.consentRequests.filter((c) => c.state === 'pending').length
+  const singlePending = pendingConsentCount === 1
+
+  const linkedHandoffIds = new Set(
+    orderedIssues.map((issue) => handoffForIssue(state, issue)?.id).filter((id): id is string => Boolean(id)),
+  )
+  const unlinkedHandoffs = state.handoffs.filter((h) => !linkedHandoffIds.has(h.id))
 
   return (
-    <div className="flex flex-col gap-4">
+    <section aria-label="Investigation board" className="flex flex-col gap-4">
       {/* Stage indicator */}
       <Card>
         <CardContent className="py-3">
@@ -100,6 +132,7 @@ export function InvestigationBoard({ state, onConsentUpdated }: Props) {
               return (
                 <li
                   key={stage}
+                  aria-current={isCurrent ? 'step' : undefined}
                   className={cn(
                     'rounded px-2 py-0.5 text-xs font-medium',
                     isCurrent
@@ -130,7 +163,7 @@ export function InvestigationBoard({ state, onConsentUpdated }: Props) {
                 ? 'Waiting for supplier…'
                 : state.waiting.waiting_for === 'approval'
                   ? 'Waiting for approval…'
-                  : 'Waiting for your confirmation…'}
+                  : 'Waiting for you…'}
             </p>
             <p className="text-xs text-ink">{state.waiting.detail}</p>
           </div>
@@ -160,22 +193,30 @@ export function InvestigationBoard({ state, onConsentUpdated }: Props) {
         </Card>
       )}
 
-      {/* Issues */}
-      {state.issues.length === 0 ? (
+      {/* Grouped issues in ordinal order */}
+      {orderedIssues.length === 0 ? (
         <EmptyState title="Investigation board">
           Identified issues, verified evidence, resolution options, and consent cards will appear here live.
         </EmptyState>
       ) : (
-        <div className="space-y-3">
-          {state.issues.map((issue) => {
+        <div className="space-y-3" aria-label="Identified issues">
+          {orderedIssues.map((issue) => {
             const issueFindings = state.findings.filter((f) => f.issue_id === issue.id)
             const issueOptions = state.options
               .filter((o) => o.issue_id === issue.id)
               .sort((a, b) => a.rank - b.rank)
             const issueConsents = state.consentRequests.filter((c) => c.issue_id === issue.id)
+            const issueOps = operationsForIssue(state, issue)
+            const outcome = outcomeForIssue(state, issue)
+            const resolvedBookings = Array.from(
+              new Set([
+                ...(issue.entities?.booking_refs ?? []),
+                ...issueOps.map((op) => op.booking_ref),
+              ]),
+            )
 
             return (
-              <Card key={issue.id}>
+              <Card key={issue.id} data-issue-ordinal={issue.ordinal}>
                 <CardHeader className="pb-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <Layers aria-hidden className="size-4 text-accent" />
@@ -189,7 +230,9 @@ export function InvestigationBoard({ state, onConsentUpdated }: Props) {
                       tone={
                         issue.status === 'resolved'
                           ? 'ok'
-                          : issue.status === 'awaiting_user' || issue.status === 'awaiting_external'
+                          : issue.status === 'awaiting_user' ||
+                              issue.status === 'awaiting_external' ||
+                              issue.status === 'handed_off'
                             ? 'warn'
                             : 'neutral'
                       }
@@ -200,11 +243,11 @@ export function InvestigationBoard({ state, onConsentUpdated }: Props) {
                 </CardHeader>
 
                 <CardContent className="space-y-3 pt-2">
-                  {/* Booking refs & entities */}
-                  {(issue.entities?.booking_refs?.length ?? 0) > 0 && (
+                  {/* Resolved booking & references */}
+                  {(resolvedBookings.length > 0 || (issue.entities?.references?.length ?? 0) > 0) && (
                     <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                      <span className="text-muted">Bookings:</span>
-                      {(issue.entities?.booking_refs ?? []).map((ref) => (
+                      <span className="text-muted">Booking:</span>
+                      {resolvedBookings.map((ref) => (
                         <Badge key={ref} tone="neutral">
                           {ref}
                         </Badge>
@@ -227,7 +270,7 @@ export function InvestigationBoard({ state, onConsentUpdated }: Props) {
                     </div>
                   )}
 
-                  {/* Findings */}
+                  {/* Findings with authority-coloured source chips */}
                   {issueFindings.length > 0 && (
                     <div className="space-y-2">
                       <p className="text-xs font-medium text-muted">Evidence & checks</p>
@@ -285,7 +328,7 @@ export function InvestigationBoard({ state, onConsentUpdated }: Props) {
                     </div>
                   )}
 
-                  {/* Consent cards */}
+                  {/* Consent cards (superseded + active) */}
                   {issueConsents.length > 0 && (
                     <div className="space-y-2">
                       {issueConsents.map((consent) => (
@@ -293,15 +336,64 @@ export function InvestigationBoard({ state, onConsentUpdated }: Props) {
                           key={consent.id}
                           consent={consent}
                           operation={state.operations.find((op) => op.id === consent.operation_id)}
+                          singlePending={singlePending}
                           onUpdated={onConsentUpdated}
                         />
                       ))}
+                    </div>
+                  )}
+
+                  {/* Outcome */}
+                  {outcome && (
+                    <div
+                      data-issue-outcome={outcome.kind}
+                      className={cn(
+                        'flex items-start gap-2 rounded-md border px-3 py-2 text-xs',
+                        outcome.tone === 'ok'
+                          ? 'border-ok/40 bg-ok-soft text-ok'
+                          : outcome.tone === 'danger'
+                            ? 'border-danger/50 bg-danger/10 text-danger'
+                            : 'border-warn/50 bg-warn-soft text-warn',
+                      )}
+                    >
+                      {outcome.kind === 'handed_off' ? (
+                        <Ticket aria-hidden className="mt-0.5 size-4 shrink-0" />
+                      ) : outcome.kind === 'failed' ? (
+                        <AlertCircle aria-hidden className="mt-0.5 size-4 shrink-0" />
+                      ) : (
+                        <CheckCircle2 aria-hidden className="mt-0.5 size-4 shrink-0" />
+                      )}
+                      <div>
+                        <p className="font-semibold">{outcome.label}</p>
+                        {outcome.detail && <p className="mt-0.5 text-ink">{outcome.detail}</p>}
+                      </div>
                     </div>
                   )}
                 </CardContent>
               </Card>
             )
           })}
+        </div>
+      )}
+
+      {/* Unlinked hand-offs (e.g. when NLU failed before identifying issues) */}
+      {unlinkedHandoffs.length > 0 && (
+        <div className="space-y-2">
+          <h3 className="text-xs font-semibold tracking-wide text-muted uppercase">Handed off to operations</h3>
+          {unlinkedHandoffs.map((brief) => (
+            <Card key={brief.id} className="border-warn/60">
+              <CardHeader className="pb-2">
+                <div className="flex items-center gap-2">
+                  <Ticket aria-hidden className="size-4 text-warn" />
+                  <CardTitle>Handed off · {brief.ticket_id}</CardTitle>
+                </div>
+                <Badge tone="warn">handed_off</Badge>
+              </CardHeader>
+              <CardContent className="pt-1 text-xs text-ink">
+                <p>{brief.current_state}</p>
+              </CardContent>
+            </Card>
+          ))}
         </div>
       )}
 
@@ -314,6 +406,6 @@ export function InvestigationBoard({ state, onConsentUpdated }: Props) {
           ))}
         </div>
       )}
-    </div>
+    </section>
   )
 }

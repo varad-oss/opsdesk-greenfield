@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Literal, cast
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from opsdesk.agent.models import (
@@ -263,8 +263,13 @@ async def upsert_option(principal: Principal, option: ResolutionOption, run_id: 
                     )
                 )
             else:
+                row.title = option.title
+                row.explanation = option.explanation
+                row.quote_id = option.quote_id
+                row.charge_minor = option.charge.amount_minor if option.charge is not None else None
                 row.rank = option.rank
                 row.recommended = option.recommended
+                row.constraints = list(option.constraints)
 
 
 async def upsert_consent_request(principal: Principal, consent: ConsentRequest) -> None:
@@ -290,6 +295,7 @@ async def upsert_consent_request(principal: Principal, consent: ConsentRequest) 
                 )
             else:
                 row.state = consent.state
+                row.updated_at = now()
 
 
 async def get_consent_request(principal: Principal, session_id: str, consent_request_id: str) -> ConsentRequest | None:
@@ -478,11 +484,23 @@ async def list_runs_filtered(
         async with db.session() as dbs:
             stmt = select(RunRow)
             if ticket_id is not None:
-                stmt = stmt.where(RunRow.ticket_id == ticket_id)
+                brief_sessions = select(HandoffBriefRow.session_id).where(
+                    HandoffBriefRow.ticket_id == ticket_id,
+                    HandoffBriefRow.session_id.is_not(None),
+                )
+                issue_sessions = select(CaseIssueRow.session_id).where(CaseIssueRow.ticket_id == ticket_id)
+                stmt = stmt.where(
+                    or_(
+                        RunRow.ticket_id == ticket_id,
+                        RunRow.session_id.in_(brief_sessions),
+                        RunRow.session_id.in_(issue_sessions),
+                    )
+                )
             if session_id is not None:
                 stmt = stmt.where(RunRow.session_id == session_id)
             if status is not None:
                 stmt = stmt.where(RunRow.status == status)
+            stmt = stmt.order_by(RunRow.started_at.desc())
             rows = (await dbs.execute(stmt)).scalars().all()
             return [_to_run(r) for r in rows]
 

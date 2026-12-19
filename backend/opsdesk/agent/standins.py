@@ -1,4 +1,4 @@
-"""Stand-in tools for the travel and transactions modules until M3 ships them.
+"""Stand-in tools for the travel, supply, knowledge, and transactions modules until M3 ships them.
 
 Implements the exact contract tool names, schemas, agency isolation, and §13 state-machine rules.
 """
@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -33,6 +34,8 @@ from opsdesk.core.tools import ToolContext, ToolOutput, ToolSpec, guarded
 from opsdesk.core.types import ActorRef, SourceRef
 
 ROLES: frozenset[Role] = STAFF_ROLES | {"agency_user", "system"}
+
+_HOTEL_CONF_RE = re.compile(r"\bHL-\d{4,6}\b")
 
 
 class _Input(BaseModel):
@@ -61,6 +64,48 @@ class BookingSnapshot(BaseModel):
     policy: list[PolicyTierSnapshot] = Field(default_factory=list)
 
 
+class RefundSnapshot(BaseModel):
+    ref: str
+    booking_ref: str
+    agency_id: str
+    amount: Money
+    status: Literal["initiated", "pending_supplier", "processing", "settled", "failed"]
+    age_days: int
+    initiated_at: UtcDatetime
+    updated_at: UtcDatetime
+    note: str | None = None
+
+
+class PaymentSnapshot(BaseModel):
+    ref: str
+    booking_ref: str
+    agency_id: str
+    amount: Money
+    status: Literal["captured", "refunded", "pending"]
+    paid_at: UtcDatetime
+
+
+class SideConversationSnapshot(BaseModel):
+    id: str
+    booking_ref: str
+    agency_id: str
+    supplier_id: str
+    ticket_id: str | None = None
+    subject: str
+    status: Literal["open", "awaiting_supplier", "replied", "closed"]
+    opened_at: UtcDatetime
+    last_supplier_reply_at: UtcDatetime | None = None
+    hours_since_supplier_reply: float | None = None
+
+
+class PolicyRuleSnapshot(BaseModel):
+    code: str
+    title: str
+    value: Any
+    summary: str
+    version: str = "kb_v1"
+
+
 class SearchBookingsInput(_Input):
     query: str | None = None
     traveller_name: str | None = None
@@ -87,6 +132,48 @@ class CancellationPolicyOutput(BaseModel):
     current_tier: PolicyTierSnapshot
     lcd: UtcDatetime
     hours_until_check_in: float
+
+
+class GetRefundsInput(_Input):
+    booking_ref: str | None = None
+    refund_ref: str | None = None
+
+
+class RefundsOutput(BaseModel):
+    refunds: list[RefundSnapshot]
+
+
+class GetPaymentsInput(_Input):
+    booking_ref: str
+
+
+class PaymentsOutput(BaseModel):
+    payments: list[PaymentSnapshot]
+
+
+class ListSideConversationsInput(_Input):
+    booking_ref: str | None = None
+    ticket_id: str | None = None
+
+
+class SideConversationsOutput(BaseModel):
+    conversations: list[SideConversationSnapshot]
+
+
+class ReconfirmBookingInput(_Input):
+    booking_ref: str
+
+
+class ReconfirmBookingOutput(BaseModel):
+    booking_ref: str
+    status: Literal["confirmed", "pending", "not_found"]
+    hotel_confirmation_no: str | None = None
+    supplier_id: str
+    hotel: str
+
+
+class GetPolicyRuleInput(_Input):
+    code: str
 
 
 class QuoteOperationInput(_Input):
@@ -191,12 +278,12 @@ def _default_bookings() -> dict[str, BookingSnapshot]:
             ref="TBOH-421664",
             agency_id="agy_mns",
             travellers=["Lakshmi Iyer"],
-            hotel="Marina Vista Hotel",
+            hotel="Harbourlight Hotel",
             city="Singapore",
-            supplier_id="sup_marina_vista",
+            supplier_id="sup_harbourlight",
             nights=3,
             paid=Money(amount_minor=3_900_000),
-            check_in=base + timedelta(days=25),
+            check_in=base + timedelta(days=30),
             status="confirmed",
             item_ids=["bki_421664_1"],
             note="Hotel confirmation HL-55102",
@@ -228,9 +315,83 @@ def _default_bookings() -> dict[str, BookingSnapshot]:
     return {b.ref: b for b in items}
 
 
+def _default_refunds() -> dict[str, RefundSnapshot]:
+    base = now()
+    items = [
+        RefundSnapshot(
+            ref="RF-77120",
+            booking_ref="TBOH-415907",
+            agency_id="agy_mns",
+            amount=Money(amount_minor=4_275_000),
+            status="pending_supplier",
+            age_days=9,
+            initiated_at=base - timedelta(days=9),
+            updated_at=base - timedelta(days=6),
+            note="Awaiting supplier settlement from Lotus Bay Resort",
+        ),
+    ]
+    return {r.ref: r for r in items}
+
+
+def _default_side_conversations() -> dict[str, SideConversationSnapshot]:
+    base = now()
+    items = [
+        SideConversationSnapshot(
+            id="sc_415907_1",
+            booking_ref="TBOH-415907",
+            agency_id="agy_mns",
+            supplier_id="sup_lotus_bay",
+            ticket_id="OD-10988",
+            subject="Refund RF-77120 settlement follow-up",
+            status="awaiting_supplier",
+            opened_at=base - timedelta(days=8),
+            last_supplier_reply_at=base - timedelta(days=6),
+            hours_since_supplier_reply=144.0,
+        ),
+    ]
+    return {c.id: c for c in items}
+
+
+def _default_reconfirmations() -> dict[str, str]:
+    return {
+        "TBOH-421664": "HL-55102",
+    }
+
+
+def _default_policy_rules() -> dict[str, PolicyRuleSnapshot]:
+    items = [
+        PolicyRuleSnapshot(
+            code="refund.sla.days",
+            title="Standard Refund SLA",
+            value=7,
+            summary="Supplier refunds should settle within 7 days of cancellation; escalate if overdue.",
+            version="kb_v1",
+        ),
+        PolicyRuleSnapshot(
+            code="waiver.force_majeure.airspace",
+            title="Airspace Closure Force Majeure Waiver",
+            value={"eligible": True, "requires_evidence": True},
+            summary="Airline cancellations caused by airspace closure qualify for a supplier waiver request.",
+            version="kb_v1",
+        ),
+        PolicyRuleSnapshot(
+            code="supplier.silence.escalation_hours",
+            title="Supplier Silence Escalation Threshold",
+            value=48,
+            summary="Escalate when a supplier has not replied to an open side conversation for over 48 hours.",
+            version="kb_v1",
+        ),
+    ]
+    return {r.code: r for r in items}
+
+
 @dataclass
 class StandinStore:
     bookings: dict[str, BookingSnapshot] = field(default_factory=_default_bookings)
+    refunds: dict[str, RefundSnapshot] = field(default_factory=_default_refunds)
+    side_conversations: dict[str, SideConversationSnapshot] = field(default_factory=_default_side_conversations)
+    reconfirmations: dict[str, str] = field(default_factory=_default_reconfirmations)
+    policy_rules: dict[str, PolicyRuleSnapshot] = field(default_factory=_default_policy_rules)
     operations: dict[str, LedgerOperation] = field(default_factory=dict)
     quote_idempotency: dict[tuple[str, str], QuoteOperationOutput] = field(default_factory=dict)
     execute_idempotency: dict[tuple[str, str], str] = field(default_factory=dict)
@@ -239,12 +400,51 @@ class StandinStore:
     def add_booking(self, booking: BookingSnapshot) -> None:
         self.bookings[booking.ref] = booking
 
+    def add_refund(self, refund: RefundSnapshot) -> None:
+        self.refunds[refund.ref] = refund
+
+    def add_side_conversation(self, conversation: SideConversationSnapshot) -> None:
+        self.side_conversations[conversation.id] = conversation
+
     def operations_for_session(self, session_id: str, agency_id: str | None) -> list[LedgerOperation]:
         return [
             op
             for op in self.operations.values()
             if op.session_id == session_id and (agency_id is None or op.agency_id == agency_id)
         ]
+
+    def open_operations_for_booking(self, booking_ref: str, agency_id: str | None) -> list[LedgerOperation]:
+        closed_states = {"verified", "failed", "compensated", "expired", "withdrawn"}
+        return [
+            op
+            for op in self.operations.values()
+            if op.booking_ref == booking_ref
+            and op.state not in closed_states
+            and (agency_id is None or op.agency_id == agency_id)
+        ]
+
+    def mark_operation_closed(
+        self,
+        operation_id: str,
+        *,
+        state: Literal["expired", "withdrawn"],
+        actor: dict[str, Any],
+        at: UtcDatetime,
+        note: str | None = None,
+    ) -> LedgerOperation | None:
+        op = self.operations.get(operation_id)
+        if op is None:
+            return None
+        if op.state in ("verified", "failed", "compensated", "expired", "withdrawn"):
+            return op
+        updated = op.model_copy(
+            update={
+                "state": state,
+                "history": [*op.history, LedgerOperationHistory(state=state, at=at, actor=actor, note=note)],
+            }
+        )
+        self.operations[operation_id] = updated
+        return updated
 
 
 @lru_cache
@@ -281,6 +481,17 @@ def _resolve_tier(booking: BookingSnapshot, at: UtcDatetime) -> tuple[PolicyTier
     if ordered:
         return ordered[-1], hours
     return PolicyTierSnapshot(label="100%", from_hours_before=0, charge=booking.paid), hours
+
+
+def _quote_valid_until(booking: BookingSnapshot, at: UtcDatetime) -> UtcDatetime:
+    """Contract §8.6: min(quote_time + 30 min, next policy tier boundary)."""
+    default_expiry = at + timedelta(minutes=30)
+    future_boundaries = [
+        booking.check_in - timedelta(hours=tier.from_hours_before)
+        for tier in booking.policy
+        if (booking.check_in - timedelta(hours=tier.from_hours_before)) > at
+    ]
+    return min([default_expiry, *future_boundaries])
 
 
 async def _search_bookings(ctx: ToolContext, data: SearchBookingsInput) -> ToolOutput[SearchBookingsOutput]:
@@ -358,6 +569,138 @@ async def _get_cancellation_policy(
     )
 
 
+async def _get_refunds(ctx: ToolContext, data: GetRefundsInput) -> ToolOutput[RefundsOutput]:
+    tenant = tenancy.current()
+    matches: list[RefundSnapshot] = []
+    for refund in standin_store().refunds.values():
+        if not tenant.is_staff and refund.agency_id != tenant.agency_id:
+            continue
+        if data.booking_ref and refund.booking_ref != data.booking_ref:
+            continue
+        if data.refund_ref and refund.ref != data.refund_ref:
+            continue
+        matches.append(refund)
+    sources = [
+        SourceRef(
+            kind="booking_system",
+            ref=r.ref,
+            label=f"Refund {r.ref} ({r.status}, {r.age_days}d)",
+            as_of=ctx.now,
+        )
+        for r in matches
+    ]
+    return ToolOutput(
+        data=RefundsOutput(refunds=matches),
+        summary=f"Found {len(matches)} refund(s)" + (f" for {data.booking_ref}" if data.booking_ref else ""),
+        sources=sources,
+    )
+
+
+async def _get_payments(ctx: ToolContext, data: GetPaymentsInput) -> ToolOutput[PaymentsOutput]:
+    booking = _visible_booking(data.booking_ref)
+    payment = PaymentSnapshot(
+        ref=f"PAY-{booking.ref[-6:]}",
+        booking_ref=booking.ref,
+        agency_id=booking.agency_id,
+        amount=booking.paid,
+        status="refunded" if booking.status == "cancelled" else "captured",
+        paid_at=booking.check_in - timedelta(days=14),
+    )
+    source = SourceRef(
+        kind="booking_system",
+        ref=payment.ref,
+        label=f"Payment {payment.ref} for {booking.ref}",
+        as_of=ctx.now,
+    )
+    return ToolOutput(
+        data=PaymentsOutput(payments=[payment]),
+        summary=(
+            f"Loaded payment {payment.ref} for {booking.ref}: {payment.amount.amount_minor} paise ({payment.status})"
+        ),
+        sources=[source],
+    )
+
+
+async def _list_side_conversations(
+    ctx: ToolContext, data: ListSideConversationsInput
+) -> ToolOutput[SideConversationsOutput]:
+    tenant = tenancy.current()
+    matches: list[SideConversationSnapshot] = []
+    for conv in standin_store().side_conversations.values():
+        if not tenant.is_staff and conv.agency_id != tenant.agency_id:
+            continue
+        if data.booking_ref and conv.booking_ref != data.booking_ref:
+            continue
+        if data.ticket_id and conv.ticket_id != data.ticket_id:
+            continue
+        matches.append(conv)
+    sources = [
+        SourceRef(
+            kind="supplier_system",
+            ref=c.id,
+            label=f"Side conversation {c.id} ({c.status})",
+            as_of=ctx.now,
+        )
+        for c in matches
+    ]
+    return ToolOutput(
+        data=SideConversationsOutput(conversations=matches),
+        summary=f"Found {len(matches)} side conversation(s)" + (f" for {data.booking_ref}" if data.booking_ref else ""),
+        sources=sources,
+    )
+
+
+async def _reconfirm_booking(ctx: ToolContext, data: ReconfirmBookingInput) -> ToolOutput[ReconfirmBookingOutput]:
+    booking = _visible_booking(data.booking_ref)
+    conf_no = standin_store().reconfirmations.get(booking.ref)
+    if conf_no is None and booking.note:
+        match = _HOTEL_CONF_RE.search(booking.note)
+        if match:
+            conf_no = match.group(0)
+    if booking.status == "confirmed":
+        hotel_conf: str | None = conf_no or f"CONF-{booking.ref[-6:]}"
+        status: Literal["confirmed", "pending", "not_found"] = "confirmed"
+    else:
+        hotel_conf = conf_no
+        status = "pending"
+    out = ReconfirmBookingOutput(
+        booking_ref=booking.ref,
+        status=status,
+        hotel_confirmation_no=hotel_conf,
+        supplier_id=booking.supplier_id,
+        hotel=booking.hotel,
+    )
+    source = SourceRef(
+        kind="supplier_system",
+        ref=hotel_conf or booking.ref,
+        label=f"Supplier reconfirmation for {booking.ref} ({hotel_conf or status})",
+        as_of=ctx.now,
+    )
+    return ToolOutput(
+        data=out,
+        summary=f"Reconfirmed {booking.ref} with {booking.hotel}: {status}"
+        + (f" ({hotel_conf})" if hotel_conf else ""),
+        sources=[source],
+    )
+
+
+async def _get_policy_rule(ctx: ToolContext, data: GetPolicyRuleInput) -> ToolOutput[PolicyRuleSnapshot]:
+    rule = standin_store().policy_rules.get(data.code)
+    if rule is None:
+        raise not_found("policy_rule")
+    source = SourceRef(
+        kind="policy_kb",
+        ref=rule.code,
+        label=f"Policy rule {rule.code} ({rule.version})",
+        as_of=ctx.now,
+    )
+    return ToolOutput(
+        data=rule,
+        summary=f"Policy rule {rule.code} = {rule.value!r} ({rule.version})",
+        sources=[source],
+    )
+
+
 async def _quote_operation(ctx: ToolContext, data: QuoteOperationInput) -> ToolOutput[QuoteOperationOutput]:
     booking = _visible_booking(data.booking_ref)
     scope = booking.agency_id
@@ -378,12 +721,15 @@ async def _quote_operation(ctx: ToolContext, data: QuoteOperationInput) -> ToolO
         )
 
     current_tier, _ = _resolve_tier(booking, ctx.now)
-    charge = current_tier.charge
+    raw_waiver = data.params.get("waiver_applied") or data.params.get("waiver_id")
+    waiver_applied: str | None = str(raw_waiver) if raw_waiver else None
+    charge = Money.zero() if waiver_applied else current_tier.charge
     refund_minor = max(0, booking.paid.amount_minor - charge.amount_minor)
     breakdown = LedgerQuoteBreakdown(
         charge=charge,
         refund=Money(amount_minor=refund_minor),
         fees=Money.zero(),
+        waiver_applied=waiver_applied,
     )
     policy_version = "pol_v1"
     quote_hash = compute_quote_hash(
@@ -394,6 +740,7 @@ async def _quote_operation(ctx: ToolContext, data: QuoteOperationInput) -> ToolO
         policy_version=policy_version,
         policy_tier_label=current_tier.label,
     )
+    conditions_text = str(data.params.get("conditions_text") or f"Policy tier: {current_tier.label}")
     quote = LedgerQuote(
         id=new_id("qte"),
         operation_type=data.operation_type,
@@ -403,8 +750,8 @@ async def _quote_operation(ctx: ToolContext, data: QuoteOperationInput) -> ToolO
         breakdown=breakdown,
         policy_version=policy_version,
         policy_tier_label=current_tier.label,
-        conditions_text=f"Policy tier: {current_tier.label}",
-        valid_until=ctx.now + timedelta(minutes=30),
+        conditions_text=conditions_text,
+        valid_until=_quote_valid_until(booking, ctx.now),
         quote_hash=quote_hash,
         created_at=ctx.now,
     )
@@ -456,6 +803,10 @@ async def _record_consent(ctx: ToolContext, data: RecordConsentInput) -> ToolOut
     if data.quote_hash != op.quote.quote_hash:
         raise ProblemError("consent_mismatch", detail="The quote changed; review the new quote before deciding.")
     if op.quote.valid_until < ctx.now:
+        actor = ActorRef.from_principal(ctx.principal).model_dump()
+        standin_store().mark_operation_closed(
+            op.id, state="expired", actor=actor, at=ctx.now, note="Quote expired before consent"
+        )
         raise ProblemError("quote_expired", detail="The quote has expired; request a fresh quote.")
 
     if data.decision == "approved":
@@ -637,6 +988,71 @@ STANDIN_TOOLS: tuple[ToolSpec, ...] = (
         handler=guarded(ROLES, _get_cancellation_policy),
     ),
     ToolSpec(
+        name="travel.get_refunds",
+        description="Read refund records for a booking or refund reference, scoped to the principal's agency.",
+        input_model=GetRefundsInput,
+        output_model=RefundsOutput,
+        side_effect="read",
+        allowed_roles=ROLES,
+        idempotent=True,
+        model_visible=True,
+        source_kind="booking_system",
+        owner="M3",
+        handler=guarded(ROLES, _get_refunds),
+    ),
+    ToolSpec(
+        name="travel.get_payments",
+        description="Read payment records for a booking, scoped to the principal's agency.",
+        input_model=GetPaymentsInput,
+        output_model=PaymentsOutput,
+        side_effect="read",
+        allowed_roles=ROLES,
+        idempotent=True,
+        model_visible=True,
+        source_kind="booking_system",
+        owner="M3",
+        handler=guarded(ROLES, _get_payments),
+    ),
+    ToolSpec(
+        name="supply.list_side_conversations",
+        description="List supplier side conversations for a booking or ticket, scoped to the principal's agency.",
+        input_model=ListSideConversationsInput,
+        output_model=SideConversationsOutput,
+        side_effect="read",
+        allowed_roles=ROLES,
+        idempotent=True,
+        model_visible=True,
+        source_kind="supplier_system",
+        owner="M3",
+        handler=guarded(ROLES, _list_side_conversations),
+    ),
+    ToolSpec(
+        name="supply.reconfirm_booking",
+        description="Reconfirm a booking with the supplier and return the hotel confirmation number.",
+        input_model=ReconfirmBookingInput,
+        output_model=ReconfirmBookingOutput,
+        side_effect="read",
+        allowed_roles=ROLES,
+        idempotent=True,
+        model_visible=True,
+        source_kind="supplier_system",
+        owner="M3",
+        handler=guarded(ROLES, _reconfirm_booking),
+    ),
+    ToolSpec(
+        name="knowledge.get_policy_rule",
+        description="Read an authoritative operations policy rule from the knowledge base by code.",
+        input_model=GetPolicyRuleInput,
+        output_model=PolicyRuleSnapshot,
+        side_effect="read",
+        allowed_roles=ROLES,
+        idempotent=True,
+        model_visible=True,
+        source_kind="policy_kb",
+        owner="M2",
+        handler=guarded(ROLES, _get_policy_rule),
+    ),
+    ToolSpec(
         name="transactions.quote_operation",
         description="Create a ledger Quote and awaiting_consent Operation for a proposed booking operation.",
         input_model=QuoteOperationInput,
@@ -706,7 +1122,7 @@ STANDIN_TOOLS: tuple[ToolSpec, ...] = (
 
 
 def tools_for_runtime() -> Mapping[str, ToolSpec]:
-    # shortcut: stand-ins for M3's travel/transactions tools; remove when M3-04/M3-05 merge
+    # shortcut: stand-ins for M3's travel/supply/transactions and M2's knowledge tools until those modules ship
     merged = dict(registry.registry())
     for spec in STANDIN_TOOLS:
         if spec.name not in merged:

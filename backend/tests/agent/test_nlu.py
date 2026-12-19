@@ -145,14 +145,16 @@ async def test_flagship_three_issues_resolved_and_executed(api: httpx.AsyncClien
         ("refund_status", "refund_chase", ["TBOH-415907"]),
         ("reconfirmation", "information", ["TBOH-421664"]),
     ]
-    # Secondary issues handed off immediately; cancellation waits for consent.
-    assert len(view["handoffs"]) == 2
-    assert {h["bookings"][0] for h in view["handoffs"]} == {"TBOH-415907", "TBOH-421664"}
-    # Each brief belongs to a real ticket in the same case group, visible to the agency and to triage.
-    for brief in view["handoffs"]:
-        ticket = (await api.get(f"/tickets/{brief['ticket_id']}", headers=_h("priya_mns"))).json()
-        assert ticket["created_via"] == "assistant" and ticket["case_group_id"] == sid
-        assert ticket["booking_ref"] in {"TBOH-415907", "TBOH-421664"}
+    # Overdue refund hands off immediately; reconfirmation resolves with HL-55102; cancel waits for consent.
+    assert len(view["handoffs"]) == 1
+    assert view["handoffs"][0]["bookings"] == ["TBOH-415907"]
+    # The brief belongs to a real ticket in the same case group, visible to the agency and to triage.
+    brief = view["handoffs"][0]
+    ticket = (await api.get(f"/tickets/{brief['ticket_id']}", headers=_h("priya_mns"))).json()
+    assert ticket["created_via"] == "assistant" and ticket["case_group_id"] == sid
+    assert ticket["booking_ref"] == "TBOH-415907"
+    assert issues[2]["status"] == "resolved"
+    assert "HL-55102" in view["messages"][-1]["content"]
     assert len(view["consent_requests"]) == 1
     cr = view["consent_requests"][0]
 

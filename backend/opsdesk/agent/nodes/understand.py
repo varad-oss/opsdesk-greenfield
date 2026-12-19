@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import time
 
-from opsdesk.agent import nlu, persistence
+from opsdesk.agent import handoff_composer, nlu, persistence
 from opsdesk.agent.casefile import CaseFile
 from opsdesk.agent.events import IssueIdentifiedEvent, StageChangedData, StageChangedEvent, StepCompletedEvent
 from opsdesk.agent.nodes import NodeHooks, deterministic_id
@@ -21,6 +21,9 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
     principal = state.principal.to_principal()
     state.stage = "understand"
     hooks.emit(state.session_id, StageChangedEvent(data=StageChangedData(run_id=state.run_id, stage="understand")))
+
+    if await handoff_composer.check_wall_clock(state, hooks, stage="understand"):
+        return state
 
     user_messages = [m for m in state.messages if m.role == "user"]
     latest_text = user_messages[-1].content if user_messages else ""
@@ -53,6 +56,14 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
         hooks.emit(state.session_id, StepCompletedEvent(data=step))
 
         state.issues = []
+        if exc.code == "budget_exceeded":
+            await handoff_composer.trigger_budget_handoff(
+                state,
+                hooks,
+                stage="understand",
+                detail="Run budget limit exceeded during request parsing; handing off to an operations specialist.",
+            )
+            return state
         state.route = "handoff"
         state.handoff_reason = (
             "I could not parse your request automatically right now due to a temporary service issue."
@@ -132,8 +143,7 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
     hooks.emit(state.session_id, StepCompletedEvent(data=step))
 
     if state.budget.exceeded:
-        state.route = "handoff"
-        state.handoff_reason = "Run budget limit reached."
+        await handoff_composer.trigger_budget_handoff(state, hooks, stage="understand")
     elif not issues:
         state.route = "handoff"
         state.handoff_reason = "I could not identify an actionable booking request in your message."

@@ -1,0 +1,68 @@
+{
+  "fixtures": [
+    {
+      "purpose": "plan.adapt",
+      "input_hash": "094fbed825761e0c32784d9ee556b72e4dd1ce404ede06f8f5d5044fcba141d4",
+      "response": {
+        "text": "{\"adaptations\":[{\"issue_ordinal\":2,\"action\":\"skip\",\"step_key\":\"list_side_conversations\",\"reason\":\"Side conversations already retrieved during context resolution.\"}]}"
+      },
+      "note": "Flagship F1 (cancellation + overdue refund with existing side conversation + reconfirmation)"
+    },
+    {
+      "purpose": "plan.adapt",
+      "input_hash": "97488aa8e12758c0bd88d8e557b2cbfa82cd0907af151e5bc84e1ce6dcb55fc2",
+      "response": {
+        "text": "{\"adaptations\":[]}"
+      },
+      "note": "Single-issue cancellation (confirmed)"
+    },
+    {
+      "purpose": "plan.adapt",
+      "input_hash": "25e04a208abcd0e27f7f7b34495547f33019798048ccbc09130900b597cf5f8b",
+      "response": {
+        "text": "{\"adaptations\":[]}"
+      },
+      "note": "Single-issue cancellation (cancelled)"
+    },
+    {
+      "purpose": "plan.adapt",
+      "input_hash": "71e86275212d7f6124c4e13cd963555c7f071d15297491c753dd790097eece9d",
+      "response": {
+        "text": "{\"adaptations\":[]}"
+      },
+      "note": "Single-issue refund_status (no existing side conversation, e.g. SI_REFUND_WITHIN_SLA)"
+    },
+    {
+      "purpose": "plan.adapt",
+      "input_hash": "94cc8137d1893f4c91441b3ca23b586ee857fa1140fadcbbe3f4b579d73b3af8",
+      "response": {
+        "text": "{\"adaptations\":[{\"issue_ordinal\":1,\"action\":\"skip\",\"step_key\":\"list_side_conversations\",\"reason\":\"Side conversations already retrieved during context resolution.\"}]}"
+      },
+      "note": "Single-issue refund_status (side conversation already loaded in context)"
+    },
+    {
+      "purpose": "plan.adapt",
+      "input_hash": "07498744e0b91db8a513f0db7141029b87e73594c8704b585a48493c2259d493",
+      "response": {
+        "text": "{\"adaptations\":[]}"
+      },
+      "note": "Multi-issue cancellation + reconfirmation (MI_CANCEL_AND_RECONFIRM)"
+    },
+    {
+      "purpose": "plan.adapt",
+      "input_hash": "99e23eb721ca963f751dc88bd96aad920c920542d66e90bc206868580071ac79",
+      "response": {
+        "text": "{\"adaptations\":[]}"
+      },
+      "note": "Single-issue cancellation_waiver (confirmed)"
+    },
+    {
+      "purpose": "plan.adapt",
+      "input_hash": "4e41aa8f47e170b0f1f7ea9cddd509b38385db21f5e89fb524ccb45bd66ef08e",
+      "response": {
+        "text": "{\"adaptations\":[]}"
+      },
+      "note": "Single-issue amendment_dates (confirmed)"
+    }
+  ]
+}

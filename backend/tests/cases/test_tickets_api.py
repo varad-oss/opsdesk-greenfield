@@ -4,7 +4,9 @@ from typing import Any
 
 import httpx
 import pytest
+from sqlalchemy import text
 
+from opsdesk.core import db
 from opsdesk.core.testing import as_user
 
 pytestmark = pytest.mark.usefixtures("demo_world")
@@ -250,3 +252,35 @@ async def test_routing_assigns_with_a_reason(api: httpx.AsyncClient) -> None:
     assert [d["id"] for d in history] == [decision["id"]]
     unassigned = (await api.post(f"/tickets/{ticket['id']}/unassign", headers=as_user("anita"))).json()
     assert unassigned["assignee_id"] is None
+
+
+async def escalate(api: httpx.AsyncClient, ticket_id: str, **body: Any) -> dict[str, Any]:
+    headers = as_user("anita") | {"Idempotency-Key": f"esc-{ticket_id}"}
+    response = await api.post(f"/tickets/{ticket_id}/escalate", json={"reason": "No answer"} | body, headers=headers)
+    assert response.status_code == 201, response.text
+    return dict(response.json())
+
+
+@pytest.mark.parametrize("to_user_id", ["usr_esha", None])
+async def test_escalating_hands_the_ticket_over(api: httpx.AsyncClient, to_user_id: str | None) -> None:
+    ticket_id = (await create(api)).json()["id"]
+    await api.post(f"/tickets/{ticket_id}/assign", json={"assignee_id": "usr_anita"}, headers=as_user("anita"))
+    await escalate(api, ticket_id, to_user_id=to_user_id)
+    ticket = (await api.get(f"/tickets/{ticket_id}", headers=as_user("anita"))).json()
+    assert (ticket["assignee_id"], ticket["queue"]) == (to_user_id, "escalations")
+
+
+async def test_accepting_an_escalation_tells_open_screens(api: httpx.AsyncClient) -> None:
+    ticket_id = (await create(api)).json()["id"]
+    escalation = await escalate(api, ticket_id)
+    await api.post(f"/escalations/{escalation['id']}/accept", headers=as_user("esha"))
+    query = "SELECT data FROM platform.outbox_event WHERE subject = :id AND type = 'cases.ticket.updated'"
+    async with db.session() as session:
+        found = (await session.scalars(text(query), {"id": ticket_id})).all()
+    assert {"ticket_id": ticket_id, "changed": ["assignee_id", "escalation"]} in found
+
+
+async def test_the_seeded_escalations_have_been_handed_over(api: httpx.AsyncClient) -> None:
+    items = (await api.get("/escalations", headers=as_user("esha"))).json()["items"]
+    people = {(i["from_user_id"], i["to_user_id"], i["ticket"]["assignee_id"]) for i in items}
+    assert people == {("usr_mei", "usr_esha", "usr_esha"), ("usr_omar", "usr_esha", "usr_esha")}

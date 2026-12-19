@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, useSse } from '@/api/client'
-import type { Page, TicketStatus } from '@/api/common'
+import type { Page, Role, TicketStatus } from '@/api/common'
 import { STAFF } from '@/app/routes'
 import type { components as cases } from '@/api/generated/cases'
 
@@ -13,6 +13,9 @@ export type NewTicket = Omit<cases['schemas']['CreateTicket'], 'attachment_docum
 export type IntentCode = NonNullable<NewTicket['intent_code']>
 
 export type Queue = 'triage' | 'mine' | 'at_risk' | `region:${string}` | `intent:${string}`
+
+/** Who works the escalation queue (backend `cases/api.py`, EscalationDesk). */
+export const ESCALATION_DESK: Role[] = ['escalation_manager', 'ops_lead', 'admin']
 
 const queueKey = ['ops', 'queue']
 const ticketKey = (id: string) => ['ops', 'ticket', id]
@@ -158,6 +161,7 @@ export function useStaff() {
     .map((user) => ({
       id: user.id,
       name: user.display_name,
+      role: user.role,
       status: presence.data?.find((entry) => entry.user_id === user.id)?.status ?? 'offline',
     }))
 }
@@ -217,6 +221,48 @@ export function useReassign(id: string) {
       else await api.POST('/api/v1/tickets/{ticket_id}/assign', { params, body: { assignee_id: to.person } })
     },
     onSettled: () => refresh(id),
+  })
+}
+
+export function useEscalate(id: string) {
+  const refresh = useRefresh()
+  return useMutation({
+    mutationFn: async ({ key, reason, to }: { key: string; reason: string; to?: string }) => {
+      const params = { path: { ticket_id: id }, header: { 'Idempotency-Key': key } }
+      await api.POST('/api/v1/tickets/{ticket_id}/escalate', { params, body: { reason, to_user_id: to } })
+    },
+    onSettled: () => refresh(id),
+  })
+}
+
+/** Unfinished escalations, the ticket that is due first on top. Kept with the queues, so events refresh it. */
+export const useEscalations = () =>
+  useQuery({
+    queryKey: [...queueKey, 'escalation-desk'],
+    queryFn: async () => {
+      const read = (state: 'open' | 'accepted') =>
+        all((query) => api.GET('/api/v1/escalations', { params: { query: { ...query, state } } }))
+      const found = (await Promise.all([read('open'), read('accepted')])).flat()
+      const left = ({ ticket }: (typeof found)[number]) => ticket.sla.minutes_remaining ?? Infinity
+      // Accepted between the two reads, an escalation would be listed twice.
+      return [...new Map(found.map((item) => [item.id, item])).values()].sort((a, b) => left(a) - left(b) || 0)
+    },
+    ...live,
+  })
+
+const STEPS = {
+  accept: '/api/v1/escalations/{escalation_id}/accept',
+  resolve: '/api/v1/escalations/{escalation_id}/resolve',
+  return: '/api/v1/escalations/{escalation_id}/return',
+} as const
+
+export function useMoveEscalation(ticketId: string, escalationId: string, step: keyof typeof STEPS) {
+  const refresh = useRefresh()
+  return useMutation({
+    mutationFn: async (note: string | undefined) => {
+      await api.POST(STEPS[step], { params: { path: { escalation_id: escalationId } }, body: { note } })
+    },
+    onSettled: () => refresh(ticketId),
   })
 }
 

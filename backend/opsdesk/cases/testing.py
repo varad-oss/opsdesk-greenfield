@@ -272,7 +272,7 @@ class FakeCases:
             created_at=now(),
         )
         self._save_escalation(escalation)
-        self._change(ticket_id, queue="escalations")
+        self._change(ticket_id, queue="escalations", assignee_id=to_user_id)
         data = {"escalation_id": escalation.id, "reason": reason, "to_user_id": to_user_id}
         await self.append_timeline(ticket_id, "ticket.escalated", "Escalated", data, actor)
         return escalation

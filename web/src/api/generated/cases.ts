@@ -177,7 +177,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Escalate */
+        /**
+         * Escalate
+         * @description Hands the ticket over: to the named person, or to whoever accepts it from the escalation queue.
+         */
         post: operations["cases_escalate"];
         delete?: never;
         options?: never;

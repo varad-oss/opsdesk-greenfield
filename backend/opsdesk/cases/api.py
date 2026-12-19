@@ -157,6 +157,7 @@ async def unassign(_: Staff, ticket_id: str) -> Ticket:
 
 @router.post("/tickets/{ticket_id}/escalate", status_code=201)
 async def escalate(_: Staff, ticket_id: str, body: NewEscalation, key: IdempotencyKey) -> Escalation:
+    """Hands the ticket over: to the named person, or to whoever accepts it from the escalation queue."""
     await service.check_escalation_target(body.to_user_id)
     return await service.once(
         f"escalate:{ticket_id}",

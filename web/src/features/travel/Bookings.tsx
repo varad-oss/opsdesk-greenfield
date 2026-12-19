@@ -6,6 +6,7 @@ import { api } from '@/api/client'
 import type { components } from '@/api/generated/travel'
 import { getSession, onSessionChange } from '@/api/session'
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Input, MoneyText, Skeleton, SourceChip } from '@/design'
+import { BookingAlert } from './Alerts'
 
 type Booking = components['schemas']['Booking']
 type Policy = components['schemas']['CancellationPolicy']
@@ -77,6 +78,7 @@ export function BookingContextCard({ bookingRef }: { bookingRef: string }) {
         error || !data ? <CardContent role="alert">{error?.message ?? 'Booking unavailable.'}</CardContent> :
       <CardContent className="space-y-4">
         <p className="font-mono text-xs text-muted">{data.booking_ref}</p>
+        <BookingAlert bookingRef={data.booking_ref} />
         {data.items.map(item => (
           <div key={item.id} className="space-y-1">
             <div className="flex flex-wrap justify-between gap-2">

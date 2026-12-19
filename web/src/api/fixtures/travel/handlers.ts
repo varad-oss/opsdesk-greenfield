@@ -35,6 +35,8 @@ function visible() {
 }
 
 export const handlers = [
+  http.get('*/api/v1/travel/disruptions', () => HttpResponse.json([])),
+  http.get('*/api/v1/travel/advisories', () => HttpResponse.json([])),
   http.get('*/api/v1/supply/side-conversations', () => HttpResponse.json([])),
   http.get('*/api/v1/travel/bookings', ({ request }) => {
     const q = new URL(request.url).searchParams.get('q')?.toLowerCase() ?? ''

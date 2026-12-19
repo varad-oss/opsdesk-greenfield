@@ -7,10 +7,10 @@ from opsdesk.core.money import Money
 from opsdesk.core.tenancy import Region
 from opsdesk.core.types import SourceRef
 from opsdesk.travel.schemas import (
-    Advisory,
+    AdvisoryRecord,
     Booking,
     BookingItem,
-    FlightStatus,
+    FlightRecord,
     Hotel,
     Payment,
     PolicyTerms,
@@ -196,7 +196,8 @@ def flagship_travel(t0: datetime) -> TravelSection:
     flight_date = data.bookings[0].items[0].check_in
     assert flight_date is not None
     data.flights.append(
-        FlightStatus(
+        FlightRecord(
+            airports=["BOM", "DXB"],
             carrier="SI",
             number="421",
             date=flight_date,
@@ -208,7 +209,8 @@ def flagship_travel(t0: datetime) -> TravelSection:
         )
     )
     data.advisories.append(
-        Advisory(
+        AdvisoryRecord(
+            kind="airspace_closure",
             id="adv_dxb_airspace",
             region="middle_east",
             airports=["DXB", "DWC"],

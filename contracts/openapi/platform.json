@@ -545,7 +545,7 @@
     },
     "/api/v1/events/stream": {
       "get": {
-        "description": "Server-sent EventEnvelope objects, named by event type. Staff receive every event, agencies those about their\nown tickets and bookings. Reconnect with Last-Event-ID to receive what was missed; an event can arrive twice.",
+        "description": "Server-sent EventEnvelope objects, named by event type. Staff receive every event, agencies those about their\nown tickets and bookings. Only the person a notification is for hears of it. Reconnect with Last-Event-ID to\nreceive what was missed; an event can arrive twice.",
         "operationId": "platform_event_stream",
         "parameters": [
           {

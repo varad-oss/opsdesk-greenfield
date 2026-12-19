@@ -1,22 +1,85 @@
 # OpsDesk
 
-An agent-centred travel operations desk for TBO VoyageHack 4.0 (OpsDesk problem statement). All data is synthetic.
+A travel operations desk for TBO VoyageHack 4.0 (OpsDesk problem statement). Agencies raise requests by ticket or
+through an assistant, TBO staff work them in one place, and hotels answer from their own portal.
 
-**Status:** in development. [planning/status](planning/status) lists what each workstream has finished.
+All companies, people, bookings and payments are synthetic. No real booking system, airline or payment provider is
+connected.
+
+**Status:** in development. See [what is simulated or missing](#what-is-simulated-or-missing) and
+[planning/status](planning/status).
 
 ## Run it
 
-You need Docker, [uv](https://docs.astral.sh/uv/), Node 24+, `gh` and `jq`.
+You need Docker, [uv](https://docs.astral.sh/uv/) and Node 24 or newer.
 
 ```bash
-scripts/setup-machine.sh ops-platform   # or agent-core, travel-domain
+cp .env.example .env
+(cd backend && uv sync) && (cd web && npm ci)
 make dev
 ```
 
-- Web app: http://localhost:5173
-- API: http://localhost:8000/api/v1/docs
+Open http://localhost:5173 and choose a demo user. The API documentation is at http://localhost:8000/api/v1/docs.
+No model key is needed. The first suggestion downloads a small open text model from Hugging Face; set
+`OPSDESK_EMBEDDINGS=hash` to work offline with simpler matching.
 
-`make help` lists every command. `make bootstrap-check` runs the main CI checks locally.
+`make help` lists every command, and `make demo-reset` reloads the demo data. People who work on the project run
+`scripts/setup-machine.sh <workstream>` instead of the first two lines. It also needs `gh` and `jq`.
+
+## Demo users
+
+The sign-in page has a button for each. The password is `opsdesk-demo`.
+
+| User | Role | Sees |
+|---|---|---|
+| Priya, Arjun, Layla, Wei | Agency (Mumbai, Bengaluru, Dubai, Singapore) | Their own agency's tickets and bookings, and the assistant |
+| Anita, Omar | Operations, Middle East | All tickets. Omar starts offline, so routing skips him |
+| Rahul, Mei, Kiran | Operations: India, Southeast Asia, finance desk | All tickets |
+| Esha, Vikram | Escalation manager, operations lead | Also escalations and insights |
+| Admin | Administrator | Everything staff see |
+| Azure Creek, Lotus Bay | Hotels in Dubai and Phuket | Only conversations they are part of |
+
+## Five things to try
+
+Each is also a browser test in [e2e/journeys](e2e/journeys).
+
+1. **Linked requests.** As Priya, raise a refund ticket for `TBOH-415907`. Staff see the earlier tickets about the same
+   booking next to it.
+2. **Routing with a reason.** As Layla, raise an urgent ticket for `TBOH-430115`. It goes to Anita, and the ticket says why.
+3. **Supplier conversation.** As Anita, open a conversation with Lotus Bay on a ticket, then reassign the ticket. The
+   hotel stays in the conversation and the agency never sees it.
+4. **Deadline and escalation.** As Rahul, open a ticket under **At risk** and escalate it. Esha accepts or returns it.
+5. **Themes and export.** As Vikram, open **Insights** for this week's themes, then download every ticket from **Exports**.
+
+## How it works
+
+```mermaid
+flowchart LR
+  subgraph web[Web app · React]
+    agency[Agency portal]
+    ops[Operations console]
+    supplier[Supplier portal]
+  end
+  subgraph api[API · FastAPI, one process]
+    tickets[Tickets, routing, SLA,<br/>insights, exports]
+    agent[Assistant · LangGraph]
+    travel[Bookings, operations ledger,<br/>supplier conversations]
+    jobs[Event relay and jobs]
+  end
+  db[(Postgres + pgvector)]
+  model[Model: scripted by default,<br/>or your own key]
+  web -->|REST| api
+  jobs -->|live events| web
+  api --> db
+  agent --> model
+```
+
+- **One backend, separate modules.** A module calls another only through its `public.py`, and CI checks the imports.
+- **Agencies are kept apart twice.** The code filters by agency, and Postgres row-level security refuses the rest.
+- **Changes and events are saved together.** A relay then updates open screens, notifies people and starts jobs. A
+  failed delivery is tried again, so an event can arrive twice.
+- **The assistant cannot spend money by itself.** Cancellations and date changes go through a ledger: a quote, the
+  user's consent to that exact quote, then the booking is read back to check the result.
 
 ## Find your way around
 
@@ -29,6 +92,7 @@ make dev
 | `planning/opsdesk/` | Product plan and the [engineering contract](planning/opsdesk/parallel-development/01_SHARED_ENGINEERING_CONTRACTS.md) |
 
 Read [CLAUDE.md](CLAUDE.md) before changing anything: three workstreams share this repository and each owns its own paths.
+The full design is in `planning/opsdesk/`.
 
 ## Getting data out
 
@@ -50,6 +114,39 @@ Run `make archive` to add 60,000 archived tickets and try it.
 - **Retention.** The plan is to delete documents 30 days after a case closes and keep the audit log for 7 years.
   Nothing is deleted automatically today.
 
+## What is simulated or missing
+
+| Part | Today |
+|---|---|
+| Bookings, payments, refunds | A simulated provider with a few demo bookings. It supports hotel cancellations and one kind of date change |
+| Flight status and travel advisories | Demo data |
+| Suppliers | They answer in the portal. Email recipients are recorded, but no email is sent |
+| AI model | Scripted answers written for the demo. `OPSDESK_MODEL_PROVIDER` selects a real model with your own key; full runs against one are still to be done |
+| Themes in Insights | With the default text model, unrelated tickets can land under one theme ([issue 77](https://github.com/varad-oss/opsdesk-greenfield/issues/77)) |
+| Product links in Insights | A reference only. Nothing is created in Jira |
+| Not built yet | Document upload, the approvals screen, the operations panel on a ticket, bulk plans and a hosted version |
+
+## Licences
+
+Every library allows commercial use. Most are MIT, Apache-2.0, BSD or ISC. The main ones:
+
+| Used for | Library | Licence |
+|---|---|---|
+| API | FastAPI, Pydantic, SQLAlchemy, Alembic | MIT |
+| Database | PostgreSQL, pgvector | PostgreSQL |
+| Database driver | psycopg, used unmodified | LGPL-3.0 |
+| Assistant | LangGraph | MIT |
+| Model clients | Anthropic and OpenAI | Apache-2.0 |
+| Text matching | fastembed, `bge-small-en-v1.5` | Apache-2.0, MIT |
+| Web app | React, React Router, TanStack Query, Radix UI, Tailwind CSS | MIT |
+| Icons and font | Lucide, Inter | ISC, OFL-1.1 |
+
+[docs/THIRD_PARTY_LICENCES.md](docs/THIRD_PARTY_LICENCES.md) lists every package. `make licences` rewrites it.
+
+**This project's own code** is all rights reserved. No licence is granted to copy, change, distribute or use it without
+written permission.
+
 ## AI assistance
 
-AI coding assistants (Claude Code) are used to build this project. Commits made with one carry a `Co-Authored-By` trailer.
+AI coding assistants wrote much of this project under the team's direction: Claude Code and OpenAI Codex. Commits made
+with Claude Code carry a `Co-Authored-By` trailer.

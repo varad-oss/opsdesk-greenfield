@@ -1,3 +1,24 @@
 {
-  "events": {}
+  "events": {
+    "platform.notification.created": {
+      "additionalProperties": false,
+      "description": "Only the person it is for receives this on the live stream.",
+      "properties": {
+        "notification_id": {
+          "title": "Notification Id",
+          "type": "string"
+        },
+        "user_id": {
+          "title": "User Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "notification_id",
+        "user_id"
+      ],
+      "title": "NotificationCreated",
+      "type": "object"
+    }
+  }
 }

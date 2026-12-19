@@ -13,7 +13,7 @@ from opsdesk.core.events import EventEnvelope
 from opsdesk.core.testing import DEMO_PRINCIPALS
 from opsdesk.core.time import frozen, now
 from opsdesk.core.types import ActorRef
-from opsdesk.platform import stream
+from opsdesk.platform import public, stream
 
 ACTOR = ActorRef(type="system", display_name="Test")
 
@@ -21,8 +21,10 @@ ACTOR = ActorRef(type="system", display_name="Test")
 @pytest.fixture(autouse=True)
 async def quiet_outbox(migrated_db: None, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[None]:
     monkeypatch.setattr(events, "_subscriptions", [])
-    while await events.relay_once():
-        pass
+    # Later than any retry, so that events an earlier test's server left unfinished are cleared too.
+    with frozen(now() + timedelta(hours=1)):
+        while await events.relay_once():
+            pass
     yield
     await db.dispose_engine()
 
@@ -70,6 +72,15 @@ async def test_people_receive_only_what_they_may_see() -> None:
     assert got["priya_mns"] == [created.id, reply.id]
     assert got["arjun_bnr"] == []
     assert got["sup_azure"] == []
+
+
+async def test_only_the_person_it_is_for_hears_of_a_notification() -> None:
+    users = ("anita", "omar", "priya_mns", "arjun_bnr", "sup_azure")
+    listeners = await listen(*users)
+    await public.notify(["usr_anita", "usr_priya_mns"], "test.done", {"title": "Hello"})
+    await events.relay_once()
+    got = dict(zip(users, [len(await listener.close()) for listener in listeners], strict=True))
+    assert got == {"anita": 1, "omar": 0, "priya_mns": 1, "arjun_bnr": 0, "sup_azure": 0}
 
 
 async def test_a_reconnecting_client_gets_what_it_missed() -> None:

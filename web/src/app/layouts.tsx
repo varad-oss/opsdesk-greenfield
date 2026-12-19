@@ -4,6 +4,7 @@ import { Navigate, NavLink, Outlet, useLocation } from 'react-router'
 import type { Role } from '@/api/common'
 import { Button, EmptyState } from '@/design'
 import { useAuth } from './auth'
+import { Notifications } from './Notifications'
 import { PresenceSelect } from './PresenceSelect'
 import { type AppRoute, homeSection, type Section } from './routes'
 
@@ -34,7 +35,7 @@ function PortalLayout({ section, routes }: { section: Section; routes: AppRoute[
           <p className="font-semibold text-accent">
             OpsDesk <span className="ml-1 font-normal text-muted">{TITLES[section]}</span>
           </p>
-          <nav aria-label="Main" className="order-last flex basis-full flex-wrap gap-1 sm:order-none sm:flex-1">
+          <nav aria-label="Main" className="order-last flex basis-full flex-wrap gap-1 xl:order-none xl:flex-1">
             {nav.map((route) => (
               <NavLink
                 key={route.path}
@@ -47,6 +48,7 @@ function PortalLayout({ section, routes }: { section: Section; routes: AppRoute[
           </nav>
           <p className="ml-auto text-sm">{principal.display_name}</p>
           {section === 'ops' && <PresenceSelect />}
+          {section !== 'supplier' && <Notifications />}
           <Button variant="ghost" size="sm" onClick={logout}>
             <LogOut aria-hidden /> Sign out
           </Button>

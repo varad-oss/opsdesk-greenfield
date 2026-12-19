@@ -21,8 +21,10 @@ ACTOR = ActorRef(type="system", display_name="Test")
 @pytest.fixture(autouse=True)
 async def quiet_outbox(migrated_db: None, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[None]:
     monkeypatch.setattr(events, "_subscriptions", [])
-    while await events.relay_once():
-        pass
+    # Later than any retry, so that events an earlier test's server left unfinished are cleared too.
+    with frozen(now() + timedelta(hours=1)):
+        while await events.relay_once():
+            pass
     yield
     await db.dispose_engine()
 

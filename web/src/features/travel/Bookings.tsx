@@ -8,6 +8,7 @@ import { getSession, onSessionChange } from '@/api/session'
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Input, MoneyText, Skeleton, SourceChip } from '@/design'
 import { BookingAlert } from './Alerts'
 import { PolicyLookup } from './PolicyLookup'
+import { StayOptions } from './StayOptions'
 
 type Booking = components['schemas']['Booking']
 type Policy = components['schemas']['CancellationPolicy']
@@ -101,6 +102,18 @@ export function BookingContextCard({ bookingRef }: { bookingRef: string }) {
           Amount paid <MoneyText className="font-semibold" value={data.paid} />
         </p>
         {data.policy && data.status === 'confirmed' && <PolicyDetails policy={data.policy} />}
+        {data.open_operations?.map(operation => (
+          <div key={operation.id} className="space-y-1 rounded-md bg-sunken p-3 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <strong className="capitalize">{operation.type.replaceAll('_', ' ')}</strong>
+              <Badge tone="warn" className="capitalize">{operation.state.replaceAll('_', ' ')}</Badge>
+            </div>
+            <p>Quoted charge <MoneyText value={operation.charge} /></p>
+            <p className="font-mono text-xs text-muted">{operation.external_ref ?? operation.id}</p>
+          </div>
+        ))}
+        {data.status === 'confirmed' && data.items.length === 1 && data.items[0]?.hotel &&
+          <StayOptions key={data.booking_ref} bookingRef={data.booking_ref} />}
         <PolicyLookup key={data.booking_ref} />
       </CardContent>}
     </Card>

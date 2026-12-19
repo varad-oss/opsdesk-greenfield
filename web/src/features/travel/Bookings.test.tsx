@@ -1,8 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
 import { MemoryRouter } from 'react-router'
 import { expect, test } from 'vitest'
+import { booking } from '@/api/fixtures/travel/handlers'
+import { server } from '@/mocks/server'
 import { setSession } from '@/api/session'
 import { BookingContextCard, Bookings } from './Bookings'
 
@@ -44,4 +47,37 @@ test('search filters the list and links to the detail page', async () => {
   const user = userEvent.setup()
   await user.type(screen.getByRole('searchbox'), 'Phuket{Enter}')
   expect(await screen.findByText('No matching bookings')).toBeInTheDocument()
+})
+
+test('shows the open change and fetches only the selected type of stay comparison', async () => {
+  signIn('agy_mns')
+  const kinds: (string | null)[] = []
+  server.use(
+    http.get('*/api/v1/travel/bookings/TBOH-418230', () => HttpResponse.json({
+      ...booking, open_operations: [{ id: 'opn_test', type: 'cancel_booking', state: 'awaiting_consent',
+        charge: { amount_minor: 1840000, currency: 'INR' } }],
+    })),
+    http.get('*/api/v1/travel/bookings/TBOH-418230/alternatives', ({ request }) => {
+      const kind = new URL(request.url).searchParams.get('kind')
+      kinds.push(kind)
+      const hotel = kind === 'alternative_hotel'
+      return HttpResponse.json([{ kind, available: true, valid_until: '2026-12-18T06:30:00Z',
+        source: { kind: 'booking_system', ref: 'room1', label: 'Inventory', as_of: '2026-12-18T06:00:00Z' },
+        description: hotel ? 'Palm Quay Hotel' : 'Move to 21 Dec',
+        price_difference: { amount_minor: hotel ? -360000 : 0, currency: 'INR' },
+      }])
+    }),
+  )
+  display(<BookingContextCard bookingRef="TBOH-418230" />)
+  expect(await screen.findByText('awaiting consent')).toBeVisible()
+  expect(screen.getByText(/18,400/)).toBeVisible()
+  expect(kinds).toEqual([])
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Compare hotels' }))
+  expect(await screen.findByText('Palm Quay Hotel')).toBeVisible()
+  expect(screen.getByText(/3,600/)).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Check next night' }))
+  expect(await screen.findByText('Same price')).toBeVisible()
+  expect(screen.queryByText('Palm Quay Hotel')).toBeNull()
+  expect(kinds).toEqual(['alternative_hotel', 'date_change'])
 })

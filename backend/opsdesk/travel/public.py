@@ -1,6 +1,6 @@
 """Travel facade for case enrichment and authenticated booking lookups."""
 
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,11 +8,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from opsdesk.core import db, tenancy
 from opsdesk.core.config import get_settings
 from opsdesk.core.errors import not_found
-from opsdesk.core.money import Money
 from opsdesk.core.time import now
-from opsdesk.core.types import SourceRef
 from opsdesk.knowledge.public import same_rate_enabled
 from opsdesk.travel import policy, repository
+from opsdesk.travel.alternatives import offers
 from opsdesk.travel.flagship import flagship_travel
 from opsdesk.travel.models import FlightStatusRow
 from opsdesk.travel.policy import charge
@@ -173,25 +172,8 @@ async def find_alternatives(
     booking_ref: str, kind: str = "date_change", check_in: date | None = None, nights: int | None = None
 ) -> list[Alternative]:
     b = await get_booking(booking_ref)
-    if b.status != "confirmed" or kind != "date_change":
-        return []
-    item = b.items[0]
-    if not item.hotel or not item.check_in or item.supplier_id != "sup_azure_creek":
-        return []
-    async with db.session() as session:
-        if not await same_rate_enabled(session):
-            return []
-    offer_date = item.check_in + timedelta(days=1)
-    if check_in not in (None, offer_date) or nights not in (None, item.hotel.nights) or offer_date <= now().date():
-        return []
-    return [
-        Alternative(
-            kind="date_change",
-            booking_ref=booking_ref,
-            description=f"Move the stay to {offer_date}",
-            price_difference=Money.zero(),
-            available=True,
-            valid_until=now() + timedelta(minutes=30),
-            source=SourceRef(kind="booking_system", ref=item.id, label="Demo same-rate inventory", as_of=now()),
-        )
-    ]
+    same_rate = False
+    if kind == "date_change":
+        async with db.session() as session:
+            same_rate = await same_rate_enabled(session)
+    return offers(b, kind, check_in, nights, now(), same_rate=same_rate)

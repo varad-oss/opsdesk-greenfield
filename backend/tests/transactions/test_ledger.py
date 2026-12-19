@@ -362,3 +362,18 @@ async def test_coordinator_requires_a_bound_decision_and_replays_each_step():
     with tenancy.use(tenancy.system_principal("agy_mns")):
         await confirm(op.id)
     assert (await call("verify_operation", operation_id=op.id)).data.state == "verified"
+
+
+async def test_disabled_rule_blocks_offer_and_quote(owner_session, frozen_clock):
+    ctx = SeedContext(session=owner_session, now=frozen_clock)
+    disabled = flagship(frozen_clock)
+    disabled.sections["knowledge"]["rules"]["retention.date_change.same_rate"]["enabled"] = False
+    await seed_knowledge(ctx, disabled)
+    await owner_session.commit()
+    try:
+        assert await travel.find_alternatives(REF) == []
+        with pytest.raises(ProblemError, match="policy_violation"):
+            await start(kind="change_dates", params={"check_in": (frozen_clock + timedelta(days=3)).date().isoformat()})
+    finally:
+        await seed_knowledge(ctx, flagship(frozen_clock))
+        await owner_session.commit()

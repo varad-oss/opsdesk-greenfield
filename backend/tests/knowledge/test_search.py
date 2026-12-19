@@ -1,30 +1,24 @@
 """Real HTTP reads and tool calls against scoped PostgreSQL rows."""
 
-from datetime import timedelta
-
 import pytest
 from sqlalchemy import text
 
 from opsdesk.core import db, tenancy
-from opsdesk.core.errors import ProblemError
 from opsdesk.core.scenario import SeedContext
 from opsdesk.core.testing import DEMO_PRINCIPALS, as_user, tool_context
 from opsdesk.knowledge import public
 from opsdesk.knowledge.seed import seed as seed_knowledge
 from opsdesk.knowledge.tools import KNOWLEDGE_TOOLS
 from opsdesk.seed.scenarios.flagship import flagship
-from opsdesk.seed.seed import load
-from opsdesk.transactions import ledger
-from opsdesk.transactions import public as transactions
-from opsdesk.travel import public as travel
 
 CODE = "waiver.force_majeure.airspace"
 
 
 @pytest.fixture
-async def world(migrated_db, frozen_clock):
+async def world(owner_session, frozen_clock):
     data = flagship(frozen_clock)
-    await load(data)
+    await seed_knowledge(SeedContext(session=owner_session, now=frozen_clock), data)
+    await owner_session.commit()
     return data
 
 
@@ -86,23 +80,3 @@ async def test_tool_scope_and_rule_permissions(world):
                 text("SELECT has_table_privilege(current_user, 'knowledge.policy_rule', 'INSERT,UPDATE,DELETE')")
             )
         assert (await public.search(CODE, k=1))[0].score == 1
-
-
-async def test_disabled_rule_blocks_offer_and_quote(world, frozen_clock):
-    ref = "TBOH-418230"
-    data = world.model_copy(deep=True)
-    data.sections["knowledge"]["rules"]["retention.date_change.same_rate"]["enabled"] = False
-    await load(data)
-    try:
-        with tenancy.use(DEMO_PRINCIPALS["priya_mns"]):
-            assert await travel.find_alternatives(ref) == []
-            with pytest.raises(ProblemError, match="policy_violation"):
-                await transactions.quote(
-                    "change_dates",
-                    ref,
-                    [],
-                    {"check_in": (frozen_clock + timedelta(days=3)).date().isoformat()},
-                    ledger.current_actor(),
-                )
-    finally:
-        await load(world)

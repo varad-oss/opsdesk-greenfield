@@ -164,15 +164,13 @@ def _read[I: BaseModel, T: BaseModel](
 
 
 # The current M1 orchestration checks isinstance against its own incompatible stand-ins.
-# Publish this group together when M1 accepts the contract DTOs. Other tools can run now.
+# M1-10/11 also use private flight, advisory and alternatives classes. Activate these reads together.
 BOOKING_TOOLS = [
     _read("get_booking", "Read a booking snapshot by reference.", ByBooking, BookingSnapshot, _booking),
     _read("search_bookings", "Find bookings by traveller, reference, arrival or city.", Search, SearchResult, _search),
     _read("get_cancellation_policy", "Read cancellation tiers and deadline.", PolicyQuery, CancellationPolicy, _policy),
     _read("get_payments", "Read payments on a booking.", ByBooking, Payments, _payments),
     _read("get_refunds", "Read refund history and destination.", RefundQuery, Refunds, _refunds),
-]
-TOOLS = [
     _read(
         "get_flight_status",
         "Check a flight on its departure date.",
@@ -191,3 +189,5 @@ TOOLS = [
     ),
     _read("find_alternatives", "Check availability for a different stay.", OptionsQuery, Options, _options),
 ]
+
+TOOLS: list[ToolSpec] = []

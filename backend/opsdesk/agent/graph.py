@@ -121,11 +121,13 @@ def route_after_execute(state: CaseFile) -> Literal["verify", "reason", "await_e
     return "handoff"
 
 
-def route_after_await_external(state: CaseFile) -> Literal["reason", "execute", "handoff", "end"]:
+def route_after_await_external(state: CaseFile) -> Literal["reason", "execute", "verify", "handoff", "end"]:
     if state.route == "requote":
         return "reason"
     if state.route == "execute":
         return "execute"
+    if state.route == "verify":
+        return "verify"
     if state.route == "done":
         return "end"
     return "handoff"

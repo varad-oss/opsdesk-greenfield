@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 
-from opsdesk.agent import conversation, handoff_composer, nlu, persistence, registry
+from opsdesk.agent import adapters, conversation, handoff_composer, nlu, persistence, registry
 from opsdesk.agent.casefile import CaseFile, IssueContext
 from opsdesk.agent.conversation import ReplyPart
 from opsdesk.agent.events import (
@@ -20,13 +20,15 @@ from opsdesk.agent.playbooks import playbook_for_intent
 from opsdesk.agent.schemas import CaseIssue
 from opsdesk.agent.standins import (
     BookingSnapshot,
-    SearchBookingsOutput,
-    SideConversationsOutput,
     standin_store,
     tools_for_runtime,
+    using_standin_tools,
 )
+from opsdesk.core import tenancy
+from opsdesk.core.errors import ProblemError
 from opsdesk.core.tenancy import Principal
 from opsdesk.core.tools import ToolSpec
+from opsdesk.transactions import public as transactions_public
 
 _REF_RE = re.compile(r"\bTBOH-\d{6}\b")
 
@@ -80,8 +82,8 @@ async def _search_bookings_for_params(
     state.step_counter += 1
     await persistence.upsert_step(principal, call.step)
     hooks.emit(state.session_id, StepCompletedEvent(data=call.step))
-    if call.result.ok and isinstance(call.result.data, SearchBookingsOutput):
-        return list(call.result.data.bookings)
+    if call.result.ok and call.result.data is not None:
+        return adapters.to_bookings_list(call.result.data)
     return []
 
 
@@ -112,8 +114,8 @@ async def _resolve_single_issue(
         await persistence.upsert_step(principal, call.step)
         hooks.emit(state.session_id, StepCompletedEvent(data=call.step))
 
-        if call.result.ok and isinstance(call.result.data, BookingSnapshot):
-            booking = call.result.data
+        booking = adapters.to_booking_snapshot(call.result.data) if call.result.ok else None
+        if booking is not None:
             state.bookings[booking.ref] = booking
             state.booking_ref_by_issue[issue.id] = booking.ref
             return "resolved"
@@ -248,7 +250,7 @@ async def _gather_issue_context(
         sc_call = await registry.execute(
             "supply.list_side_conversations",
             {"booking_ref": booking_ref},
-            principal=principal,
+            principal=adapters.supply_principal(principal),
             stage="resolve_context",
             run_id=state.run_id,
             step_id=deterministic_id("stp", state.run_id, "resolve_context", f"sc_{issue.ordinal}_{booking_ref}"),
@@ -259,15 +261,32 @@ async def _gather_issue_context(
         state.step_counter += 1
         await persistence.upsert_step(principal, sc_call.step)
         hooks.emit(state.session_id, StepCompletedEvent(data=sc_call.step))
-        if sc_call.result.ok and isinstance(sc_call.result.data, SideConversationsOutput):
-            ctx_data.side_conversations = [c.model_dump(mode="json") for c in sc_call.result.data.conversations]
+        if sc_call.result.ok and sc_call.result.data is not None:
+            convs = adapters.to_side_conversations_list(sc_call.result.data)
+            if convs is not None:
+                ctx_data.side_conversations = convs
 
     # 3. Open ledger operations on this booking for the principal's agency.
     agency_scope = None if principal.is_staff else principal.agency_id
-    open_ops = standin_store().open_operations_for_booking(booking_ref, agency_scope)
-    ctx_data.open_operations = [
-        {"id": op.id, "type": op.type, "state": op.state, "booking_ref": op.booking_ref} for op in open_ops
-    ]
+    open_by_id = {
+        op.id: {"id": op.id, "type": op.type, "state": op.state, "booking_ref": op.booking_ref}
+        for op in standin_store().open_operations_for_booking(booking_ref, agency_scope)
+    }
+    if not using_standin_tools():
+        closed_states = {"verified", "failed", "compensated", "expired", "withdrawn"}
+        try:
+            with tenancy.use(principal):
+                for rop in await transactions_public.list_operations(booking_ref=booking_ref):
+                    if rop.state not in closed_states:
+                        open_by_id[rop.id] = {
+                            "id": rop.id,
+                            "type": rop.type,
+                            "state": rop.state,
+                            "booking_ref": rop.booking_ref,
+                        }
+        except ProblemError:
+            pass
+    ctx_data.open_operations = list(open_by_id.values())
 
     state.context[issue.id] = ctx_data
 

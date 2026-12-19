@@ -8,7 +8,9 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import timedelta
 from functools import lru_cache
@@ -2267,9 +2269,35 @@ STANDIN_TOOLS: tuple[ToolSpec, ...] = (
 )
 
 
+_USE_STANDINS: ContextVar[bool] = ContextVar("opsdesk_agent_use_standins", default=False)
+
+
+@contextmanager
+def use_standin_tools(enabled: bool = True) -> Iterator[None]:
+    """Force stand-in tools over registered M3 tools (for StandinWorld evals and synthetic unit tests)."""
+    token = _USE_STANDINS.set(enabled)
+    try:
+        yield
+    finally:
+        _USE_STANDINS.reset(token)
+
+
+def using_standin_tools() -> bool:
+    return _USE_STANDINS.get()
+
+
 def tools_for_runtime() -> Mapping[str, ToolSpec]:
-    # shortcut: stand-ins for M3's travel/supply/transactions and M2's knowledge tools until those modules ship
+    """Return active tools for the agent runtime.
+
+    Real M3 tools registered in `registry.registry()` take precedence by default; stand-ins only
+    fill unregistered tools (e.g. knowledge.*, documents.*). When `use_standin_tools(True)` is
+    active (evals / synthetic unit tests), stand-ins overlay registered M3 tools.
+    """
     merged = dict(registry.registry())
+    if _USE_STANDINS.get():
+        for spec in STANDIN_TOOLS:
+            merged[spec.name] = spec
+        return merged
     for spec in STANDIN_TOOLS:
         if spec.name not in merged:
             merged[spec.name] = spec

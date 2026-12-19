@@ -148,7 +148,9 @@ class CaseFile(BaseModel):
     budget: BudgetState = Field(default_factory=BudgetState)
 
     # Routing & resume state
-    route: Literal["continue", "ask", "handoff", "done", "requote", "remind", "wait_external", "execute"] = "continue"
+    route: Literal["continue", "ask", "handoff", "done", "requote", "remind", "wait_external", "execute", "verify"] = (
+        "continue"
+    )
     final_status: RunStatus = "running"
     handoff_reason: str | None = None
     handoff_trigger: str | None = None

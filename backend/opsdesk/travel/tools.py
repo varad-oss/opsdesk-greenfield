@@ -190,4 +190,4 @@ BOOKING_TOOLS = [
     _read("find_alternatives", "Check availability for a different stay.", OptionsQuery, Options, _options),
 ]
 
-TOOLS: list[ToolSpec] = []
+TOOLS: list[ToolSpec] = BOOKING_TOOLS

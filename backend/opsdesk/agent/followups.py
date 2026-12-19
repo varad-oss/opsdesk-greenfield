@@ -7,7 +7,7 @@ from typing import Any, Literal, cast
 
 import structlog
 
-from opsdesk.agent import persistence, registry
+from opsdesk.agent import adapters, persistence, registry
 from opsdesk.agent.casefile import CaseFile
 from opsdesk.agent.events import AgentFollowupDue, StepCompletedEvent
 from opsdesk.agent.nodes import NodeHooks, deterministic_id, format_inr
@@ -63,10 +63,11 @@ def _acting_principal(payload: dict[str, Any], follow_up: FollowUp) -> Principal
 
 
 def _extract_refund_items(data: Any) -> list[dict[str, Any]]:
+    adapted = adapters.to_refunds_list(data)
+    if adapted is not None:
+        return adapted
     raw_list: Any = None
-    if hasattr(data, "refunds"):
-        raw_list = data.refunds
-    elif hasattr(data, "items"):
+    if hasattr(data, "items"):
         raw_list = data.items
     elif isinstance(data, dict):
         raw_list = data.get("refunds") or data.get("items") or []
@@ -679,7 +680,7 @@ async def _handle_waiver_answer(
     waiver_call = await _exec_and_record(
         "supply.get_waiver",
         {"waiver_id": waiver_id},
-        principal=principal,
+        principal=adapters.supply_principal(principal),
         agency_id=agency_id,
         stage="investigate",
         run_id=run_id,
@@ -796,7 +797,7 @@ async def _handle_reconfirmation(
     reconf_call = await _exec_and_record(
         "supply.reconfirm_booking",
         {"booking_ref": booking_ref},
-        principal=principal,
+        principal=adapters.supply_principal(principal),
         agency_id=agency_id,
         stage="investigate",
         run_id=run_id,

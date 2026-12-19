@@ -1,1 +1,2215 @@
-[]
+[
+  {
+    "allowed_roles": [
+      "admin",
+      "agency_user",
+      "escalation_manager",
+      "ops_agent",
+      "ops_lead",
+      "system"
+    ],
+    "approval_policy": "never",
+    "description": "Read a booking snapshot by reference.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "booking_ref": {
+          "minLength": 1,
+          "title": "Booking Ref",
+          "type": "string"
+        }
+      },
+      "required": [
+        "booking_ref"
+      ],
+      "title": "ByBooking",
+      "type": "object"
+    },
+    "model_visible": true,
+    "name": "travel.get_booking",
+    "output_schema": {
+      "$defs": {
+        "BookingItem": {
+          "properties": {
+            "check_in": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Check In"
+            },
+            "check_in_at": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Check In At"
+            },
+            "check_out": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Check Out"
+            },
+            "flight": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Flight"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "hotel": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Hotel"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "id": {
+              "title": "Id",
+              "type": "string"
+            },
+            "price": {
+              "$ref": "#/$defs/Money"
+            },
+            "refundable": {
+              "title": "Refundable",
+              "type": "boolean"
+            },
+            "status": {
+              "title": "Status",
+              "type": "string"
+            },
+            "supplier_id": {
+              "title": "Supplier Id",
+              "type": "string"
+            },
+            "type": {
+              "enum": [
+                "hotel",
+                "flight",
+                "transfer"
+              ],
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "supplier_id",
+            "status",
+            "price",
+            "refundable"
+          ],
+          "title": "BookingItem",
+          "type": "object"
+        },
+        "CancellationPolicy": {
+          "properties": {
+            "booking_item_id": {
+              "title": "Booking Item Id",
+              "type": "string"
+            },
+            "current_tier_index": {
+              "title": "Current Tier Index",
+              "type": "integer"
+            },
+            "id": {
+              "title": "Id",
+              "type": "string"
+            },
+            "lcd_at": {
+              "title": "Lcd At",
+              "type": "string"
+            },
+            "lcd_local": {
+              "title": "Lcd Local",
+              "type": "string"
+            },
+            "source": {
+              "$ref": "#/$defs/SourceRef"
+            },
+            "tiers": {
+              "items": {
+                "$ref": "#/$defs/PolicyTier"
+              },
+              "minItems": 1,
+              "title": "Tiers",
+              "type": "array"
+            },
+            "timezone": {
+              "title": "Timezone",
+              "type": "string"
+            },
+            "version": {
+              "title": "Version",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "booking_item_id",
+            "version",
+            "timezone",
+            "tiers",
+            "lcd_at",
+            "lcd_local",
+            "current_tier_index",
+            "source"
+          ],
+          "title": "CancellationPolicy",
+          "type": "object"
+        },
+        "Flight": {
+          "properties": {
+            "carrier": {
+              "title": "Carrier",
+              "type": "string"
+            },
+            "departure_at": {
+              "title": "Departure At",
+              "type": "string"
+            },
+            "destination": {
+              "title": "Destination",
+              "type": "string"
+            },
+            "number": {
+              "title": "Number",
+              "type": "string"
+            },
+            "origin": {
+              "title": "Origin",
+              "type": "string"
+            },
+            "pnr": {
+              "title": "Pnr",
+              "type": "string"
+            }
+          },
+          "required": [
+            "carrier",
+            "number",
+            "origin",
+            "destination",
+            "departure_at",
+            "pnr"
+          ],
+          "title": "Flight",
+          "type": "object"
+        },
+        "Hotel": {
+          "properties": {
+            "board": {
+              "title": "Board",
+              "type": "string"
+            },
+            "city": {
+              "title": "City",
+              "type": "string"
+            },
+            "country": {
+              "title": "Country",
+              "type": "string"
+            },
+            "name": {
+              "title": "Name",
+              "type": "string"
+            },
+            "nights": {
+              "exclusiveMinimum": 0,
+              "title": "Nights",
+              "type": "integer"
+            },
+            "region": {
+              "enum": [
+                "india",
+                "middle_east",
+                "southeast_asia",
+                "europe",
+                "global"
+              ],
+              "title": "Region",
+              "type": "string"
+            },
+            "room_type": {
+              "title": "Room Type",
+              "type": "string"
+            },
+            "timezone": {
+              "title": "Timezone",
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "city",
+            "country",
+            "region",
+            "timezone",
+            "room_type",
+            "board",
+            "nights"
+          ],
+          "title": "Hotel",
+          "type": "object"
+        },
+        "Money": {
+          "properties": {
+            "amount_minor": {
+              "title": "Amount Minor",
+              "type": "integer"
+            },
+            "currency": {
+              "const": "INR",
+              "default": "INR",
+              "title": "Currency",
+              "type": "string"
+            }
+          },
+          "required": [
+            "amount_minor"
+          ],
+          "title": "Money",
+          "type": "object"
+        },
+        "OperationSummary": {
+          "properties": {
+            "charge": {
+              "$ref": "#/$defs/Money"
+            },
+            "external_ref": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "External Ref"
+            },
+            "id": {
+              "title": "Id",
+              "type": "string"
+            },
+            "state": {
+              "title": "State",
+              "type": "string"
+            },
+            "type": {
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "state",
+            "charge"
+          ],
+          "title": "OperationSummary",
+          "type": "object"
+        },
+        "PolicyTier": {
+          "properties": {
+            "charge_type": {
+              "enum": [
+                "none",
+                "nights",
+                "percent",
+                "fixed"
+              ],
+              "title": "Charge Type",
+              "type": "string"
+            },
+            "from_hours_before_check_in": {
+              "minimum": 0,
+              "title": "From Hours Before Check In",
+              "type": "integer"
+            },
+            "label": {
+              "title": "Label",
+              "type": "string"
+            },
+            "to_hours_before_check_in": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "To Hours Before Check In"
+            },
+            "value": {
+              "minimum": 0,
+              "title": "Value",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "from_hours_before_check_in",
+            "charge_type",
+            "value",
+            "label"
+          ],
+          "title": "PolicyTier",
+          "type": "object"
+        },
+        "SourceRef": {
+          "properties": {
+            "as_of": {
+              "title": "As Of",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "opsdesk_ledger",
+                "booking_system",
+                "supplier_system",
+                "flight_status",
+                "official_advisory",
+                "policy_kb",
+                "case_history",
+                "uploaded_document",
+                "agency_statement",
+                "web"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "label": {
+              "title": "Label",
+              "type": "string"
+            },
+            "ref": {
+              "title": "Ref",
+              "type": "string"
+            },
+            "url": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Url"
+            }
+          },
+          "required": [
+            "kind",
+            "ref",
+            "label",
+            "as_of"
+          ],
+          "title": "SourceRef",
+          "type": "object"
+        },
+        "Traveller": {
+          "properties": {
+            "document_ref_masked": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Document Ref Masked"
+            },
+            "full_name": {
+              "title": "Full Name",
+              "type": "string"
+            },
+            "id": {
+              "title": "Id",
+              "type": "string"
+            },
+            "nationality": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Nationality"
+            },
+            "type": {
+              "enum": [
+                "adult",
+                "child"
+              ],
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "full_name",
+            "type"
+          ],
+          "title": "Traveller",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "agency_id": {
+          "title": "Agency Id",
+          "type": "string"
+        },
+        "agency_notes": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Agency Notes"
+        },
+        "booking_ref": {
+          "title": "Booking Ref",
+          "type": "string"
+        },
+        "created_at": {
+          "title": "Created At",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/BookingItem"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "lead_traveller": {
+          "title": "Lead Traveller",
+          "type": "string"
+        },
+        "open_operations": {
+          "items": {
+            "$ref": "#/$defs/OperationSummary"
+          },
+          "title": "Open Operations",
+          "type": "array"
+        },
+        "paid": {
+          "$ref": "#/$defs/Money"
+        },
+        "policy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CancellationPolicy"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "status": {
+          "enum": [
+            "confirmed",
+            "cancelled",
+            "partially_cancelled",
+            "completed"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "total": {
+          "$ref": "#/$defs/Money"
+        },
+        "travellers": {
+          "items": {
+            "$ref": "#/$defs/Traveller"
+          },
+          "title": "Travellers",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "booking_ref",
+        "agency_id",
+        "status",
+        "lead_traveller",
+        "travellers",
+        "items",
+        "total",
+        "paid",
+        "created_at"
+      ],
+      "title": "BookingSnapshot",
+      "type": "object"
+    },
+    "requires_consent": false,
+    "side_effect": "read",
+    "source_kind": "booking_system",
+    "version": 1
+  },
+  {
+    "allowed_roles": [
+      "admin",
+      "agency_user",
+      "escalation_manager",
+      "ops_agent",
+      "ops_lead",
+      "system"
+    ],
+    "approval_policy": "never",
+    "description": "Find bookings by traveller, reference, arrival or city.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "check_in_from": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Check In From"
+        },
+        "check_in_to": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Check In To"
+        },
+        "city": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "City"
+        },
+        "query": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Query"
+        },
+        "ref_partial": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ref Partial"
+        },
+        "traveller_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Traveller Name"
+        }
+      },
+      "title": "Search",
+      "type": "object"
+    },
+    "model_visible": true,
+    "name": "travel.search_bookings",
+    "output_schema": {
+      "$defs": {
+        "Booking": {
+          "properties": {
+            "agency_id": {
+              "title": "Agency Id",
+              "type": "string"
+            },
+            "agency_notes": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Agency Notes"
+            },
+            "booking_ref": {
+              "title": "Booking Ref",
+              "type": "string"
+            },
+            "created_at": {
+              "title": "Created At",
+              "type": "string"
+            },
+            "id": {
+              "title": "Id",
+              "type": "string"
+            },
+            "items": {
+              "items": {
+                "$ref": "#/$defs/BookingItem"
+              },
+              "title": "Items",
+              "type": "array"
+            },
+            "lead_traveller": {
+              "title": "Lead Traveller",
+              "type": "string"
+            },
+            "paid": {
+              "$ref": "#/$defs/Money"
+            },
+            "status": {
+              "enum": [
+                "confirmed",
+                "cancelled",
+                "partially_cancelled",
+                "completed"
+              ],
+              "title": "Status",
+              "type": "string"
+            },
+            "total": {
+              "$ref": "#/$defs/Money"
+            },
+            "travellers": {
+              "items": {
+                "$ref": "#/$defs/Traveller"
+              },
+              "title": "Travellers",
+              "type": "array"
+            }
+          },
+          "required": [
+            "id",
+            "booking_ref",
+            "agency_id",
+            "status",
+            "lead_traveller",
+            "travellers",
+            "items",
+            "total",
+            "paid",
+            "created_at"
+          ],
+          "title": "Booking",
+          "type": "object"
+        },
+        "BookingItem": {
+          "properties": {
+            "check_in": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Check In"
+            },
+            "check_in_at": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Check In At"
+            },
+            "check_out": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Check Out"
+            },
+            "flight": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Flight"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "hotel": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Hotel"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "id": {
+              "title": "Id",
+              "type": "string"
+            },
+            "price": {
+              "$ref": "#/$defs/Money"
+            },
+            "refundable": {
+              "title": "Refundable",
+              "type": "boolean"
+            },
+            "status": {
+              "title": "Status",
+              "type": "string"
+            },
+            "supplier_id": {
+              "title": "Supplier Id",
+              "type": "string"
+            },
+            "type": {
+              "enum": [
+                "hotel",
+                "flight",
+                "transfer"
+              ],
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "supplier_id",
+            "status",
+            "price",
+            "refundable"
+          ],
+          "title": "BookingItem",
+          "type": "object"
+        },
+        "Flight": {
+          "properties": {
+            "carrier": {
+              "title": "Carrier",
+              "type": "string"
+            },
+            "departure_at": {
+              "title": "Departure At",
+              "type": "string"
+            },
+            "destination": {
+              "title": "Destination",
+              "type": "string"
+            },
+            "number": {
+              "title": "Number",
+              "type": "string"
+            },
+            "origin": {
+              "title": "Origin",
+              "type": "string"
+            },
+            "pnr": {
+              "title": "Pnr",
+              "type": "string"
+            }
+          },
+          "required": [
+            "carrier",
+            "number",
+            "origin",
+            "destination",
+            "departure_at",
+            "pnr"
+          ],
+          "title": "Flight",
+          "type": "object"
+        },
+        "Hotel": {
+          "properties": {
+            "board": {
+              "title": "Board",
+              "type": "string"
+            },
+            "city": {
+              "title": "City",
+              "type": "string"
+            },
+            "country": {
+              "title": "Country",
+              "type": "string"
+            },
+            "name": {
+              "title": "Name",
+              "type": "string"
+            },
+            "nights": {
+              "exclusiveMinimum": 0,
+              "title": "Nights",
+              "type": "integer"
+            },
+            "region": {
+              "enum": [
+                "india",
+                "middle_east",
+                "southeast_asia",
+                "europe",
+                "global"
+              ],
+              "title": "Region",
+              "type": "string"
+            },
+            "room_type": {
+              "title": "Room Type",
+              "type": "string"
+            },
+            "timezone": {
+              "title": "Timezone",
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "city",
+            "country",
+            "region",
+            "timezone",
+            "room_type",
+            "board",
+            "nights"
+          ],
+          "title": "Hotel",
+          "type": "object"
+        },
+        "Money": {
+          "properties": {
+            "amount_minor": {
+              "title": "Amount Minor",
+              "type": "integer"
+            },
+            "currency": {
+              "const": "INR",
+              "default": "INR",
+              "title": "Currency",
+              "type": "string"
+            }
+          },
+          "required": [
+            "amount_minor"
+          ],
+          "title": "Money",
+          "type": "object"
+        },
+        "Traveller": {
+          "properties": {
+            "document_ref_masked": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Document Ref Masked"
+            },
+            "full_name": {
+              "title": "Full Name",
+              "type": "string"
+            },
+            "id": {
+              "title": "Id",
+              "type": "string"
+            },
+            "nationality": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Nationality"
+            },
+            "type": {
+              "enum": [
+                "adult",
+                "child"
+              ],
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "full_name",
+            "type"
+          ],
+          "title": "Traveller",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "bookings": {
+          "items": {
+            "$ref": "#/$defs/Booking"
+          },
+          "title": "Bookings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "bookings"
+      ],
+      "title": "SearchResult",
+      "type": "object"
+    },
+    "requires_consent": false,
+    "side_effect": "read",
+    "source_kind": "booking_system",
+    "version": 1
+  },
+  {
+    "allowed_roles": [
+      "admin",
+      "agency_user",
+      "escalation_manager",
+      "ops_agent",
+      "ops_lead",
+      "system"
+    ],
+    "approval_policy": "never",
+    "description": "Read cancellation tiers and deadline.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "booking_ref": {
+          "minLength": 1,
+          "title": "Booking Ref",
+          "type": "string"
+        },
+        "item_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Item Id"
+        }
+      },
+      "required": [
+        "booking_ref"
+      ],
+      "title": "PolicyQuery",
+      "type": "object"
+    },
+    "model_visible": true,
+    "name": "travel.get_cancellation_policy",
+    "output_schema": {
+      "$defs": {
+        "PolicyTier": {
+          "properties": {
+            "charge_type": {
+              "enum": [
+                "none",
+                "nights",
+                "percent",
+                "fixed"
+              ],
+              "title": "Charge Type",
+              "type": "string"
+            },
+            "from_hours_before_check_in": {
+              "minimum": 0,
+              "title": "From Hours Before Check In",
+              "type": "integer"
+            },
+            "label": {
+              "title": "Label",
+              "type": "string"
+            },
+            "to_hours_before_check_in": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "To Hours Before Check In"
+            },
+            "value": {
+              "minimum": 0,
+              "title": "Value",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "from_hours_before_check_in",
+            "charge_type",
+            "value",
+            "label"
+          ],
+          "title": "PolicyTier",
+          "type": "object"
+        },
+        "SourceRef": {
+          "properties": {
+            "as_of": {
+              "title": "As Of",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "opsdesk_ledger",
+                "booking_system",
+                "supplier_system",
+                "flight_status",
+                "official_advisory",
+                "policy_kb",
+                "case_history",
+                "uploaded_document",
+                "agency_statement",
+                "web"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "label": {
+              "title": "Label",
+              "type": "string"
+            },
+            "ref": {
+              "title": "Ref",
+              "type": "string"
+            },
+            "url": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Url"
+            }
+          },
+          "required": [
+            "kind",
+            "ref",
+            "label",
+            "as_of"
+          ],
+          "title": "SourceRef",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "booking_item_id": {
+          "title": "Booking Item Id",
+          "type": "string"
+        },
+        "current_tier_index": {
+          "title": "Current Tier Index",
+          "type": "integer"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "lcd_at": {
+          "title": "Lcd At",
+          "type": "string"
+        },
+        "lcd_local": {
+          "title": "Lcd Local",
+          "type": "string"
+        },
+        "source": {
+          "$ref": "#/$defs/SourceRef"
+        },
+        "tiers": {
+          "items": {
+            "$ref": "#/$defs/PolicyTier"
+          },
+          "minItems": 1,
+          "title": "Tiers",
+          "type": "array"
+        },
+        "timezone": {
+          "title": "Timezone",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "booking_item_id",
+        "version",
+        "timezone",
+        "tiers",
+        "lcd_at",
+        "lcd_local",
+        "current_tier_index",
+        "source"
+      ],
+      "title": "CancellationPolicy",
+      "type": "object"
+    },
+    "requires_consent": false,
+    "side_effect": "read",
+    "source_kind": "booking_system",
+    "version": 1
+  },
+  {
+    "allowed_roles": [
+      "admin",
+      "agency_user",
+      "escalation_manager",
+      "ops_agent",
+      "ops_lead",
+      "system"
+    ],
+    "approval_policy": "never",
+    "description": "Read payments on a booking.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "booking_ref": {
+          "minLength": 1,
+          "title": "Booking Ref",
+          "type": "string"
+        }
+      },
+      "required": [
+        "booking_ref"
+      ],
+      "title": "ByBooking",
+      "type": "object"
+    },
+    "model_visible": true,
+    "name": "travel.get_payments",
+    "output_schema": {
+      "$defs": {
+        "Money": {
+          "properties": {
+            "amount_minor": {
+              "title": "Amount Minor",
+              "type": "integer"
+            },
+            "currency": {
+              "const": "INR",
+              "default": "INR",
+              "title": "Currency",
+              "type": "string"
+            }
+          },
+          "required": [
+            "amount_minor"
+          ],
+          "title": "Money",
+          "type": "object"
+        },
+        "Payment": {
+          "properties": {
+            "amount": {
+              "$ref": "#/$defs/Money"
+            },
+            "at": {
+              "title": "At",
+              "type": "string"
+            },
+            "booking_ref": {
+              "title": "Booking Ref",
+              "type": "string"
+            },
+            "id": {
+              "title": "Id",
+              "type": "string"
+            },
+            "method": {
+              "enum": [
+                "wallet",
+                "card",
+                "bank_transfer",
+                "credit_line"
+              ],
+              "title": "Method",
+              "type": "string"
+            },
+            "status": {
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "booking_ref",
+            "amount",
+            "method",
+            "status",
+            "at"
+          ],
+          "title": "Payment",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "payments": {
+          "items": {
+            "$ref": "#/$defs/Payment"
+          },
+          "title": "Payments",
+          "type": "array"
+        }
+      },
+      "required": [
+        "payments"
+      ],
+      "title": "Payments",
+      "type": "object"
+    },
+    "requires_consent": false,
+    "side_effect": "read",
+    "source_kind": "booking_system",
+    "version": 1
+  },
+  {
+    "allowed_roles": [
+      "admin",
+      "agency_user",
+      "escalation_manager",
+      "ops_agent",
+      "ops_lead",
+      "system"
+    ],
+    "approval_policy": "never",
+    "description": "Read refund history and destination.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "booking_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Booking Ref"
+        },
+        "refund_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Refund Ref"
+        }
+      },
+      "title": "RefundQuery",
+      "type": "object"
+    },
+    "model_visible": true,
+    "name": "travel.get_refunds",
+    "output_schema": {
+      "$defs": {
+        "Money": {
+          "properties": {
+            "amount_minor": {
+              "title": "Amount Minor",
+              "type": "integer"
+            },
+            "currency": {
+              "const": "INR",
+              "default": "INR",
+              "title": "Currency",
+              "type": "string"
+            }
+          },
+          "required": [
+            "amount_minor"
+          ],
+          "title": "Money",
+          "type": "object"
+        },
+        "Refund": {
+          "properties": {
+            "amount": {
+              "$ref": "#/$defs/Money"
+            },
+            "booking_ref": {
+              "title": "Booking Ref",
+              "type": "string"
+            },
+            "destination": {
+              "enum": [
+                "agency_wallet",
+                "credit_line",
+                "original_method",
+                "credit_note"
+              ],
+              "title": "Destination",
+              "type": "string"
+            },
+            "expected_by": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Expected By"
+            },
+            "history": {
+              "items": {
+                "$ref": "#/$defs/RefundEvent"
+              },
+              "title": "History",
+              "type": "array"
+            },
+            "id": {
+              "title": "Id",
+              "type": "string"
+            },
+            "operation_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Operation Id"
+            },
+            "refund_ref": {
+              "title": "Refund Ref",
+              "type": "string"
+            },
+            "source": {
+              "$ref": "#/$defs/SourceRef"
+            },
+            "status": {
+              "enum": [
+                "initiated",
+                "pending_supplier",
+                "processing",
+                "completed",
+                "failed"
+              ],
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "refund_ref",
+            "booking_ref",
+            "amount",
+            "destination",
+            "status",
+            "history",
+            "source"
+          ],
+          "title": "Refund",
+          "type": "object"
+        },
+        "RefundEvent": {
+          "properties": {
+            "at": {
+              "title": "At",
+              "type": "string"
+            },
+            "note": {
+              "title": "Note",
+              "type": "string"
+            },
+            "status": {
+              "enum": [
+                "initiated",
+                "pending_supplier",
+                "processing",
+                "completed",
+                "failed"
+              ],
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          "required": [
+            "status",
+            "at",
+            "note"
+          ],
+          "title": "RefundEvent",
+          "type": "object"
+        },
+        "SourceRef": {
+          "properties": {
+            "as_of": {
+              "title": "As Of",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "opsdesk_ledger",
+                "booking_system",
+                "supplier_system",
+                "flight_status",
+                "official_advisory",
+                "policy_kb",
+                "case_history",
+                "uploaded_document",
+                "agency_statement",
+                "web"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "label": {
+              "title": "Label",
+              "type": "string"
+            },
+            "ref": {
+              "title": "Ref",
+              "type": "string"
+            },
+            "url": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Url"
+            }
+          },
+          "required": [
+            "kind",
+            "ref",
+            "label",
+            "as_of"
+          ],
+          "title": "SourceRef",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "refunds": {
+          "items": {
+            "$ref": "#/$defs/Refund"
+          },
+          "title": "Refunds",
+          "type": "array"
+        }
+      },
+      "required": [
+        "refunds"
+      ],
+      "title": "Refunds",
+      "type": "object"
+    },
+    "requires_consent": false,
+    "side_effect": "read",
+    "source_kind": "booking_system",
+    "version": 1
+  },
+  {
+    "allowed_roles": [
+      "admin",
+      "agency_user",
+      "escalation_manager",
+      "ops_agent",
+      "ops_lead",
+      "supplier",
+      "system"
+    ],
+    "approval_policy": "never",
+    "description": "Check a flight on its departure date.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "carrier": {
+          "title": "Carrier",
+          "type": "string"
+        },
+        "date": {
+          "format": "date",
+          "title": "Date",
+          "type": "string"
+        },
+        "number": {
+          "title": "Number",
+          "type": "string"
+        }
+      },
+      "required": [
+        "carrier",
+        "number",
+        "date"
+      ],
+      "title": "FlightQuery",
+      "type": "object"
+    },
+    "model_visible": true,
+    "name": "travel.get_flight_status",
+    "output_schema": {
+      "$defs": {
+        "SourceRef": {
+          "properties": {
+            "as_of": {
+              "title": "As Of",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "opsdesk_ledger",
+                "booking_system",
+                "supplier_system",
+                "flight_status",
+                "official_advisory",
+                "policy_kb",
+                "case_history",
+                "uploaded_document",
+                "agency_statement",
+                "web"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "label": {
+              "title": "Label",
+              "type": "string"
+            },
+            "ref": {
+              "title": "Ref",
+              "type": "string"
+            },
+            "url": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Url"
+            }
+          },
+          "required": [
+            "kind",
+            "ref",
+            "label",
+            "as_of"
+          ],
+          "title": "SourceRef",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "carrier": {
+          "title": "Carrier",
+          "type": "string"
+        },
+        "date": {
+          "format": "date",
+          "title": "Date",
+          "type": "string"
+        },
+        "number": {
+          "title": "Number",
+          "type": "string"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        },
+        "rebooking_options": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Rebooking Options",
+          "type": "array"
+        },
+        "source": {
+          "$ref": "#/$defs/SourceRef"
+        },
+        "status": {
+          "enum": [
+            "scheduled",
+            "delayed",
+            "cancelled",
+            "diverted",
+            "departed",
+            "arrived"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "updated_at": {
+          "title": "Updated At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "carrier",
+        "number",
+        "date",
+        "status",
+        "rebooking_options",
+        "updated_at",
+        "source"
+      ],
+      "title": "FlightStatus",
+      "type": "object"
+    },
+    "requires_consent": false,
+    "side_effect": "read",
+    "source_kind": "flight_status",
+    "version": 1
+  },
+  {
+    "allowed_roles": [
+      "admin",
+      "agency_user",
+      "escalation_manager",
+      "ops_agent",
+      "ops_lead",
+      "supplier",
+      "system"
+    ],
+    "approval_policy": "never",
+    "description": "Find advisories for an airport or region.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "airport": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Airport"
+        },
+        "from": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "From"
+        },
+        "region": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Region"
+        },
+        "to": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "To"
+        }
+      },
+      "title": "AdvisoryQuery",
+      "type": "object"
+    },
+    "model_visible": true,
+    "name": "travel.get_advisories",
+    "output_schema": {
+      "$defs": {
+        "Advisory": {
+          "properties": {
+            "airports": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Airports",
+              "type": "array"
+            },
+            "id": {
+              "title": "Id",
+              "type": "string"
+            },
+            "issuer": {
+              "title": "Issuer",
+              "type": "string"
+            },
+            "region": {
+              "enum": [
+                "india",
+                "middle_east",
+                "southeast_asia",
+                "europe",
+                "global"
+              ],
+              "title": "Region",
+              "type": "string"
+            },
+            "severity": {
+              "enum": [
+                "info",
+                "warning",
+                "critical"
+              ],
+              "title": "Severity",
+              "type": "string"
+            },
+            "source": {
+              "$ref": "#/$defs/SourceRef"
+            },
+            "summary": {
+              "title": "Summary",
+              "type": "string"
+            },
+            "title": {
+              "title": "Title",
+              "type": "string"
+            },
+            "valid_from": {
+              "title": "Valid From",
+              "type": "string"
+            },
+            "valid_to": {
+              "title": "Valid To",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "region",
+            "airports",
+            "severity",
+            "title",
+            "summary",
+            "valid_from",
+            "valid_to",
+            "issuer",
+            "source"
+          ],
+          "title": "Advisory",
+          "type": "object"
+        },
+        "SourceRef": {
+          "properties": {
+            "as_of": {
+              "title": "As Of",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "opsdesk_ledger",
+                "booking_system",
+                "supplier_system",
+                "flight_status",
+                "official_advisory",
+                "policy_kb",
+                "case_history",
+                "uploaded_document",
+                "agency_statement",
+                "web"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "label": {
+              "title": "Label",
+              "type": "string"
+            },
+            "ref": {
+              "title": "Ref",
+              "type": "string"
+            },
+            "url": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Url"
+            }
+          },
+          "required": [
+            "kind",
+            "ref",
+            "label",
+            "as_of"
+          ],
+          "title": "SourceRef",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "advisories": {
+          "items": {
+            "$ref": "#/$defs/Advisory"
+          },
+          "title": "Advisories",
+          "type": "array"
+        }
+      },
+      "required": [
+        "advisories"
+      ],
+      "title": "Advisories",
+      "type": "object"
+    },
+    "requires_consent": false,
+    "side_effect": "read",
+    "source_kind": "official_advisory",
+    "version": 1
+  },
+  {
+    "allowed_roles": [
+      "admin",
+      "agency_user",
+      "escalation_manager",
+      "ops_agent",
+      "ops_lead",
+      "system"
+    ],
+    "approval_policy": "never",
+    "description": "Check availability for a different stay.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "booking_ref": {
+          "minLength": 1,
+          "title": "Booking Ref",
+          "type": "string"
+        },
+        "check_in": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Check In"
+        },
+        "kind": {
+          "default": "date_change",
+          "enum": [
+            "date_change",
+            "alternative_hotel"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "nights": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Nights"
+        }
+      },
+      "required": [
+        "booking_ref"
+      ],
+      "title": "OptionsQuery",
+      "type": "object"
+    },
+    "model_visible": true,
+    "name": "travel.find_alternatives",
+    "output_schema": {
+      "$defs": {
+        "Alternative": {
+          "properties": {
+            "available": {
+              "title": "Available",
+              "type": "boolean"
+            },
+            "booking_ref": {
+              "title": "Booking Ref",
+              "type": "string"
+            },
+            "description": {
+              "title": "Description",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "date_change",
+                "alternative_hotel"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "price_difference": {
+              "$ref": "#/$defs/Money"
+            },
+            "source": {
+              "$ref": "#/$defs/SourceRef"
+            },
+            "valid_until": {
+              "title": "Valid Until",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "booking_ref",
+            "description",
+            "price_difference",
+            "available",
+            "valid_until",
+            "source"
+          ],
+          "title": "Alternative",
+          "type": "object"
+        },
+        "Money": {
+          "properties": {
+            "amount_minor": {
+              "title": "Amount Minor",
+              "type": "integer"
+            },
+            "currency": {
+              "const": "INR",
+              "default": "INR",
+              "title": "Currency",
+              "type": "string"
+            }
+          },
+          "required": [
+            "amount_minor"
+          ],
+          "title": "Money",
+          "type": "object"
+        },
+        "SourceRef": {
+          "properties": {
+            "as_of": {
+              "title": "As Of",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "opsdesk_ledger",
+                "booking_system",
+                "supplier_system",
+                "flight_status",
+                "official_advisory",
+                "policy_kb",
+                "case_history",
+                "uploaded_document",
+                "agency_statement",
+                "web"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "label": {
+              "title": "Label",
+              "type": "string"
+            },
+            "ref": {
+              "title": "Ref",
+              "type": "string"
+            },
+            "url": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Url"
+            }
+          },
+          "required": [
+            "kind",
+            "ref",
+            "label",
+            "as_of"
+          ],
+          "title": "SourceRef",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "alternatives": {
+          "items": {
+            "$ref": "#/$defs/Alternative"
+          },
+          "title": "Alternatives",
+          "type": "array"
+        }
+      },
+      "required": [
+        "alternatives"
+      ],
+      "title": "Options",
+      "type": "object"
+    },
+    "requires_consent": false,
+    "side_effect": "read",
+    "source_kind": "booking_system",
+    "version": 1
+  }
+]

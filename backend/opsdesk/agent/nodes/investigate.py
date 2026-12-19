@@ -6,7 +6,7 @@ import asyncio
 from collections import OrderedDict
 from typing import Any
 
-from opsdesk.agent import handoff_composer, investigators, persistence
+from opsdesk.agent import adapters, handoff_composer, investigators, persistence
 from opsdesk.agent.casefile import CaseFile, IssueContext, PlanStep
 from opsdesk.agent.events import FindingAddedEvent, StageChangedData, StageChangedEvent, StepCompletedEvent
 from opsdesk.agent.investigators import (
@@ -22,15 +22,8 @@ from opsdesk.agent.investigators import (
 from opsdesk.agent.nodes import NodeHooks, deterministic_id
 from opsdesk.agent.schemas import AgentStep
 from opsdesk.agent.standins import (
-    AdvisoriesOutput,
-    BookingSnapshot,
-    CancellationPolicyOutput,
-    FlightStatusSnapshot,
     KbSearchOutput,
     PolicyRuleSnapshot,
-    ReconfirmBookingOutput,
-    RefundsOutput,
-    SideConversationsOutput,
     tools_for_runtime,
 )
 from opsdesk.core.time import now
@@ -40,34 +33,58 @@ def _apply_data_to_state(state: CaseFile, step: PlanStep, data: Any) -> None:
     """Fold a read-only tool result into structured CaseFile caches."""
     issue_id = step.issue_id
     booking_ref = state.booking_ref_by_issue.get(issue_id, "")
+    booking = state.bookings.get(booking_ref)
 
-    if isinstance(data, CancellationPolicyOutput):
-        state.policies[data.booking_ref] = data
-    elif isinstance(data, RefundsOutput):
+    policy = adapters.to_policy_output(data, booking_ref=booking_ref, booking=booking)
+    if policy is not None:
+        state.policies[policy.booking_ref] = policy
+        return
+
+    refunds = adapters.to_refunds_list(data)
+    if refunds is not None:
         state.refund_results[issue_id] = {
             "booking_ref": booking_ref,
-            "refunds": [r.model_dump(mode="json") for r in data.refunds],
+            "refunds": refunds,
         }
-    elif isinstance(data, PolicyRuleSnapshot):
+        return
+
+    if isinstance(data, PolicyRuleSnapshot):
         state.policy_rules[data.code] = data.value
-    elif isinstance(data, SideConversationsOutput):
-        convs = [c.model_dump(mode="json") for c in data.conversations]
+        return
+
+    convs = adapters.to_side_conversations_list(data)
+    if convs is not None:
         ctx = state.context.setdefault(issue_id, IssueContext())
         ctx.side_conversations = convs
-    elif isinstance(data, ReconfirmBookingOutput):
-        state.reconfirm_results[issue_id] = data.model_dump(mode="json")
-    elif isinstance(data, BookingSnapshot):
-        state.bookings[data.ref] = data
-    elif isinstance(data, FlightStatusSnapshot):
-        flight_key = f"{data.carrier.upper()} {data.number}"
-        state.flight_statuses[flight_key] = data.model_dump(mode="json")
-    elif isinstance(data, AdvisoriesOutput):
+        return
+
+    reconf = adapters.to_reconfirm_dict(data, booking_ref=booking_ref, booking=booking)
+    if reconf is not None:
+        state.reconfirm_results[issue_id] = reconf
+        return
+
+    snap = adapters.to_booking_snapshot(data)
+    if snap is not None:
+        state.bookings[snap.ref] = snap
+        return
+
+    flight = adapters.to_flight_dict(data)
+    if flight is not None:
+        flight_key = f"{str(flight.get('carrier', '')).upper()} {flight.get('number', '')}"
+        state.flight_statuses[flight_key] = flight
+        return
+
+    advisories = adapters.to_advisories_list(data)
+    if advisories is not None:
         existing_ids = {a.get("id") for a in state.advisories}
-        for adv in data.advisories:
-            if adv.id not in existing_ids:
-                state.advisories.append(adv.model_dump(mode="json"))
-                existing_ids.add(adv.id)
-    elif isinstance(data, KbSearchOutput):
+        for adv in advisories:
+            adv_id = adv.get("id")
+            if adv_id not in existing_ids:
+                state.advisories.append(adv)
+                existing_ids.add(adv_id)
+        return
+
+    if isinstance(data, KbSearchOutput):
         state.kb_hits[issue_id] = [h.model_dump(mode="json") for h in data.hits]
 
 
@@ -202,6 +219,7 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
                 run_id=state.run_id,
                 session_id=state.session_id,
                 tools=tools,
+                booking=state.bookings.get(state.booking_ref_by_issue.get(issue_id, "")),
                 prior_calls=calls_used_by_specialist.get((issue_id, inv_name), 0),
                 cap_already_reported=(issue_id, inv_name) in cap_reported_by_specialist,
                 max_calls=investigators.MAX_TOOL_CALLS_PER_INVESTIGATOR,

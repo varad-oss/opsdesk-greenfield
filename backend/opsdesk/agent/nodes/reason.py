@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from opsdesk.agent import handoff_composer, persistence, reasoner, registry
+from opsdesk.agent import adapters, handoff_composer, persistence, reasoner, registry
 from opsdesk.agent.casefile import CaseFile
 from opsdesk.agent.events import (
     OperationUpdatedEvent,
@@ -20,8 +20,8 @@ from opsdesk.agent.schemas import CaseIssue
 from opsdesk.agent.standins import (
     FindAlternativesOutput,
     PolicyRuleSnapshot,
-    QuoteOperationOutput,
     tools_for_runtime,
+    using_standin_tools,
 )
 from opsdesk.core.tenancy import Principal
 from opsdesk.core.tools import ToolSpec
@@ -72,9 +72,11 @@ async def _fetch_alternatives(
 ) -> FindAlternativesOutput | None:
     if "travel.find_alternatives" not in tools:
         return None
+    spec = tools["travel.find_alternatives"]
     params: dict[str, object] = {"booking_ref": booking_ref}
     if target_check_in:
-        params["target_check_in"] = target_check_in
+        date_field = "check_in" if "check_in" in spec.input_model.model_fields else "target_check_in"
+        params[date_field] = target_check_in
     step_suffix = f"r{state.requote_round}" if state.requote_round > 0 else "r0"
     call = await registry.execute(
         "travel.find_alternatives",
@@ -90,8 +92,12 @@ async def _fetch_alternatives(
     state.step_counter += 1
     await persistence.upsert_step(principal, call.step)
     hooks.emit(state.session_id, StepCompletedEvent(data=call.step))
-    if call.result.ok and isinstance(call.result.data, FindAlternativesOutput):
-        return call.result.data
+    if call.result.ok and call.result.data is not None:
+        return adapters.to_alternatives_output(
+            call.result.data,
+            booking_ref=booking_ref,
+            booking=state.bookings.get(booking_ref),
+        )
     return None
 
 
@@ -218,12 +224,15 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
                 "session_id": state.session_id,
             }
             if state.waiver_outcome == "approved" and state.pending_waiver_ref:
-                quote_args["params"] = {
-                    "waiver_applied": state.pending_waiver_ref,
-                    "conditions_text": (
-                        state.waiver_conditions_text or f"Supplier waiver {state.pending_waiver_ref} approved"
-                    ),
-                }
+                if using_standin_tools():
+                    quote_args["params"] = {
+                        "waiver_applied": state.pending_waiver_ref,
+                        "conditions_text": (
+                            state.waiver_conditions_text or f"Supplier waiver {state.pending_waiver_ref} approved"
+                        ),
+                    }
+                elif state.pending_waiver_id:
+                    quote_args["params"] = {"waiver_id": state.pending_waiver_id}
             call = await registry.execute(
                 "transactions.quote_operation",
                 quote_args,
@@ -239,15 +248,14 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
             await persistence.upsert_step(principal, call.step)
             hooks.emit(state.session_id, StepCompletedEvent(data=call.step))
 
-            if not call.result.ok or not isinstance(call.result.data, QuoteOperationOutput):
+            quoted = adapters.to_quote_output(call.result.data) if call.result.ok else None
+            if quoted is None:
                 err_code = call.result.error.code if call.result.error else "error"
                 if await _handle_quote_failure(
                     state, hooks, issue=issue, ref=ref, err_code=err_code, action_label="cancellation"
                 ):
                     return state
                 continue
-
-            quoted = call.result.data
             quote = quoted.quote
             op = quoted.operation
             state.operations = [existing for existing in state.operations if existing.id != op.id] + [op]
@@ -331,14 +339,17 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
             quote_params: dict[str, object] = {}
             if alternatives is not None and alternatives.date_change is not None and alternatives.date_change.available:
                 dc = alternatives.date_change
-                quote_params["new_check_in"] = dc.new_check_in
-                quote_params["new_check_out"] = dc.new_check_out
-                quote_params["price_difference_minor"] = dc.price_difference.amount_minor
-                quote_params["conditions_text"] = (
-                    f"New check-in {dc.new_check_in} to {dc.new_check_out} ({dc.nights} nights)"
-                )
+                if using_standin_tools():
+                    quote_params["new_check_in"] = dc.new_check_in
+                    quote_params["new_check_out"] = dc.new_check_out
+                    quote_params["price_difference_minor"] = dc.price_difference.amount_minor
+                    quote_params["conditions_text"] = (
+                        f"New check-in {dc.new_check_in} to {dc.new_check_out} ({dc.nights} nights)"
+                    )
+                else:
+                    quote_params["check_in"] = dc.new_check_in
             elif target_date:
-                quote_params["new_check_in"] = target_date
+                quote_params["new_check_in" if using_standin_tools() else "check_in"] = target_date
 
             step_id = (
                 deterministic_id("stp", state.run_id, "reason", issue.id)
@@ -365,15 +376,14 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
             await persistence.upsert_step(principal, call.step)
             hooks.emit(state.session_id, StepCompletedEvent(data=call.step))
 
-            if not call.result.ok or not isinstance(call.result.data, QuoteOperationOutput):
+            quoted = adapters.to_quote_output(call.result.data) if call.result.ok else None
+            if quoted is None:
                 err_code = call.result.error.code if call.result.error else "error"
                 if await _handle_quote_failure(
                     state, hooks, issue=issue, ref=ref, err_code=err_code, action_label="date change"
                 ):
                     return state
                 continue
-
-            quoted = call.result.data
             quote = quoted.quote
             op = quoted.operation
             state.operations = [existing for existing in state.operations if existing.id != op.id] + [op]

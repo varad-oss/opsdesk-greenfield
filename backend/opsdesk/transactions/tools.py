@@ -8,6 +8,7 @@ from collections.abc import Awaitable, Callable
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
+from opsdesk.agent import public as agent_public
 from opsdesk.cases import public as cases
 from opsdesk.core.errors import ProblemError
 from opsdesk.core.tenancy import STAFF_ROLES, Role
@@ -212,5 +213,15 @@ def ledger_tools(resolve: ConsentResolver) -> list[ToolSpec]:
     ]
 
 
-# Register all five together once agent.public supplies its resolver and consumes the shared DTOs.
-TOOLS: list[ToolSpec] = []
+async def _resolve_consent(ctx: ToolContext, data: RecordInput) -> ConsentInput:
+    proof = await agent_public.resolve_consent(
+        ctx,
+        operation_id=data.operation_id,
+        consent_request_id=data.consent_request_id,
+        quote_hash=data.quote_hash,
+        decision=data.decision,
+    )
+    return ConsentInput.model_validate(proof)
+
+
+TOOLS: list[ToolSpec] = ledger_tools(_resolve_consent)

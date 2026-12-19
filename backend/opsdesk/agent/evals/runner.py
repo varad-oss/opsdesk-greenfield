@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field, ValidationError
 from opsdesk.agent.evals.scenario import Scenario, World
 from opsdesk.agent.events import STREAM, AgentStreamEvent
 from opsdesk.agent.schemas import AssistSessionView, RunDetail
+from opsdesk.agent.standins import use_standin_tools
 from opsdesk.core.tenancy import Principal
 from opsdesk.core.testing import DEMO_PRINCIPALS, auth_headers
 
@@ -187,6 +188,18 @@ async def play(
     Never raises on agent HTTP errors, validation errors, or timeouts; all failures
     are captured in Recording.errors so the harness reports them honestly.
     """
+    with use_standin_tools(True):
+        return await _play_impl(scenario, client, attempt=attempt, world=world, timeout_s=timeout_s)
+
+
+async def _play_impl(
+    scenario: Scenario,
+    client: httpx.AsyncClient,
+    *,
+    attempt: int = 1,
+    world: WorldApplier | None = None,
+    timeout_s: float = 60.0,
+) -> Recording:
     applier: WorldApplier = world if world is not None else NoWorld()
     warnings: list[str] = []
     errors: list[str] = []

@@ -19,21 +19,14 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
-from opsdesk.agent import registry
+from opsdesk.agent import adapters, registry
 from opsdesk.agent.casefile import CaseFile, PlanStep
 from opsdesk.agent.nodes import deterministic_id, format_inr
 from opsdesk.agent.schemas import AgentStep, Finding
 from opsdesk.agent.standins import (
-    AdvisoriesOutput,
     BookingSnapshot,
-    CancellationPolicyOutput,
-    FlightStatusSnapshot,
     KbSearchOutput,
-    PaymentsOutput,
     PolicyRuleSnapshot,
-    ReconfirmBookingOutput,
-    RefundsOutput,
-    SideConversationsOutput,
 )
 from opsdesk.core.money import Money
 from opsdesk.core.tenancy import Principal
@@ -222,9 +215,8 @@ def synthesize_travel_condition_steps(state: CaseFile) -> list[PlanStep]:
         flights = _extract_flights(issue.entities.flights, free_texts)
         texts: list[str] = [*issue.entities.flights, *free_texts]
         for carrier, number in flights:
-            args: dict[str, Any] = {"carrier": carrier, "number": number}
-            if booking is not None:
-                args["date"] = booking.check_in.date().isoformat()
+            flight_date = booking.check_in.date().isoformat() if booking is not None else now().date().isoformat()
+            args: dict[str, Any] = {"carrier": carrier, "number": number, "date": flight_date}
             step_key = f"flight_status_{carrier.lower()}_{number}"
             step_id = deterministic_id("pst", state.run_id, issue.id, step_key)
             dedup_key = (issue.id, "travel.get_flight_status", tuple(sorted(args.items())))
@@ -305,18 +297,20 @@ def build_finding_from_step(
     data: Any,
     sources: list[SourceRef],
     as_of: UtcDatetime,
+    booking: BookingSnapshot | None = None,
 ) -> Finding | None:
     """Turn a read-only tool output into a sourced Finding with exact Contract §11.3 authority_rank."""
     issue_id = step.issue_id
 
-    if isinstance(data, CancellationPolicyOutput):
+    policy = adapters.to_policy_output(data, booking_ref=booking_ref, booking=booking)
+    if policy is not None:
         source = (
             sources[0]
             if sources
             else SourceRef(
                 kind="booking_system",
-                ref=data.booking_ref,
-                label=f"Cancellation policy for {data.booking_ref}",
+                ref=policy.booking_ref,
+                label=f"Cancellation policy for {policy.booking_ref}",
                 as_of=as_of,
             )
         )
@@ -324,30 +318,30 @@ def build_finding_from_step(
             id=deterministic_id("fnd", run_id, issue_id, step.step_key),
             issue_id=issue_id,
             claim=(
-                f"Booking {data.booking_ref} is in the '{data.current_tier.label}' cancellation tier "
-                f"(charge {format_inr(data.current_tier.charge)})."
+                f"Booking {policy.booking_ref} is in the '{policy.current_tier.label}' cancellation tier "
+                f"(charge {format_inr(policy.current_tier.charge)})."
             ),
             data={
-                "booking_ref": data.booking_ref,
-                "policy_version": data.policy_version,
-                "current_tier": data.current_tier.label,
-                "charge": data.current_tier.charge.model_dump(),
-                "hours_until_check_in": data.hours_until_check_in,
-                "lcd": data.lcd.isoformat(),
+                "booking_ref": policy.booking_ref,
+                "policy_version": policy.policy_version,
+                "current_tier": policy.current_tier.label,
+                "charge": policy.current_tier.charge.model_dump(),
+                "hours_until_check_in": policy.hours_until_check_in,
+                "lcd": policy.lcd.isoformat(),
             },
             source=source,
             authority_rank=authority_rank(source.kind),
             confidence=1.0,
         )
 
-    if isinstance(data, PaymentsOutput):
-        payments = data.payments
+    payments = adapters.to_payments_list(data)
+    if payments is not None:
         source = (
             sources[0]
             if sources
             else SourceRef(kind="booking_system", ref=booking_ref, label=f"Payments for {booking_ref}", as_of=as_of)
         )
-        total_minor = sum(p.amount.amount_minor for p in payments)
+        total_minor = sum(int((p.get("amount") or {}).get("amount_minor", 0)) for p in payments)
         return Finding(
             id=deterministic_id("fnd", run_id, issue_id, step.step_key),
             issue_id=issue_id,
@@ -355,14 +349,14 @@ def build_finding_from_step(
                 f"Booking {booking_ref} has {len(payments)} payment record(s) "
                 f"totalling {format_inr(Money(amount_minor=total_minor))}."
             ),
-            data={"booking_ref": booking_ref, "payments": [p.model_dump(mode="json") for p in payments]},
+            data={"booking_ref": booking_ref, "payments": payments},
             source=source,
             authority_rank=authority_rank(source.kind),
             confidence=1.0,
         )
 
-    if isinstance(data, RefundsOutput):
-        refunds = data.refunds
+    refunds = adapters.to_refunds_list(data)
+    if refunds is not None:
         source = (
             sources[0]
             if sources
@@ -370,9 +364,11 @@ def build_finding_from_step(
         )
         if refunds:
             rf = refunds[0]
+            rf_amt = rf.get("amount")
+            amt_money = Money.model_validate(rf_amt) if isinstance(rf_amt, dict) else Money.zero()
             claim = (
-                f"Refund {rf.ref} for {rf.booking_ref} ({format_inr(rf.amount)}) is {rf.status} "
-                f"({rf.age_days} days since initiation)."
+                f"Refund {rf.get('ref', '')} for {rf.get('booking_ref', booking_ref)} ({format_inr(amt_money)}) "
+                f"is {rf.get('status', 'processing')} ({rf.get('age_days', 0)} days since initiation)."
             )
         else:
             claim = f"No refund record found for booking {booking_ref}."
@@ -380,7 +376,7 @@ def build_finding_from_step(
             id=deterministic_id("fnd", run_id, issue_id, step.step_key),
             issue_id=issue_id,
             claim=claim,
-            data={"booking_ref": booking_ref, "refunds": [r.model_dump(mode="json") for r in refunds]},
+            data={"booking_ref": booking_ref, "refunds": refunds},
             source=source,
             authority_rank=authority_rank(source.kind),
             confidence=1.0,
@@ -402,8 +398,8 @@ def build_finding_from_step(
             confidence=1.0,
         )
 
-    if isinstance(data, SideConversationsOutput):
-        convs = [c.model_dump(mode="json") for c in data.conversations]
+    convs = adapters.to_side_conversations_list(data)
+    if convs is not None:
         source = (
             sources[0]
             if sources
@@ -414,80 +410,97 @@ def build_finding_from_step(
                 as_of=as_of,
             )
         )
+        safe_convs = [
+            {
+                "status": c.get("status"),
+                "hours_since_supplier_reply": c.get("hours_since_supplier_reply"),
+            }
+            for c in convs
+        ]
         return Finding(
             id=deterministic_id("fnd", run_id, issue_id, step.step_key),
             issue_id=issue_id,
             claim=f"Found {len(convs)} supplier side conversation(s) for {booking_ref}.",
-            data={"booking_ref": booking_ref, "conversations": convs},
+            data={"booking_ref": booking_ref, "count": len(convs), "conversations": safe_convs},
             source=source,
             authority_rank=authority_rank(source.kind),
             confidence=1.0,
         )
 
-    if isinstance(data, ReconfirmBookingOutput):
+    reconf = adapters.to_reconfirm_dict(data, booking_ref=booking_ref, booking=booking)
+    if reconf is not None:
+        conf_no = reconf.get("hotel_confirmation_no")
+        bref = str(reconf.get("booking_ref") or booking_ref)
         source = (
             sources[0]
             if sources
             else SourceRef(
                 kind="supplier_system",
-                ref=data.hotel_confirmation_no or data.booking_ref,
-                label=f"Reconfirmation for {data.booking_ref}",
+                ref=str(conf_no or bref),
+                label=f"Reconfirmation for {bref}",
                 as_of=as_of,
             )
         )
-        conf_note = f" (hotel confirmation {data.hotel_confirmation_no})" if data.hotel_confirmation_no else ""
+        conf_note = f" (hotel confirmation {conf_no})" if conf_no else ""
         return Finding(
             id=deterministic_id("fnd", run_id, issue_id, step.step_key),
             issue_id=issue_id,
-            claim=f"Booking {data.booking_ref} at {data.hotel} is {data.status}{conf_note}.",
-            data=data.model_dump(mode="json"),
+            claim=f"Booking {bref} at {reconf.get('hotel', '')} is {reconf.get('status', 'pending')}{conf_note}.",
+            data=reconf,
             source=source,
             authority_rank=authority_rank(source.kind),
             confidence=1.0,
         )
 
-    if isinstance(data, BookingSnapshot):
+    snap = adapters.to_booking_snapshot(data)
+    if snap is not None:
         source = (
             sources[0]
             if sources
-            else SourceRef(kind="booking_system", ref=data.ref, label=f"Booking {data.ref}", as_of=as_of)
+            else SourceRef(kind="booking_system", ref=snap.ref, label=f"Booking {snap.ref}", as_of=as_of)
         )
         return Finding(
             id=deterministic_id("fnd", run_id, issue_id, step.step_key),
             issue_id=issue_id,
-            claim=f"Booking {data.ref} ({data.hotel}, {data.city}) status is {data.status}.",
-            data={"booking_ref": data.ref, "hotel": data.hotel, "city": data.city, "status": data.status},
+            claim=f"Booking {snap.ref} ({snap.hotel}, {snap.city}) status is {snap.status}.",
+            data={"booking_ref": snap.ref, "hotel": snap.hotel, "city": snap.city, "status": snap.status},
             source=source,
             authority_rank=authority_rank(source.kind),
             confidence=1.0,
         )
 
-    if isinstance(data, FlightStatusSnapshot):
-        flight_code = f"{data.carrier} {data.number}"
+    flight = adapters.to_flight_dict(data)
+    if flight is not None:
+        carrier = str(flight.get("carrier", "")).upper()
+        number = str(flight.get("number", ""))
+        fdate = str(flight.get("date", ""))
+        fstatus = str(flight.get("status", ""))
+        flight_code = f"{carrier} {number}"
         source = (
             sources[0]
             if sources
             else SourceRef(
                 kind="flight_status",
-                ref=f"{data.carrier}{data.number}:{data.date}",
-                label=f"Flight {flight_code} status ({data.status})",
+                ref=f"{carrier}{number}:{fdate}",
+                label=f"Flight {flight_code} status ({fstatus})",
                 as_of=as_of,
             )
         )
-        reason_note = f" due to {data.reason}" if data.reason else ""
-        rebook_note = f"; rebooking options: {', '.join(data.rebooking_options)}" if data.rebooking_options else ""
+        reason_note = f" due to {flight['reason']}" if flight.get("reason") else ""
+        rebook_opts = flight.get("rebooking_options") or []
+        rebook_note = f"; rebooking options: {', '.join(str(o) for o in rebook_opts)}" if rebook_opts else ""
         return Finding(
             id=deterministic_id("fnd", run_id, issue_id, step.step_key),
             issue_id=issue_id,
-            claim=f"Flight {flight_code} on {data.date} is {data.status}{reason_note}{rebook_note}.",
-            data=data.model_dump(mode="json"),
+            claim=f"Flight {flight_code} on {fdate} is {fstatus}{reason_note}{rebook_note}.",
+            data=flight,
             source=source,
             authority_rank=authority_rank(source.kind),
             confidence=1.0,
         )
 
-    if isinstance(data, AdvisoriesOutput):
-        advisories = data.advisories
+    advisories = adapters.to_advisories_list(data)
+    if advisories is not None:
         if not advisories:
             return None
         adv = advisories[0]
@@ -496,17 +509,21 @@ def build_finding_from_step(
             if sources
             else SourceRef(
                 kind="official_advisory",
-                ref=adv.id,
-                label=f"Advisory {adv.id} ({adv.severity})",
+                ref=str(adv.get("id", "")),
+                label=f"Advisory {adv.get('id', '')} ({adv.get('severity', '')})",
                 as_of=as_of,
             )
         )
         extra = f" (+{len(advisories) - 1} more)" if len(advisories) > 1 else ""
+        issuer = adv.get("issuer") or adv.get("region") or "official"
         return Finding(
             id=deterministic_id("fnd", run_id, issue_id, step.step_key),
             issue_id=issue_id,
-            claim=f"Official advisory ({adv.severity}, {adv.issuer}): {adv.title} — {adv.summary}{extra}",
-            data={"advisories": [a.model_dump(mode="json") for a in advisories]},
+            claim=(
+                f"Official advisory ({adv.get('severity', '')}, {issuer}): "
+                f"{adv.get('title', '')} — {adv.get('summary', '')}{extra}"
+            ),
+            data={"advisories": advisories},
             source=source,
             authority_rank=authority_rank(source.kind),
             confidence=1.0,
@@ -563,6 +580,7 @@ async def run_investigator(
     run_id: str,
     session_id: str,
     tools: Mapping[str, ToolSpec],
+    booking: BookingSnapshot | None = None,
     prior_calls: int = 0,
     cap_already_reported: bool = False,
     max_calls: int | None = None,
@@ -658,10 +676,11 @@ async def run_investigator(
                 continue
 
             result.calls_used += 1
+            call_principal = adapters.supply_principal(principal) if step.tool.startswith("supply.") else principal
             call = await registry.execute(
                 step.tool,
                 step.args,
-                principal=principal,
+                principal=call_principal,
                 stage="investigate",
                 run_id=run_id,
                 step_id=deterministic_id("stp", run_id, "investigate", step.id),
@@ -677,6 +696,7 @@ async def run_investigator(
                     data=call.result.data,
                     sources=call.result.sources,
                     as_of=call.result.as_of,
+                    booking=booking,
                 )
                 result.outcomes.append(
                     StepOutcome(

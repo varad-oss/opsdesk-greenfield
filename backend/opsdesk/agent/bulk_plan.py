@@ -18,7 +18,7 @@ from typing import Any, Literal
 from pydantic import ValidationError
 from sqlalchemy import text
 
-from opsdesk.agent import nlu, persistence, registry
+from opsdesk.agent import adapters, nlu, persistence, registry
 from opsdesk.agent.schemas import (
     AgentRun,
     AgentStep,
@@ -423,6 +423,7 @@ async def _plan_booking_item(
     if booking_data_raw is None:
         return None, steps
 
+    booking_snap = adapters.to_booking_snapshot(booking_data_raw)
     booking = _as_dict(booking_data_raw)
     if str(booking.get("status") or "").lower() == "cancelled":
         return None, steps
@@ -468,7 +469,7 @@ async def _plan_booking_item(
                     {
                         "operation_type": "cancel_booking",
                         "booking_ref": booking_ref,
-                        "params": {"disruption_id": info.disruption_id},
+                        "params": {},
                     },
                     principal=principal,
                     stage="reason",
@@ -513,13 +514,17 @@ async def _plan_booking_item(
             if data is None:
                 continue
             if key == "policy":
-                policy_dict = _as_dict(data)
+                adapted_pol = adapters.to_policy_output(data, booking_ref=booking_ref, booking=booking_snap)
+                policy_dict = adapted_pol.model_dump(mode="json") if adapted_pol is not None else _as_dict(data)
             elif key == "alternatives":
-                alt_dict = _as_dict(data)
+                adapted_alt = adapters.to_alternatives_output(data, booking_ref=booking_ref, booking=booking_snap)
+                alt_dict = adapted_alt.model_dump(mode="json") if adapted_alt is not None else _as_dict(data)
             elif key == "quote":
-                quote_dict = _as_dict(data)
+                adapted_q = adapters.to_quote_output(data)
+                quote_dict = adapted_q.model_dump(mode="json") if adapted_q is not None else _as_dict(data)
             elif key == "flight":
-                flight_dict = _as_dict(data)
+                adapted_flt = adapters.to_flight_dict(data)
+                flight_dict = adapted_flt if adapted_flt is not None else _as_dict(data)
 
     policy_charge, tier_label, hours_until = _policy_charge_tier_hours(policy_dict)
     quote_id, quoted_charge = _extract_quote_id_and_charge(quote_dict)

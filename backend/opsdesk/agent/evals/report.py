@@ -71,7 +71,7 @@ def build_report(
 def write(
     report: EvalReport,
     out_path: Path | None = None,
-    directory: Path = REPORTS_DIR,
+    directory: Path | None = None,
 ) -> Path:
     """Write an EvalReport JSON file and update latest.json when writing to directory."""
     payload = report.model_dump_json(indent=2) + "\n"
@@ -80,21 +80,23 @@ def write(
         out_path.write_text(payload, encoding="utf-8")
         return out_path
 
-    directory.mkdir(parents=True, exist_ok=True)
-    target = directory / f"{report.summary.run_id}.json"
+    target_dir = directory if directory is not None else REPORTS_DIR
+    target_dir.mkdir(parents=True, exist_ok=True)
+    target = target_dir / f"{report.summary.run_id}.json"
     target.write_text(payload, encoding="utf-8")
-    (directory / "latest.json").write_text(payload, encoding="utf-8")
+    (target_dir / "latest.json").write_text(payload, encoding="utf-8")
     return target
 
 
-def latest(directory: Path = REPORTS_DIR) -> EvalReport | None:
+def latest(directory: Path | None = None) -> EvalReport | None:
     """Read the most recent EvalReport from directory, or None if none exist."""
-    latest_file = directory / "latest.json"
+    target_dir = directory if directory is not None else REPORTS_DIR
+    latest_file = target_dir / "latest.json"
     if latest_file.is_file():
         return EvalReport.model_validate_json(latest_file.read_text(encoding="utf-8"))
-    if not directory.is_dir():
+    if not target_dir.is_dir():
         return None
-    candidates = sorted(directory.glob("evr_*.json"), reverse=True)
+    candidates = sorted(target_dir.glob("evr_*.json"), reverse=True)
     if not candidates:
         return None
     return EvalReport.model_validate_json(candidates[0].read_text(encoding="utf-8"))

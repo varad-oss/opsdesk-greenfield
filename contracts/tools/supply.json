@@ -666,5 +666,777 @@
     "side_effect": "communicate",
     "source_kind": "supplier_system",
     "version": 1
+  },
+  {
+    "allowed_roles": [
+      "admin",
+      "escalation_manager",
+      "ops_agent",
+      "ops_lead",
+      "system"
+    ],
+    "approval_policy": "never",
+    "description": "List linked supplier conversations.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "booking_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Booking Ref"
+        },
+        "ticket_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ticket Id"
+        }
+      },
+      "title": "ThreadQuery",
+      "type": "object"
+    },
+    "model_visible": true,
+    "name": "supply.list_side_conversations",
+    "output_schema": {
+      "$defs": {
+        "ActorRef": {
+          "properties": {
+            "display_name": {
+              "title": "Display Name",
+              "type": "string"
+            },
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Id"
+            },
+            "on_behalf_of": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "On Behalf Of"
+            },
+            "type": {
+              "enum": [
+                "user",
+                "ai_agent",
+                "system",
+                "supplier"
+              ],
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "display_name"
+          ],
+          "title": "ActorRef",
+          "type": "object"
+        },
+        "SideConversation": {
+          "additionalProperties": false,
+          "properties": {
+            "created_at": {
+              "title": "Created At",
+              "type": "string"
+            },
+            "created_by": {
+              "$ref": "#/$defs/ActorRef"
+            },
+            "id": {
+              "title": "Id",
+              "type": "string"
+            },
+            "last_message_at": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Last Message At"
+            },
+            "participants": {
+              "items": {
+                "$ref": "#/$defs/SideParticipant"
+              },
+              "title": "Participants",
+              "type": "array"
+            },
+            "status": {
+              "enum": [
+                "open",
+                "awaiting_reply",
+                "answered",
+                "closed"
+              ],
+              "title": "Status",
+              "type": "string"
+            },
+            "subject": {
+              "title": "Subject",
+              "type": "string"
+            },
+            "ticket_id": {
+              "title": "Ticket Id",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "ticket_id",
+            "subject",
+            "status",
+            "participants",
+            "created_by",
+            "created_at"
+          ],
+          "title": "SideConversation",
+          "type": "object"
+        },
+        "SideParticipant": {
+          "additionalProperties": false,
+          "properties": {
+            "added_at": {
+              "title": "Added At",
+              "type": "string"
+            },
+            "display_name": {
+              "maxLength": 240,
+              "minLength": 1,
+              "title": "Display Name",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "supplier",
+                "agency",
+                "tbo_team",
+                "email"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "ref": {
+              "maxLength": 240,
+              "minLength": 1,
+              "title": "Ref",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "ref",
+            "display_name",
+            "added_at"
+          ],
+          "title": "SideParticipant",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "conversations": {
+          "items": {
+            "$ref": "#/$defs/SideConversation"
+          },
+          "title": "Conversations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "conversations"
+      ],
+      "title": "Conversations",
+      "type": "object"
+    },
+    "requires_consent": false,
+    "side_effect": "read",
+    "source_kind": "supplier_system",
+    "version": 1
+  },
+  {
+    "allowed_roles": [
+      "admin",
+      "escalation_manager",
+      "ops_agent",
+      "ops_lead",
+      "system"
+    ],
+    "approval_policy": "never",
+    "description": "Request a hotel cancellation waiver.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "booking_ref": {
+          "maxLength": 240,
+          "minLength": 1,
+          "title": "Booking Ref",
+          "type": "string"
+        },
+        "evidence_document_ids": {
+          "items": {
+            "maxLength": 240,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 20,
+          "title": "Evidence Document Ids",
+          "type": "array"
+        },
+        "item_ids": {
+          "items": {
+            "maxLength": 240,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Item Ids",
+          "type": "array"
+        },
+        "reason_code": {
+          "enum": [
+            "force_majeure_airspace",
+            "flight_cancelled",
+            "medical",
+            "bereavement",
+            "other"
+          ],
+          "title": "Reason Code",
+          "type": "string"
+        },
+        "side_conversation_id": {
+          "anyOf": [
+            {
+              "maxLength": 240,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Side Conversation Id"
+        },
+        "ticket_id": {
+          "maxLength": 240,
+          "minLength": 1,
+          "title": "Ticket Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "booking_ref",
+        "reason_code",
+        "ticket_id"
+      ],
+      "title": "WaiverInput",
+      "type": "object"
+    },
+    "model_visible": false,
+    "name": "supply.request_waiver",
+    "output_schema": {
+      "$defs": {
+        "ActorRef": {
+          "properties": {
+            "display_name": {
+              "title": "Display Name",
+              "type": "string"
+            },
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Id"
+            },
+            "on_behalf_of": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "On Behalf Of"
+            },
+            "type": {
+              "enum": [
+                "user",
+                "ai_agent",
+                "system",
+                "supplier"
+              ],
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "display_name"
+          ],
+          "title": "ActorRef",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "booking_ref": {
+          "title": "Booking Ref",
+          "type": "string"
+        },
+        "conditions": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Conditions"
+        },
+        "decided_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Decided At"
+        },
+        "decided_by": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ActorRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "evidence_document_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Document Ids",
+          "type": "array"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "item_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Item Ids",
+          "type": "array"
+        },
+        "reason_code": {
+          "enum": [
+            "force_majeure_airspace",
+            "flight_cancelled",
+            "medical",
+            "bereavement",
+            "other"
+          ],
+          "title": "Reason Code",
+          "type": "string"
+        },
+        "side_conversation_id": {
+          "title": "Side Conversation Id",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "requested",
+            "approved",
+            "declined",
+            "info_requested"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "waiver_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Waiver Ref"
+        }
+      },
+      "required": [
+        "id",
+        "booking_ref",
+        "item_ids",
+        "reason_code",
+        "evidence_document_ids",
+        "side_conversation_id",
+        "state"
+      ],
+      "title": "WaiverRequest",
+      "type": "object"
+    },
+    "requires_consent": false,
+    "side_effect": "communicate",
+    "source_kind": "supplier_system",
+    "version": 1
+  },
+  {
+    "allowed_roles": [
+      "admin",
+      "escalation_manager",
+      "ops_agent",
+      "ops_lead",
+      "system"
+    ],
+    "approval_policy": "never",
+    "description": "Check the supplier decision.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "waiver_id": {
+          "title": "Waiver Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "waiver_id"
+      ],
+      "title": "ByWaiver",
+      "type": "object"
+    },
+    "model_visible": true,
+    "name": "supply.get_waiver",
+    "output_schema": {
+      "$defs": {
+        "ActorRef": {
+          "properties": {
+            "display_name": {
+              "title": "Display Name",
+              "type": "string"
+            },
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Id"
+            },
+            "on_behalf_of": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "On Behalf Of"
+            },
+            "type": {
+              "enum": [
+                "user",
+                "ai_agent",
+                "system",
+                "supplier"
+              ],
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "display_name"
+          ],
+          "title": "ActorRef",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "booking_ref": {
+          "title": "Booking Ref",
+          "type": "string"
+        },
+        "conditions": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Conditions"
+        },
+        "decided_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Decided At"
+        },
+        "decided_by": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ActorRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "evidence_document_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Document Ids",
+          "type": "array"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "item_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Item Ids",
+          "type": "array"
+        },
+        "reason_code": {
+          "enum": [
+            "force_majeure_airspace",
+            "flight_cancelled",
+            "medical",
+            "bereavement",
+            "other"
+          ],
+          "title": "Reason Code",
+          "type": "string"
+        },
+        "side_conversation_id": {
+          "title": "Side Conversation Id",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "requested",
+            "approved",
+            "declined",
+            "info_requested"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "waiver_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Waiver Ref"
+        }
+      },
+      "required": [
+        "id",
+        "booking_ref",
+        "item_ids",
+        "reason_code",
+        "evidence_document_ids",
+        "side_conversation_id",
+        "state"
+      ],
+      "title": "WaiverRequest",
+      "type": "object"
+    },
+    "requires_consent": false,
+    "side_effect": "read",
+    "source_kind": "supplier_system",
+    "version": 1
+  },
+  {
+    "allowed_roles": [
+      "admin",
+      "escalation_manager",
+      "ops_agent",
+      "ops_lead",
+      "system"
+    ],
+    "approval_policy": "never",
+    "description": "Check a hotel reservation.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "booking_ref": {
+          "title": "Booking Ref",
+          "type": "string"
+        }
+      },
+      "required": [
+        "booking_ref"
+      ],
+      "title": "ByBooking",
+      "type": "object"
+    },
+    "model_visible": true,
+    "name": "supply.reconfirm_booking",
+    "output_schema": {
+      "$defs": {
+        "SourceRef": {
+          "properties": {
+            "as_of": {
+              "title": "As Of",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "opsdesk_ledger",
+                "booking_system",
+                "supplier_system",
+                "flight_status",
+                "official_advisory",
+                "policy_kb",
+                "case_history",
+                "uploaded_document",
+                "agency_statement",
+                "web"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "label": {
+              "title": "Label",
+              "type": "string"
+            },
+            "ref": {
+              "title": "Ref",
+              "type": "string"
+            },
+            "url": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Url"
+            }
+          },
+          "required": [
+            "kind",
+            "ref",
+            "label",
+            "as_of"
+          ],
+          "title": "SourceRef",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "hotel_confirmation_no": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Hotel Confirmation No"
+        },
+        "source": {
+          "$ref": "#/$defs/SourceRef"
+        },
+        "status": {
+          "enum": [
+            "confirmed",
+            "unconfirmed"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "source"
+      ],
+      "title": "ReconfirmResult",
+      "type": "object"
+    },
+    "requires_consent": false,
+    "side_effect": "read",
+    "source_kind": "supplier_system",
+    "version": 1
   }
 ]

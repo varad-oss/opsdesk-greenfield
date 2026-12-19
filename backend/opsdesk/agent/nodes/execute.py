@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
-from opsdesk.agent import conversation, persistence, registry, tickets
+import asyncio
+from typing import Literal
+
+from opsdesk.agent import adapters, conversation, persistence, registry, tickets
+from opsdesk.agent import public as agent_public
 from opsdesk.agent.casefile import CaseFile
 from opsdesk.agent.conversation import ReplyPart
 from opsdesk.agent.events import (
@@ -16,11 +20,10 @@ from opsdesk.agent.events import (
 from opsdesk.agent.nodes import NodeHooks, deterministic_id
 from opsdesk.agent.schemas import LedgerOperation
 from opsdesk.agent.standins import (
-    CancellationPolicyOutput,
-    WaiverRequestSnapshot,
     standin_store,
     tools_for_runtime,
 )
+from opsdesk.core.config import get_settings
 from opsdesk.core.time import now
 from opsdesk.core.types import ActorRef
 
@@ -166,8 +169,16 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
             await persistence.upsert_step(principal, recheck_call.step)
             hooks.emit(state.session_id, StepCompletedEvent(data=recheck_call.step))
 
-            if recheck_call.result.ok and isinstance(recheck_call.result.data, CancellationPolicyOutput):
-                fresh_policy = recheck_call.result.data
+            fresh_policy = (
+                adapters.to_policy_output(
+                    recheck_call.result.data,
+                    booking_ref=op.booking_ref,
+                    booking=state.bookings.get(op.booking_ref),
+                )
+                if recheck_call.result.ok
+                else None
+            )
+            if fresh_policy is not None:
                 state.policies[op.booking_ref] = fresh_policy
                 if not op.quote.breakdown.waiver_applied and (
                     fresh_policy.current_tier.charge.amount_minor != op.quote.breakdown.charge.amount_minor
@@ -192,13 +203,30 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
 
     # 1. Record consent against the ledger operation (idempotent; skip if already approved via escalation).
     if op.state != "approved":
+        raw_channel = decision_data.get("channel")
+        consent_channel: Literal["assistant_card", "assistant_message", "ops_console"] = (
+            "assistant_message"
+            if raw_channel == "assistant_message"
+            else "ops_console"
+            if raw_channel == "ops_console"
+            else "assistant_card"
+        )
+        raw_evidence = decision_data.get("evidence_message_id")
+        agent_public.record_consent_proof(
+            consent_request_id,
+            conditions=conditions,
+            channel=consent_channel,
+            evidence_message_id=raw_evidence if isinstance(raw_evidence, str) else None,
+            only_if_missing=True,
+        )
         consent_args: dict[str, object] = {
             "operation_id": op.id,
             "consent_request_id": consent_request_id,
             "quote_hash": quote_hash,
             "decision": "approved" if decision == "approved" else "declined",
         }
-        if conditions:
+        consent_spec = tools.get("transactions.record_consent")
+        if conditions and consent_spec is not None and "conditions" in consent_spec.input_model.model_fields:
             consent_args["conditions"] = conditions
         consent_call = await registry.execute(
             "transactions.record_consent",
@@ -215,7 +243,8 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
         await persistence.upsert_step(principal, consent_call.step)
         hooks.emit(state.session_id, StepCompletedEvent(data=consent_call.step))
 
-        if not consent_call.result.ok or not isinstance(consent_call.result.data, LedgerOperation):
+        consented_op = adapters.to_ledger_operation(consent_call.result.data) if consent_call.result.ok else None
+        if consented_op is None:
             err_code = consent_call.result.error.code if consent_call.result.error else ""
             if decision == "approved" and err_code in ("quote_expired", "consent_mismatch"):
                 return _trigger_requote(
@@ -231,7 +260,7 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
             state.handoff_reason = detail
             return state
 
-        op = consent_call.result.data
+        op = consented_op
         state.operations = [existing for existing in state.operations if existing.id != op.id] + [op]
         hooks.emit(state.session_id, OperationUpdatedEvent(data=op))
 
@@ -299,6 +328,7 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
         else:
             reason_code = "force_majeure_airspace"
         evidence_doc_ids = list(dict.fromkeys(doc_id for m in state.messages for doc_id in m.attachment_document_ids))
+        waiver_ticket_id = issue.ticket_id or await tickets.ensure_ticket(state, hooks, issue=issue, stage="execute")
         waiver_call = await registry.execute(
             "supply.request_waiver",
             {
@@ -306,13 +336,14 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
                 "item_ids": list(op.quote.item_ids),
                 "reason_code": reason_code,
                 "evidence_document_ids": evidence_doc_ids,
-                "ticket_id": issue.ticket_id,
+                "ticket_id": waiver_ticket_id,
             },
-            principal=principal,
+            principal=adapters.supply_principal(principal),
             stage="execute",
             run_id=state.run_id,
             step_id=deterministic_id("stp", state.run_id, "request_waiver", op.id),
             session_id=state.session_id,
+            ticket_id=waiver_ticket_id,
             tools=tools,
         )
         state.steps.append(waiver_call.step)
@@ -320,13 +351,17 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
         await persistence.upsert_step(principal, waiver_call.step)
         hooks.emit(state.session_id, StepCompletedEvent(data=waiver_call.step))
 
-        if not waiver_call.result.ok or not isinstance(waiver_call.result.data, WaiverRequestSnapshot):
+        waiver = (
+            adapters.to_waiver_snapshot(waiver_call.result.data, agency_id=op.agency_id)
+            if waiver_call.result.ok
+            else None
+        )
+        if waiver is None:
             state.route = "handoff"
             detail = waiver_call.result.error.detail if waiver_call.result.error else "Waiver request failed."
             state.handoff_reason = detail
             return state
 
-        waiver = waiver_call.result.data
         state.pending_waiver_id = waiver.id
         state.pending_waiver_ref = waiver.waiver_ref
         state.waiver_conditions_text = waiver.conditions
@@ -336,7 +371,7 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
         recheck_waiver = await registry.execute(
             "supply.get_waiver",
             {"waiver_id": waiver.id},
-            principal=principal,
+            principal=adapters.supply_principal(principal),
             stage="execute",
             run_id=state.run_id,
             step_id=deterministic_id("stp", state.run_id, "get_waiver", waiver.id),
@@ -347,8 +382,13 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
         state.step_counter += 1
         await persistence.upsert_step(principal, recheck_waiver.step)
         hooks.emit(state.session_id, StepCompletedEvent(data=recheck_waiver.step))
-        if recheck_waiver.result.ok and isinstance(recheck_waiver.result.data, WaiverRequestSnapshot):
-            waiver = recheck_waiver.result.data
+        rechecked = (
+            adapters.to_waiver_snapshot(recheck_waiver.result.data, agency_id=op.agency_id)
+            if recheck_waiver.result.ok
+            else None
+        )
+        if rechecked is not None:
+            waiver = rechecked
             state.pending_waiver_ref = waiver.waiver_ref
             state.waiver_conditions_text = waiver.conditions
 
@@ -482,7 +522,8 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
     await persistence.upsert_step(principal, exec_call.step)
     hooks.emit(state.session_id, StepCompletedEvent(data=exec_call.step))
 
-    if not exec_call.result.ok or not isinstance(exec_call.result.data, LedgerOperation):
+    executed_op = adapters.to_ledger_operation(exec_call.result.data) if exec_call.result.ok else None
+    if executed_op is None:
         err_code = exec_call.result.error.code if exec_call.result.error else ""
         if err_code == "approval_required":
             approval_key = op.approval_id or op.id
@@ -502,8 +543,9 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
             state.step_counter += 1
             await persistence.upsert_step(principal, recheck_op.step)
             hooks.emit(state.session_id, StepCompletedEvent(data=recheck_op.step))
-            if recheck_op.result.ok and isinstance(recheck_op.result.data, LedgerOperation):
-                op = recheck_op.result.data
+            rechecked_op = adapters.to_ledger_operation(recheck_op.result.data) if recheck_op.result.ok else None
+            if rechecked_op is not None:
+                op = rechecked_op
                 state.operations = [existing for existing in state.operations if existing.id != op.id] + [op]
                 approval_key = op.approval_id or approval_key
 
@@ -523,12 +565,9 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
                 state.step_counter += 1
                 await persistence.upsert_step(principal, retry_call.step)
                 hooks.emit(state.session_id, StepCompletedEvent(data=retry_call.step))
-                if retry_call.result.ok and isinstance(retry_call.result.data, LedgerOperation):
-                    op = retry_call.result.data
-                    state.operations = [existing for existing in state.operations if existing.id != op.id] + [op]
-                    hooks.emit(state.session_id, OperationUpdatedEvent(data=op))
-                    state.route = "continue"
-                    return state
+                retried_op = adapters.to_ledger_operation(retry_call.result.data) if retry_call.result.ok else None
+                if retried_op is not None:
+                    executed_op = retried_op
             elif op.state == "withdrawn":
                 await persistence.resolve_wait(principal, approval_key)
                 rej_text = conversation.compose(
@@ -619,23 +658,99 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
                 state.route = "wait_external"
                 return state
 
-        if err_code in ("quote_expired", "consent_mismatch"):
-            return _trigger_requote(
-                state,
-                hooks,
-                op=op,
-                consent_request_id=consent_request_id,
-                reason="quote_expired" if err_code == "quote_expired" else "tier_crossed",
-                close_state="expired",
-            )
-        state.route = "handoff"
-        detail = exec_call.result.error.detail if exec_call.result.error else "Operation execution failed."
-        state.handoff_reason = detail
-        return state
+        if executed_op is None:
+            if err_code in ("quote_expired", "consent_mismatch"):
+                return _trigger_requote(
+                    state,
+                    hooks,
+                    op=op,
+                    consent_request_id=consent_request_id,
+                    reason="quote_expired" if err_code == "quote_expired" else "tier_crossed",
+                    close_state="expired",
+                )
+            state.route = "handoff"
+            detail = exec_call.result.error.detail if exec_call.result.error else "Operation execution failed."
+            state.handoff_reason = detail
+            return state
 
-    op = exec_call.result.data
+    op = executed_op
     state.operations = [existing for existing in state.operations if existing.id != op.id] + [op]
     hooks.emit(state.session_id, OperationUpdatedEvent(data=op))
+
+    # Real M3 transactions.execute_operation submits asynchronously and confirms via the `transactions.confirm` job.
+    if op.state == "submitted":
+        settings = get_settings()
+        if settings.background_loops:
+            deadline = asyncio.get_running_loop().time() + max(12.0, float(settings.booking_confirm_delay_s) * 4.0)
+            poll_idx = 0
+            while op.state == "submitted" and asyncio.get_running_loop().time() < deadline:
+                await asyncio.sleep(0.3)
+                poll_idx += 1
+                poll_call = await registry.execute(
+                    "transactions.get_operation",
+                    {"operation_id": op.id},
+                    principal=principal,
+                    stage="execute",
+                    run_id=state.run_id,
+                    step_id=deterministic_id("stp", state.run_id, "poll_confirm", op.id, str(poll_idx)),
+                    session_id=state.session_id,
+                    tools=tools,
+                )
+                polled = adapters.to_ledger_operation(poll_call.result.data) if poll_call.result.ok else None
+                if polled is not None and polled.state != op.state:
+                    op = polled
+                    state.operations = [existing for existing in state.operations if existing.id != op.id] + [op]
+                    hooks.emit(state.session_id, OperationUpdatedEvent(data=op))
+                    break
+
+        if op.state == "submitted":
+            # Contract §13: register wait, re-read once, then pause in waiting_external until confirmed.
+            await persistence.register_wait(principal, state.run_id, "supplier", op.id)
+            recheck_sub = await registry.execute(
+                "transactions.get_operation",
+                {"operation_id": op.id},
+                principal=principal,
+                stage="execute",
+                run_id=state.run_id,
+                step_id=deterministic_id("stp", state.run_id, "recheck_submitted", op.id),
+                session_id=state.session_id,
+                tools=tools,
+            )
+            state.steps.append(recheck_sub.step)
+            state.step_counter += 1
+            await persistence.upsert_step(principal, recheck_sub.step)
+            hooks.emit(state.session_id, StepCompletedEvent(data=recheck_sub.step))
+            rechecked_sub = adapters.to_ledger_operation(recheck_sub.result.data) if recheck_sub.result.ok else None
+            if rechecked_sub is not None:
+                op = rechecked_sub
+                state.operations = [existing for existing in state.operations if existing.id != op.id] + [op]
+                hooks.emit(state.session_id, OperationUpdatedEvent(data=op))
+            if op.state in ("confirmed", "verified"):
+                await persistence.resolve_wait(principal, op.id)
+            elif op.state == "submitted":
+                issue.status = "awaiting_external"
+                await persistence.upsert_issue(principal, issue)
+                await persistence.update_session_status(principal, state.session_id, "waiting_external")
+                state.waiting_external_kind = "supplier"
+                state.waiting_external_key = op.id
+                state.final_status = "waiting_external"
+                hooks.emit(
+                    state.session_id,
+                    RunWaitingEvent(
+                        data=RunWaitingData(
+                            run_id=state.run_id,
+                            waiting_for="supplier",
+                            detail=f"Waiting for supplier confirmation of operation {op.id}",
+                        )
+                    ),
+                )
+                state.route = "wait_external"
+                return state
+
+    if op.state == "failed":
+        state.route = "handoff"
+        state.handoff_reason = f"Operation {op.id} failed at the supplier; handing off to operations."
+        return state
 
     state.route = "continue"
     return state

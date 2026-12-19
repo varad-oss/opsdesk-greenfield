@@ -6,8 +6,9 @@ LangGraph re-runs an interrupted node from its start on resume, so these nodes d
 
 from __future__ import annotations
 
+from opsdesk.agent import adapters, persistence
 from opsdesk.agent import consent as consent_mgr
-from opsdesk.agent import persistence
+from opsdesk.agent import public as agent_public
 from opsdesk.agent.casefile import CaseFile
 from opsdesk.agent.nodes import NodeHooks, resolve_context
 from opsdesk.agent.schemas import AgentMessage
@@ -83,12 +84,19 @@ async def consent(state: CaseFile, hooks: NodeHooks) -> CaseFile:
             quote_valid_until=op.quote.valid_until if op is not None else None,
         )
         await persistence.upsert_consent_request(principal, outcome.request)
+        agent_public.record_consent_proof(
+            target.id,
+            channel="assistant_message",
+            evidence_message_id=msg_id if isinstance(msg_id, str) else None,
+        )
         state.consent_requests = [outcome.request if c.id == target.id else c for c in state.consent_requests]
         state.consent_decision = {
             "decision": nl_decision,
             "consent_request_id": target.id,
             "quote_hash": target.quote_hash,
             "expired": outcome.expired,
+            "channel": "assistant_message",
+            "evidence_message_id": msg_id if isinstance(msg_id, str) else None,
         }
         await persistence.resolve_wait(principal, target.id)
         await persistence.update_session_status(principal, state.session_id, "active")
@@ -109,10 +117,10 @@ async def external(state: CaseFile, hooks: NodeHooks) -> CaseFile:
     """Pause waiting on an external event (supplier waiver, approval, side message, or refund status)."""
     from opsdesk.agent import conversation, registry, tickets
     from opsdesk.agent.conversation import ReplyPart
-    from opsdesk.agent.events import StepCompletedEvent
+    from opsdesk.agent.events import OperationUpdatedEvent, StepCompletedEvent
     from opsdesk.agent.nodes import deterministic_id, execute
-    from opsdesk.agent.schemas import AgentStep, LedgerOperation
-    from opsdesk.agent.standins import WaiverRequestSnapshot, tools_for_runtime
+    from opsdesk.agent.schemas import AgentStep
+    from opsdesk.agent.standins import tools_for_runtime
 
     waiting_for = state.waiting_external_kind or "supplier"
     correlation_key = state.waiting_external_key or ""
@@ -169,7 +177,7 @@ async def external(state: CaseFile, hooks: NodeHooks) -> CaseFile:
             w_call = await registry.execute(
                 "supply.get_waiver",
                 {"waiver_id": waiver_id},
-                principal=principal,
+                principal=adapters.supply_principal(principal),
                 stage="execute",
                 run_id=state.run_id,
                 step_id=deterministic_id("stp", state.run_id, "get_waiver_resume", event_id),
@@ -180,10 +188,11 @@ async def external(state: CaseFile, hooks: NodeHooks) -> CaseFile:
             state.step_counter += 1
             await persistence.upsert_step(principal, w_call.step)
             hooks.emit(state.session_id, StepCompletedEvent(data=w_call.step))
-            if w_call.result.ok and isinstance(w_call.result.data, WaiverRequestSnapshot):
-                state.pending_waiver_ref = w_call.result.data.waiver_ref
-                if w_call.result.data.conditions:
-                    state.waiver_conditions_text = w_call.result.data.conditions
+            waiver_snap = adapters.to_waiver_snapshot(w_call.result.data) if w_call.result.ok else None
+            if waiver_snap is not None:
+                state.pending_waiver_ref = waiver_snap.waiver_ref
+                if waiver_snap.conditions:
+                    state.waiver_conditions_text = waiver_snap.conditions
 
         outcome = str(data.get("outcome") or "").lower()
         waiver_ref = data.get("waiver_ref")
@@ -269,8 +278,9 @@ async def external(state: CaseFile, hooks: NodeHooks) -> CaseFile:
                     state.step_counter += 1
                     await persistence.upsert_step(principal, op_call.step)
                     hooks.emit(state.session_id, StepCompletedEvent(data=op_call.step))
-                    if op_call.result.ok and isinstance(op_call.result.data, LedgerOperation):
-                        op = op_call.result.data
+                    loaded_op = adapters.to_ledger_operation(op_call.result.data) if op_call.result.ok else None
+                    if loaded_op is not None:
+                        op = loaded_op
                         state.operations = [existing for existing in state.operations if existing.id != op.id] + [op]
                 state.consent_decision = {
                     "decision": "approved",
@@ -325,6 +335,38 @@ async def external(state: CaseFile, hooks: NodeHooks) -> CaseFile:
             await persistence.upsert_issue(principal, issue)
         state.route = "done"
         state.final_status = "completed"
+        return state
+
+    if event_type == "transactions.operation.state_changed":
+        op_id = str(data.get("operation_id") or correlation_key)
+        if op_id and "transactions.get_operation" in tools:
+            op_call = await registry.execute(
+                "transactions.get_operation",
+                {"operation_id": op_id},
+                principal=principal,
+                stage="execute",
+                run_id=state.run_id,
+                step_id=deterministic_id("stp", state.run_id, "get_op_confirmed", event_id),
+                session_id=state.session_id,
+                tools=tools,
+            )
+            state.steps.append(op_call.step)
+            state.step_counter += 1
+            await persistence.upsert_step(principal, op_call.step)
+            hooks.emit(state.session_id, StepCompletedEvent(data=op_call.step))
+            loaded_op = adapters.to_ledger_operation(op_call.result.data) if op_call.result.ok else None
+            if loaded_op is not None:
+                op = loaded_op
+                state.operations = [existing for existing in state.operations if existing.id != op.id] + [op]
+                hooks.emit(state.session_id, OperationUpdatedEvent(data=op))
+        new_state = op.state if op is not None else str(data.get("to") or "")
+        if new_state in ("confirmed", "verified"):
+            state.route = "verify"
+            return state
+        state.handoff_reason = (
+            f"Booking operation {op_id} did not confirm (state: {new_state}); handing off to operations."
+        )
+        state.route = "handoff"
         return state
 
     if event_type == "supply.side_message.added":

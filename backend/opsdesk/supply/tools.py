@@ -142,6 +142,12 @@ def spec[I: BaseModel, T: BaseModel](
     )
 
 
+SUPPLIER_TOOLS = [
+    spec("list_side_conversations", "List linked supplier conversations.", ThreadQuery, Conversations, query),
+    spec("request_waiver", "Request a hotel cancellation waiver.", WaiverInput, WaiverRequest, request, write=True),
+    spec("get_waiver", "Check the supplier decision.", ByWaiver, WaiverRequest, read),
+    spec("reconfirm_booking", "Check a hotel reservation.", ByBooking, ReconfirmResult, reconfirm),
+]
 TOOLS = [
     spec(
         "open_side_conversation",
@@ -154,11 +160,5 @@ TOOLS = [
     spec(
         "send_side_message", "Send a message to existing thread recipients.", SendInput, SideMessage, send, write=True
     ),
-]
-# The current agent requires private stand-in classes for these four results.
-SUPPLIER_TOOLS = [
-    spec("list_side_conversations", "List linked supplier conversations.", ThreadQuery, Conversations, query),
-    spec("request_waiver", "Request a hotel cancellation waiver.", WaiverInput, WaiverRequest, request, write=True),
-    spec("get_waiver", "Check the supplier decision.", ByWaiver, WaiverRequest, read),
-    spec("reconfirm_booking", "Check a hotel reservation.", ByBooking, ReconfirmResult, reconfirm),
+    *SUPPLIER_TOOLS,
 ]

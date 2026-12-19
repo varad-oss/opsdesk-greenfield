@@ -12,7 +12,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from opsdesk.agent import nlu, persistence, registry, verifier
+from opsdesk.agent import adapters, nlu, persistence, registry, verifier
 from opsdesk.agent.schemas import (
     AgentRun,
     AgentStep,
@@ -282,6 +282,7 @@ async def _gather_context(
         *(coro for _, coro in wave1),
     )
     ctx.existing_brief = existing_brief
+    booking_snap = None
     for (key, _), (data, step) in zip(wave1, wave1_results, strict=True):
         ctx.steps.append(step)
         ctx.sources.extend(step.sources)
@@ -290,11 +291,14 @@ async def _gather_context(
         elif key == "linked" and data is not None:
             ctx.linked = _as_list(data)
         elif key == "side_conversations" and data is not None:
-            ctx.side_conversations = _as_list(data)
+            adapted_convs = adapters.to_side_conversations_list(data)
+            ctx.side_conversations = adapted_convs if adapted_convs is not None else _as_list(data)
         elif key == "booking" and data is not None:
-            ctx.booking = _as_dict(data)
+            booking_snap = adapters.to_booking_snapshot(data)
+            ctx.booking = booking_snap.model_dump(mode="json") if booking_snap is not None else _as_dict(data)
         elif key == "refunds" and data is not None:
-            ctx.refunds = _as_list(data)
+            adapted_refunds = adapters.to_refunds_list(data)
+            ctx.refunds = adapted_refunds if adapted_refunds is not None else _as_list(data)
 
     # Wave 2: deeper domain checks (policy, KB, advisories, flight status).
     wave2: list[tuple[str, Any]] = []
@@ -379,13 +383,16 @@ async def _gather_context(
             ctx.steps.append(step)
             ctx.sources.extend(step.sources)
             if key == "policy" and data is not None:
-                ctx.policy = _as_dict(data)
+                adapted_policy = adapters.to_policy_output(data, booking_ref=booking_ref, booking=booking_snap)
+                ctx.policy = adapted_policy.model_dump(mode="json") if adapted_policy is not None else _as_dict(data)
             elif key == "kb" and data is not None:
                 ctx.kb_hits = _as_list(data)
             elif key == "advisories" and data is not None:
-                ctx.advisories = _as_list(data)
+                adapted_adv = adapters.to_advisories_list(data)
+                ctx.advisories = adapted_adv if adapted_adv is not None else _as_list(data)
             elif key == "flight" and data is not None:
-                ctx.flight_status = _as_dict(data)
+                adapted_flt = adapters.to_flight_dict(data)
+                ctx.flight_status = adapted_flt if adapted_flt is not None else _as_dict(data)
 
     ctx.sources = _dedupe_sources(ctx.sources)
     return ctx

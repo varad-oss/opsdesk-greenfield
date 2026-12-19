@@ -1,1 +1,2638 @@
-[]
+[
+  {
+    "allowed_roles": [
+      "agency_user",
+      "escalation_manager",
+      "ops_agent",
+      "ops_lead"
+    ],
+    "approval_policy": "never",
+    "description": "Price and open a booking operation.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "booking_ref": {
+          "minLength": 1,
+          "title": "Booking Ref",
+          "type": "string"
+        },
+        "item_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Item Ids",
+          "type": "array"
+        },
+        "operation_type": {
+          "enum": [
+            "cancel_booking",
+            "cancel_item",
+            "change_dates",
+            "change_room",
+            "name_correction",
+            "apply_waiver",
+            "issue_credit"
+          ],
+          "title": "Operation Type",
+          "type": "string"
+        },
+        "params": {
+          "additionalProperties": true,
+          "title": "Params",
+          "type": "object"
+        },
+        "session_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Session Id"
+        },
+        "ticket_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ticket Id"
+        }
+      },
+      "required": [
+        "operation_type",
+        "booking_ref"
+      ],
+      "title": "QuoteOperationInput",
+      "type": "object"
+    },
+    "model_visible": true,
+    "name": "transactions.quote_operation",
+    "output_schema": {
+      "$defs": {
+        "ActorRef": {
+          "properties": {
+            "display_name": {
+              "title": "Display Name",
+              "type": "string"
+            },
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Id"
+            },
+            "on_behalf_of": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "On Behalf Of"
+            },
+            "type": {
+              "enum": [
+                "user",
+                "ai_agent",
+                "system",
+                "supplier"
+              ],
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "display_name"
+          ],
+          "title": "ActorRef",
+          "type": "object"
+        },
+        "Breakdown": {
+          "additionalProperties": false,
+          "properties": {
+            "charge": {
+              "$ref": "#/$defs/Money"
+            },
+            "fees": {
+              "$ref": "#/$defs/Money"
+            },
+            "refund": {
+              "$ref": "#/$defs/Money"
+            },
+            "waiver_applied": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Waiver Applied"
+            }
+          },
+          "required": [
+            "charge",
+            "refund",
+            "fees"
+          ],
+          "title": "Breakdown",
+          "type": "object"
+        },
+        "FieldError": {
+          "properties": {
+            "field": {
+              "title": "Field",
+              "type": "string"
+            },
+            "message": {
+              "title": "Message",
+              "type": "string"
+            }
+          },
+          "required": [
+            "field",
+            "message"
+          ],
+          "title": "FieldError",
+          "type": "object"
+        },
+        "HistoryEntry": {
+          "properties": {
+            "actor": {
+              "$ref": "#/$defs/ActorRef"
+            },
+            "at": {
+              "title": "At",
+              "type": "string"
+            },
+            "note": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Note"
+            },
+            "state": {
+              "enum": [
+                "proposed",
+                "quoted",
+                "awaiting_consent",
+                "consented",
+                "awaiting_approval",
+                "approved",
+                "executing",
+                "submitted",
+                "confirmed",
+                "verified",
+                "failed",
+                "compensating",
+                "compensated",
+                "expired",
+                "withdrawn"
+              ],
+              "title": "State",
+              "type": "string"
+            }
+          },
+          "required": [
+            "state",
+            "at",
+            "actor"
+          ],
+          "title": "HistoryEntry",
+          "type": "object"
+        },
+        "Money": {
+          "properties": {
+            "amount_minor": {
+              "title": "Amount Minor",
+              "type": "integer"
+            },
+            "currency": {
+              "const": "INR",
+              "default": "INR",
+              "title": "Currency",
+              "type": "string"
+            }
+          },
+          "required": [
+            "amount_minor"
+          ],
+          "title": "Money",
+          "type": "object"
+        },
+        "Operation": {
+          "properties": {
+            "agency_id": {
+              "title": "Agency Id",
+              "type": "string"
+            },
+            "approval_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Approval Id"
+            },
+            "attempts": {
+              "default": 0,
+              "title": "Attempts",
+              "type": "integer"
+            },
+            "booking_ref": {
+              "title": "Booking Ref",
+              "type": "string"
+            },
+            "consent_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Consent Id"
+            },
+            "created_by": {
+              "$ref": "#/$defs/ActorRef"
+            },
+            "external_ref": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "External Ref"
+            },
+            "history": {
+              "items": {
+                "$ref": "#/$defs/HistoryEntry"
+              },
+              "title": "History",
+              "type": "array"
+            },
+            "id": {
+              "title": "Id",
+              "type": "string"
+            },
+            "last_error": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Problem"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "quote": {
+              "$ref": "#/$defs/Quote"
+            },
+            "refund_ref": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Refund Ref"
+            },
+            "session_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Session Id"
+            },
+            "state": {
+              "enum": [
+                "proposed",
+                "quoted",
+                "awaiting_consent",
+                "consented",
+                "awaiting_approval",
+                "approved",
+                "executing",
+                "submitted",
+                "confirmed",
+                "verified",
+                "failed",
+                "compensating",
+                "compensated",
+                "expired",
+                "withdrawn"
+              ],
+              "title": "State",
+              "type": "string"
+            },
+            "ticket_id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Ticket Id"
+            },
+            "type": {
+              "enum": [
+                "cancel_booking",
+                "cancel_item",
+                "change_dates",
+                "change_room",
+                "name_correction",
+                "apply_waiver",
+                "issue_credit"
+              ],
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "agency_id",
+            "type",
+            "booking_ref",
+            "state",
+            "quote",
+            "created_by"
+          ],
+          "title": "Operation",
+          "type": "object"
+        },
+        "Problem": {
+          "properties": {
+            "code": {
+              "title": "Code",
+              "type": "string"
+            },
+            "detail": {
+              "title": "Detail",
+              "type": "string"
+            },
+            "errors": {
+              "anyOf": [
+                {
+                  "items": {
+                    "$ref": "#/$defs/FieldError"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Errors"
+            },
+            "instance": {
+              "title": "Instance",
+              "type": "string"
+            },
+            "status": {
+              "title": "Status",
+              "type": "integer"
+            },
+            "title": {
+              "title": "Title",
+              "type": "string"
+            },
+            "trace_id": {
+              "title": "Trace Id",
+              "type": "string"
+            },
+            "type": {
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "title",
+            "status",
+            "detail",
+            "instance",
+            "code",
+            "trace_id"
+          ],
+          "title": "Problem",
+          "type": "object"
+        },
+        "Quote": {
+          "additionalProperties": false,
+          "properties": {
+            "booking_ref": {
+              "minLength": 1,
+              "title": "Booking Ref",
+              "type": "string"
+            },
+            "breakdown": {
+              "$ref": "#/$defs/Breakdown"
+            },
+            "conditions_text": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Conditions Text"
+            },
+            "created_at": {
+              "title": "Created At",
+              "type": "string"
+            },
+            "id": {
+              "title": "Id",
+              "type": "string"
+            },
+            "item_ids": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Item Ids",
+              "type": "array"
+            },
+            "operation_type": {
+              "enum": [
+                "cancel_booking",
+                "cancel_item",
+                "change_dates",
+                "change_room",
+                "name_correction",
+                "apply_waiver",
+                "issue_credit"
+              ],
+              "title": "Operation Type",
+              "type": "string"
+            },
+            "params": {
+              "additionalProperties": true,
+              "title": "Params",
+              "type": "object"
+            },
+            "policy_tier_label": {
+              "title": "Policy Tier Label",
+              "type": "string"
+            },
+            "policy_version": {
+              "title": "Policy Version",
+              "type": "string"
+            },
+            "quote_hash": {
+              "title": "Quote Hash",
+              "type": "string"
+            },
+            "valid_until": {
+              "title": "Valid Until",
+              "type": "string"
+            }
+          },
+          "required": [
+            "operation_type",
+            "booking_ref",
+            "id",
+            "breakdown",
+            "policy_version",
+            "policy_tier_label",
+            "valid_until",
+            "quote_hash",
+            "created_at"
+          ],
+          "title": "Quote",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "operation": {
+          "$ref": "#/$defs/Operation"
+        },
+        "quote": {
+          "$ref": "#/$defs/Quote"
+        }
+      },
+      "required": [
+        "quote",
+        "operation"
+      ],
+      "title": "QuoteOperationOutput",
+      "type": "object"
+    },
+    "requires_consent": false,
+    "side_effect": "propose",
+    "source_kind": "opsdesk_ledger",
+    "version": 1
+  },
+  {
+    "allowed_roles": [
+      "admin",
+      "agency_user",
+      "escalation_manager",
+      "ops_agent",
+      "ops_lead",
+      "system"
+    ],
+    "approval_policy": "never",
+    "description": "Read a booking operation.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "operation_id": {
+          "title": "Operation Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "operation_id"
+      ],
+      "title": "ById",
+      "type": "object"
+    },
+    "model_visible": true,
+    "name": "transactions.get_operation",
+    "output_schema": {
+      "$defs": {
+        "ActorRef": {
+          "properties": {
+            "display_name": {
+              "title": "Display Name",
+              "type": "string"
+            },
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Id"
+            },
+            "on_behalf_of": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "On Behalf Of"
+            },
+            "type": {
+              "enum": [
+                "user",
+                "ai_agent",
+                "system",
+                "supplier"
+              ],
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "display_name"
+          ],
+          "title": "ActorRef",
+          "type": "object"
+        },
+        "Breakdown": {
+          "additionalProperties": false,
+          "properties": {
+            "charge": {
+              "$ref": "#/$defs/Money"
+            },
+            "fees": {
+              "$ref": "#/$defs/Money"
+            },
+            "refund": {
+              "$ref": "#/$defs/Money"
+            },
+            "waiver_applied": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Waiver Applied"
+            }
+          },
+          "required": [
+            "charge",
+            "refund",
+            "fees"
+          ],
+          "title": "Breakdown",
+          "type": "object"
+        },
+        "FieldError": {
+          "properties": {
+            "field": {
+              "title": "Field",
+              "type": "string"
+            },
+            "message": {
+              "title": "Message",
+              "type": "string"
+            }
+          },
+          "required": [
+            "field",
+            "message"
+          ],
+          "title": "FieldError",
+          "type": "object"
+        },
+        "HistoryEntry": {
+          "properties": {
+            "actor": {
+              "$ref": "#/$defs/ActorRef"
+            },
+            "at": {
+              "title": "At",
+              "type": "string"
+            },
+            "note": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Note"
+            },
+            "state": {
+              "enum": [
+                "proposed",
+                "quoted",
+                "awaiting_consent",
+                "consented",
+                "awaiting_approval",
+                "approved",
+                "executing",
+                "submitted",
+                "confirmed",
+                "verified",
+                "failed",
+                "compensating",
+                "compensated",
+                "expired",
+                "withdrawn"
+              ],
+              "title": "State",
+              "type": "string"
+            }
+          },
+          "required": [
+            "state",
+            "at",
+            "actor"
+          ],
+          "title": "HistoryEntry",
+          "type": "object"
+        },
+        "Money": {
+          "properties": {
+            "amount_minor": {
+              "title": "Amount Minor",
+              "type": "integer"
+            },
+            "currency": {
+              "const": "INR",
+              "default": "INR",
+              "title": "Currency",
+              "type": "string"
+            }
+          },
+          "required": [
+            "amount_minor"
+          ],
+          "title": "Money",
+          "type": "object"
+        },
+        "Problem": {
+          "properties": {
+            "code": {
+              "title": "Code",
+              "type": "string"
+            },
+            "detail": {
+              "title": "Detail",
+              "type": "string"
+            },
+            "errors": {
+              "anyOf": [
+                {
+                  "items": {
+                    "$ref": "#/$defs/FieldError"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Errors"
+            },
+            "instance": {
+              "title": "Instance",
+              "type": "string"
+            },
+            "status": {
+              "title": "Status",
+              "type": "integer"
+            },
+            "title": {
+              "title": "Title",
+              "type": "string"
+            },
+            "trace_id": {
+              "title": "Trace Id",
+              "type": "string"
+            },
+            "type": {
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "title",
+            "status",
+            "detail",
+            "instance",
+            "code",
+            "trace_id"
+          ],
+          "title": "Problem",
+          "type": "object"
+        },
+        "Quote": {
+          "additionalProperties": false,
+          "properties": {
+            "booking_ref": {
+              "minLength": 1,
+              "title": "Booking Ref",
+              "type": "string"
+            },
+            "breakdown": {
+              "$ref": "#/$defs/Breakdown"
+            },
+            "conditions_text": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Conditions Text"
+            },
+            "created_at": {
+              "title": "Created At",
+              "type": "string"
+            },
+            "id": {
+              "title": "Id",
+              "type": "string"
+            },
+            "item_ids": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Item Ids",
+              "type": "array"
+            },
+            "operation_type": {
+              "enum": [
+                "cancel_booking",
+                "cancel_item",
+                "change_dates",
+                "change_room",
+                "name_correction",
+                "apply_waiver",
+                "issue_credit"
+              ],
+              "title": "Operation Type",
+              "type": "string"
+            },
+            "params": {
+              "additionalProperties": true,
+              "title": "Params",
+              "type": "object"
+            },
+            "policy_tier_label": {
+              "title": "Policy Tier Label",
+              "type": "string"
+            },
+            "policy_version": {
+              "title": "Policy Version",
+              "type": "string"
+            },
+            "quote_hash": {
+              "title": "Quote Hash",
+              "type": "string"
+            },
+            "valid_until": {
+              "title": "Valid Until",
+              "type": "string"
+            }
+          },
+          "required": [
+            "operation_type",
+            "booking_ref",
+            "id",
+            "breakdown",
+            "policy_version",
+            "policy_tier_label",
+            "valid_until",
+            "quote_hash",
+            "created_at"
+          ],
+          "title": "Quote",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "agency_id": {
+          "title": "Agency Id",
+          "type": "string"
+        },
+        "approval_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Approval Id"
+        },
+        "attempts": {
+          "default": 0,
+          "title": "Attempts",
+          "type": "integer"
+        },
+        "booking_ref": {
+          "title": "Booking Ref",
+          "type": "string"
+        },
+        "consent_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Consent Id"
+        },
+        "created_by": {
+          "$ref": "#/$defs/ActorRef"
+        },
+        "external_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "External Ref"
+        },
+        "history": {
+          "items": {
+            "$ref": "#/$defs/HistoryEntry"
+          },
+          "title": "History",
+          "type": "array"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "last_error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Problem"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "quote": {
+          "$ref": "#/$defs/Quote"
+        },
+        "refund_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Refund Ref"
+        },
+        "session_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Session Id"
+        },
+        "state": {
+          "enum": [
+            "proposed",
+            "quoted",
+            "awaiting_consent",
+            "consented",
+            "awaiting_approval",
+            "approved",
+            "executing",
+            "submitted",
+            "confirmed",
+            "verified",
+            "failed",
+            "compensating",
+            "compensated",
+            "expired",
+            "withdrawn"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "ticket_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ticket Id"
+        },
+        "type": {
+          "enum": [
+            "cancel_booking",
+            "cancel_item",
+            "change_dates",
+            "change_room",
+            "name_correction",
+            "apply_waiver",
+            "issue_credit"
+          ],
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "agency_id",
+        "type",
+        "booking_ref",
+        "state",
+        "quote",
+        "created_by"
+      ],
+      "title": "Operation",
+      "type": "object"
+    },
+    "requires_consent": false,
+    "side_effect": "read",
+    "source_kind": "opsdesk_ledger",
+    "version": 1
+  },
+  {
+    "allowed_roles": [
+      "agency_user",
+      "escalation_manager",
+      "ops_agent",
+      "ops_lead"
+    ],
+    "approval_policy": "never",
+    "description": "Record the authenticated consent decision.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "consent_request_id": {
+          "minLength": 1,
+          "title": "Consent Request Id",
+          "type": "string"
+        },
+        "decision": {
+          "enum": [
+            "approved",
+            "declined"
+          ],
+          "title": "Decision",
+          "type": "string"
+        },
+        "operation_id": {
+          "title": "Operation Id",
+          "type": "string"
+        },
+        "quote_hash": {
+          "title": "Quote Hash",
+          "type": "string"
+        }
+      },
+      "required": [
+        "operation_id",
+        "quote_hash",
+        "consent_request_id",
+        "decision"
+      ],
+      "title": "RecordInput",
+      "type": "object"
+    },
+    "model_visible": false,
+    "name": "transactions.record_consent",
+    "output_schema": {
+      "$defs": {
+        "ActorRef": {
+          "properties": {
+            "display_name": {
+              "title": "Display Name",
+              "type": "string"
+            },
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Id"
+            },
+            "on_behalf_of": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "On Behalf Of"
+            },
+            "type": {
+              "enum": [
+                "user",
+                "ai_agent",
+                "system",
+                "supplier"
+              ],
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "display_name"
+          ],
+          "title": "ActorRef",
+          "type": "object"
+        },
+        "Breakdown": {
+          "additionalProperties": false,
+          "properties": {
+            "charge": {
+              "$ref": "#/$defs/Money"
+            },
+            "fees": {
+              "$ref": "#/$defs/Money"
+            },
+            "refund": {
+              "$ref": "#/$defs/Money"
+            },
+            "waiver_applied": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Waiver Applied"
+            }
+          },
+          "required": [
+            "charge",
+            "refund",
+            "fees"
+          ],
+          "title": "Breakdown",
+          "type": "object"
+        },
+        "FieldError": {
+          "properties": {
+            "field": {
+              "title": "Field",
+              "type": "string"
+            },
+            "message": {
+              "title": "Message",
+              "type": "string"
+            }
+          },
+          "required": [
+            "field",
+            "message"
+          ],
+          "title": "FieldError",
+          "type": "object"
+        },
+        "HistoryEntry": {
+          "properties": {
+            "actor": {
+              "$ref": "#/$defs/ActorRef"
+            },
+            "at": {
+              "title": "At",
+              "type": "string"
+            },
+            "note": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Note"
+            },
+            "state": {
+              "enum": [
+                "proposed",
+                "quoted",
+                "awaiting_consent",
+                "consented",
+                "awaiting_approval",
+                "approved",
+                "executing",
+                "submitted",
+                "confirmed",
+                "verified",
+                "failed",
+                "compensating",
+                "compensated",
+                "expired",
+                "withdrawn"
+              ],
+              "title": "State",
+              "type": "string"
+            }
+          },
+          "required": [
+            "state",
+            "at",
+            "actor"
+          ],
+          "title": "HistoryEntry",
+          "type": "object"
+        },
+        "Money": {
+          "properties": {
+            "amount_minor": {
+              "title": "Amount Minor",
+              "type": "integer"
+            },
+            "currency": {
+              "const": "INR",
+              "default": "INR",
+              "title": "Currency",
+              "type": "string"
+            }
+          },
+          "required": [
+            "amount_minor"
+          ],
+          "title": "Money",
+          "type": "object"
+        },
+        "Problem": {
+          "properties": {
+            "code": {
+              "title": "Code",
+              "type": "string"
+            },
+            "detail": {
+              "title": "Detail",
+              "type": "string"
+            },
+            "errors": {
+              "anyOf": [
+                {
+                  "items": {
+                    "$ref": "#/$defs/FieldError"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Errors"
+            },
+            "instance": {
+              "title": "Instance",
+              "type": "string"
+            },
+            "status": {
+              "title": "Status",
+              "type": "integer"
+            },
+            "title": {
+              "title": "Title",
+              "type": "string"
+            },
+            "trace_id": {
+              "title": "Trace Id",
+              "type": "string"
+            },
+            "type": {
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "title",
+            "status",
+            "detail",
+            "instance",
+            "code",
+            "trace_id"
+          ],
+          "title": "Problem",
+          "type": "object"
+        },
+        "Quote": {
+          "additionalProperties": false,
+          "properties": {
+            "booking_ref": {
+              "minLength": 1,
+              "title": "Booking Ref",
+              "type": "string"
+            },
+            "breakdown": {
+              "$ref": "#/$defs/Breakdown"
+            },
+            "conditions_text": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Conditions Text"
+            },
+            "created_at": {
+              "title": "Created At",
+              "type": "string"
+            },
+            "id": {
+              "title": "Id",
+              "type": "string"
+            },
+            "item_ids": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Item Ids",
+              "type": "array"
+            },
+            "operation_type": {
+              "enum": [
+                "cancel_booking",
+                "cancel_item",
+                "change_dates",
+                "change_room",
+                "name_correction",
+                "apply_waiver",
+                "issue_credit"
+              ],
+              "title": "Operation Type",
+              "type": "string"
+            },
+            "params": {
+              "additionalProperties": true,
+              "title": "Params",
+              "type": "object"
+            },
+            "policy_tier_label": {
+              "title": "Policy Tier Label",
+              "type": "string"
+            },
+            "policy_version": {
+              "title": "Policy Version",
+              "type": "string"
+            },
+            "quote_hash": {
+              "title": "Quote Hash",
+              "type": "string"
+            },
+            "valid_until": {
+              "title": "Valid Until",
+              "type": "string"
+            }
+          },
+          "required": [
+            "operation_type",
+            "booking_ref",
+            "id",
+            "breakdown",
+            "policy_version",
+            "policy_tier_label",
+            "valid_until",
+            "quote_hash",
+            "created_at"
+          ],
+          "title": "Quote",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "agency_id": {
+          "title": "Agency Id",
+          "type": "string"
+        },
+        "approval_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Approval Id"
+        },
+        "attempts": {
+          "default": 0,
+          "title": "Attempts",
+          "type": "integer"
+        },
+        "booking_ref": {
+          "title": "Booking Ref",
+          "type": "string"
+        },
+        "consent_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Consent Id"
+        },
+        "created_by": {
+          "$ref": "#/$defs/ActorRef"
+        },
+        "external_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "External Ref"
+        },
+        "history": {
+          "items": {
+            "$ref": "#/$defs/HistoryEntry"
+          },
+          "title": "History",
+          "type": "array"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "last_error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Problem"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "quote": {
+          "$ref": "#/$defs/Quote"
+        },
+        "refund_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Refund Ref"
+        },
+        "session_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Session Id"
+        },
+        "state": {
+          "enum": [
+            "proposed",
+            "quoted",
+            "awaiting_consent",
+            "consented",
+            "awaiting_approval",
+            "approved",
+            "executing",
+            "submitted",
+            "confirmed",
+            "verified",
+            "failed",
+            "compensating",
+            "compensated",
+            "expired",
+            "withdrawn"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "ticket_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ticket Id"
+        },
+        "type": {
+          "enum": [
+            "cancel_booking",
+            "cancel_item",
+            "change_dates",
+            "change_room",
+            "name_correction",
+            "apply_waiver",
+            "issue_credit"
+          ],
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "agency_id",
+        "type",
+        "booking_ref",
+        "state",
+        "quote",
+        "created_by"
+      ],
+      "title": "Operation",
+      "type": "object"
+    },
+    "requires_consent": false,
+    "side_effect": "write",
+    "source_kind": "opsdesk_ledger",
+    "version": 1
+  },
+  {
+    "allowed_roles": [
+      "agency_user",
+      "escalation_manager",
+      "ops_agent",
+      "ops_lead"
+    ],
+    "approval_policy": "threshold",
+    "description": "Submit a consented booking operation.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "operation_id": {
+          "title": "Operation Id",
+          "type": "string"
+        },
+        "quote_hash": {
+          "title": "Quote Hash",
+          "type": "string"
+        }
+      },
+      "required": [
+        "operation_id",
+        "quote_hash"
+      ],
+      "title": "ExecuteInput",
+      "type": "object"
+    },
+    "model_visible": false,
+    "name": "transactions.execute_operation",
+    "output_schema": {
+      "$defs": {
+        "ActorRef": {
+          "properties": {
+            "display_name": {
+              "title": "Display Name",
+              "type": "string"
+            },
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Id"
+            },
+            "on_behalf_of": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "On Behalf Of"
+            },
+            "type": {
+              "enum": [
+                "user",
+                "ai_agent",
+                "system",
+                "supplier"
+              ],
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "display_name"
+          ],
+          "title": "ActorRef",
+          "type": "object"
+        },
+        "Breakdown": {
+          "additionalProperties": false,
+          "properties": {
+            "charge": {
+              "$ref": "#/$defs/Money"
+            },
+            "fees": {
+              "$ref": "#/$defs/Money"
+            },
+            "refund": {
+              "$ref": "#/$defs/Money"
+            },
+            "waiver_applied": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Waiver Applied"
+            }
+          },
+          "required": [
+            "charge",
+            "refund",
+            "fees"
+          ],
+          "title": "Breakdown",
+          "type": "object"
+        },
+        "FieldError": {
+          "properties": {
+            "field": {
+              "title": "Field",
+              "type": "string"
+            },
+            "message": {
+              "title": "Message",
+              "type": "string"
+            }
+          },
+          "required": [
+            "field",
+            "message"
+          ],
+          "title": "FieldError",
+          "type": "object"
+        },
+        "HistoryEntry": {
+          "properties": {
+            "actor": {
+              "$ref": "#/$defs/ActorRef"
+            },
+            "at": {
+              "title": "At",
+              "type": "string"
+            },
+            "note": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Note"
+            },
+            "state": {
+              "enum": [
+                "proposed",
+                "quoted",
+                "awaiting_consent",
+                "consented",
+                "awaiting_approval",
+                "approved",
+                "executing",
+                "submitted",
+                "confirmed",
+                "verified",
+                "failed",
+                "compensating",
+                "compensated",
+                "expired",
+                "withdrawn"
+              ],
+              "title": "State",
+              "type": "string"
+            }
+          },
+          "required": [
+            "state",
+            "at",
+            "actor"
+          ],
+          "title": "HistoryEntry",
+          "type": "object"
+        },
+        "Money": {
+          "properties": {
+            "amount_minor": {
+              "title": "Amount Minor",
+              "type": "integer"
+            },
+            "currency": {
+              "const": "INR",
+              "default": "INR",
+              "title": "Currency",
+              "type": "string"
+            }
+          },
+          "required": [
+            "amount_minor"
+          ],
+          "title": "Money",
+          "type": "object"
+        },
+        "Problem": {
+          "properties": {
+            "code": {
+              "title": "Code",
+              "type": "string"
+            },
+            "detail": {
+              "title": "Detail",
+              "type": "string"
+            },
+            "errors": {
+              "anyOf": [
+                {
+                  "items": {
+                    "$ref": "#/$defs/FieldError"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Errors"
+            },
+            "instance": {
+              "title": "Instance",
+              "type": "string"
+            },
+            "status": {
+              "title": "Status",
+              "type": "integer"
+            },
+            "title": {
+              "title": "Title",
+              "type": "string"
+            },
+            "trace_id": {
+              "title": "Trace Id",
+              "type": "string"
+            },
+            "type": {
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "title",
+            "status",
+            "detail",
+            "instance",
+            "code",
+            "trace_id"
+          ],
+          "title": "Problem",
+          "type": "object"
+        },
+        "Quote": {
+          "additionalProperties": false,
+          "properties": {
+            "booking_ref": {
+              "minLength": 1,
+              "title": "Booking Ref",
+              "type": "string"
+            },
+            "breakdown": {
+              "$ref": "#/$defs/Breakdown"
+            },
+            "conditions_text": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Conditions Text"
+            },
+            "created_at": {
+              "title": "Created At",
+              "type": "string"
+            },
+            "id": {
+              "title": "Id",
+              "type": "string"
+            },
+            "item_ids": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Item Ids",
+              "type": "array"
+            },
+            "operation_type": {
+              "enum": [
+                "cancel_booking",
+                "cancel_item",
+                "change_dates",
+                "change_room",
+                "name_correction",
+                "apply_waiver",
+                "issue_credit"
+              ],
+              "title": "Operation Type",
+              "type": "string"
+            },
+            "params": {
+              "additionalProperties": true,
+              "title": "Params",
+              "type": "object"
+            },
+            "policy_tier_label": {
+              "title": "Policy Tier Label",
+              "type": "string"
+            },
+            "policy_version": {
+              "title": "Policy Version",
+              "type": "string"
+            },
+            "quote_hash": {
+              "title": "Quote Hash",
+              "type": "string"
+            },
+            "valid_until": {
+              "title": "Valid Until",
+              "type": "string"
+            }
+          },
+          "required": [
+            "operation_type",
+            "booking_ref",
+            "id",
+            "breakdown",
+            "policy_version",
+            "policy_tier_label",
+            "valid_until",
+            "quote_hash",
+            "created_at"
+          ],
+          "title": "Quote",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "agency_id": {
+          "title": "Agency Id",
+          "type": "string"
+        },
+        "approval_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Approval Id"
+        },
+        "attempts": {
+          "default": 0,
+          "title": "Attempts",
+          "type": "integer"
+        },
+        "booking_ref": {
+          "title": "Booking Ref",
+          "type": "string"
+        },
+        "consent_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Consent Id"
+        },
+        "created_by": {
+          "$ref": "#/$defs/ActorRef"
+        },
+        "external_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "External Ref"
+        },
+        "history": {
+          "items": {
+            "$ref": "#/$defs/HistoryEntry"
+          },
+          "title": "History",
+          "type": "array"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "last_error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Problem"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "quote": {
+          "$ref": "#/$defs/Quote"
+        },
+        "refund_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Refund Ref"
+        },
+        "session_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Session Id"
+        },
+        "state": {
+          "enum": [
+            "proposed",
+            "quoted",
+            "awaiting_consent",
+            "consented",
+            "awaiting_approval",
+            "approved",
+            "executing",
+            "submitted",
+            "confirmed",
+            "verified",
+            "failed",
+            "compensating",
+            "compensated",
+            "expired",
+            "withdrawn"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "ticket_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ticket Id"
+        },
+        "type": {
+          "enum": [
+            "cancel_booking",
+            "cancel_item",
+            "change_dates",
+            "change_room",
+            "name_correction",
+            "apply_waiver",
+            "issue_credit"
+          ],
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "agency_id",
+        "type",
+        "booking_ref",
+        "state",
+        "quote",
+        "created_by"
+      ],
+      "title": "Operation",
+      "type": "object"
+    },
+    "requires_consent": true,
+    "side_effect": "transact",
+    "source_kind": "opsdesk_ledger",
+    "version": 1
+  },
+  {
+    "allowed_roles": [
+      "admin",
+      "agency_user",
+      "escalation_manager",
+      "ops_agent",
+      "ops_lead",
+      "system"
+    ],
+    "approval_policy": "never",
+    "description": "Verify the provider's confirmation and refund.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "operation_id": {
+          "title": "Operation Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "operation_id"
+      ],
+      "title": "ById",
+      "type": "object"
+    },
+    "model_visible": true,
+    "name": "transactions.verify_operation",
+    "output_schema": {
+      "$defs": {
+        "ActorRef": {
+          "properties": {
+            "display_name": {
+              "title": "Display Name",
+              "type": "string"
+            },
+            "id": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Id"
+            },
+            "on_behalf_of": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "On Behalf Of"
+            },
+            "type": {
+              "enum": [
+                "user",
+                "ai_agent",
+                "system",
+                "supplier"
+              ],
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "display_name"
+          ],
+          "title": "ActorRef",
+          "type": "object"
+        },
+        "Breakdown": {
+          "additionalProperties": false,
+          "properties": {
+            "charge": {
+              "$ref": "#/$defs/Money"
+            },
+            "fees": {
+              "$ref": "#/$defs/Money"
+            },
+            "refund": {
+              "$ref": "#/$defs/Money"
+            },
+            "waiver_applied": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Waiver Applied"
+            }
+          },
+          "required": [
+            "charge",
+            "refund",
+            "fees"
+          ],
+          "title": "Breakdown",
+          "type": "object"
+        },
+        "FieldError": {
+          "properties": {
+            "field": {
+              "title": "Field",
+              "type": "string"
+            },
+            "message": {
+              "title": "Message",
+              "type": "string"
+            }
+          },
+          "required": [
+            "field",
+            "message"
+          ],
+          "title": "FieldError",
+          "type": "object"
+        },
+        "HistoryEntry": {
+          "properties": {
+            "actor": {
+              "$ref": "#/$defs/ActorRef"
+            },
+            "at": {
+              "title": "At",
+              "type": "string"
+            },
+            "note": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Note"
+            },
+            "state": {
+              "enum": [
+                "proposed",
+                "quoted",
+                "awaiting_consent",
+                "consented",
+                "awaiting_approval",
+                "approved",
+                "executing",
+                "submitted",
+                "confirmed",
+                "verified",
+                "failed",
+                "compensating",
+                "compensated",
+                "expired",
+                "withdrawn"
+              ],
+              "title": "State",
+              "type": "string"
+            }
+          },
+          "required": [
+            "state",
+            "at",
+            "actor"
+          ],
+          "title": "HistoryEntry",
+          "type": "object"
+        },
+        "Money": {
+          "properties": {
+            "amount_minor": {
+              "title": "Amount Minor",
+              "type": "integer"
+            },
+            "currency": {
+              "const": "INR",
+              "default": "INR",
+              "title": "Currency",
+              "type": "string"
+            }
+          },
+          "required": [
+            "amount_minor"
+          ],
+          "title": "Money",
+          "type": "object"
+        },
+        "Problem": {
+          "properties": {
+            "code": {
+              "title": "Code",
+              "type": "string"
+            },
+            "detail": {
+              "title": "Detail",
+              "type": "string"
+            },
+            "errors": {
+              "anyOf": [
+                {
+                  "items": {
+                    "$ref": "#/$defs/FieldError"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Errors"
+            },
+            "instance": {
+              "title": "Instance",
+              "type": "string"
+            },
+            "status": {
+              "title": "Status",
+              "type": "integer"
+            },
+            "title": {
+              "title": "Title",
+              "type": "string"
+            },
+            "trace_id": {
+              "title": "Trace Id",
+              "type": "string"
+            },
+            "type": {
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "title",
+            "status",
+            "detail",
+            "instance",
+            "code",
+            "trace_id"
+          ],
+          "title": "Problem",
+          "type": "object"
+        },
+        "Quote": {
+          "additionalProperties": false,
+          "properties": {
+            "booking_ref": {
+              "minLength": 1,
+              "title": "Booking Ref",
+              "type": "string"
+            },
+            "breakdown": {
+              "$ref": "#/$defs/Breakdown"
+            },
+            "conditions_text": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Conditions Text"
+            },
+            "created_at": {
+              "title": "Created At",
+              "type": "string"
+            },
+            "id": {
+              "title": "Id",
+              "type": "string"
+            },
+            "item_ids": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Item Ids",
+              "type": "array"
+            },
+            "operation_type": {
+              "enum": [
+                "cancel_booking",
+                "cancel_item",
+                "change_dates",
+                "change_room",
+                "name_correction",
+                "apply_waiver",
+                "issue_credit"
+              ],
+              "title": "Operation Type",
+              "type": "string"
+            },
+            "params": {
+              "additionalProperties": true,
+              "title": "Params",
+              "type": "object"
+            },
+            "policy_tier_label": {
+              "title": "Policy Tier Label",
+              "type": "string"
+            },
+            "policy_version": {
+              "title": "Policy Version",
+              "type": "string"
+            },
+            "quote_hash": {
+              "title": "Quote Hash",
+              "type": "string"
+            },
+            "valid_until": {
+              "title": "Valid Until",
+              "type": "string"
+            }
+          },
+          "required": [
+            "operation_type",
+            "booking_ref",
+            "id",
+            "breakdown",
+            "policy_version",
+            "policy_tier_label",
+            "valid_until",
+            "quote_hash",
+            "created_at"
+          ],
+          "title": "Quote",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "agency_id": {
+          "title": "Agency Id",
+          "type": "string"
+        },
+        "approval_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Approval Id"
+        },
+        "attempts": {
+          "default": 0,
+          "title": "Attempts",
+          "type": "integer"
+        },
+        "booking_ref": {
+          "title": "Booking Ref",
+          "type": "string"
+        },
+        "consent_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Consent Id"
+        },
+        "created_by": {
+          "$ref": "#/$defs/ActorRef"
+        },
+        "external_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "External Ref"
+        },
+        "history": {
+          "items": {
+            "$ref": "#/$defs/HistoryEntry"
+          },
+          "title": "History",
+          "type": "array"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "last_error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Problem"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "quote": {
+          "$ref": "#/$defs/Quote"
+        },
+        "refund_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Refund Ref"
+        },
+        "session_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Session Id"
+        },
+        "state": {
+          "enum": [
+            "proposed",
+            "quoted",
+            "awaiting_consent",
+            "consented",
+            "awaiting_approval",
+            "approved",
+            "executing",
+            "submitted",
+            "confirmed",
+            "verified",
+            "failed",
+            "compensating",
+            "compensated",
+            "expired",
+            "withdrawn"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "ticket_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ticket Id"
+        },
+        "type": {
+          "enum": [
+            "cancel_booking",
+            "cancel_item",
+            "change_dates",
+            "change_room",
+            "name_correction",
+            "apply_waiver",
+            "issue_credit"
+          ],
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "agency_id",
+        "type",
+        "booking_ref",
+        "state",
+        "quote",
+        "created_by"
+      ],
+      "title": "Operation",
+      "type": "object"
+    },
+    "requires_consent": false,
+    "side_effect": "read",
+    "source_kind": "opsdesk_ledger",
+    "version": 1
+  }
+]

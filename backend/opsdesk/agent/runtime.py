@@ -241,7 +241,7 @@ class AgentRuntime:
         builder.add_conditional_edges(
             "await_external",
             graph.route_after_await_external,
-            {"reason": "reason", "execute": "execute", "handoff": "handoff", "end": END},
+            {"reason": "reason", "execute": "execute", "verify": "verify", "handoff": "handoff", "end": END},
         )
         builder.add_conditional_edges(
             "verify",
@@ -311,12 +311,17 @@ class AgentRuntime:
         if event.type == "transactions.approval.decided":
             val = event.data.get("approval_id")
             return str(val) if val else None
+        if event.type == "transactions.operation.state_changed":
+            if str(event.data.get("to") or "") not in ("confirmed", "failed"):
+                return None
+            val = event.data.get("operation_id")
+            return str(val) if val else None
         if event.type == "travel.refund.status_changed":
             val = event.data.get("refund_ref")
             return str(val) if val else None
         return None
 
-    async def resume_on_event(self, event: EventEnvelope) -> int:
+    async def resume_on_event(self, event: EventEnvelope, *, wait: bool = True) -> int:
         """Resume any runs waiting on `event` (contract §13), idempotently by `event.id`."""
         if event.id in self._handled_event_ids:
             return 0
@@ -362,7 +367,12 @@ class AgentRuntime:
                     "data": dict(event.data),
                 },
             )
-            await self.wait_idle(rec.session_id)
+            if wait:
+                try:
+                    # Stay below core.events.HANDLER_TIMEOUT_S (10s) so slow resumed turns don't trigger relay retries.
+                    await self.wait_idle(rec.session_id, timeout_s=8.0)
+                except TimeoutError:
+                    pass
             resumed += 1
         if resumed > 0:
             self._handled_event_ids.add(event.id)

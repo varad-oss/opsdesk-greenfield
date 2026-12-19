@@ -48,6 +48,11 @@ jobs:
         run: |
           uv run alembic upgrade heads
           uv run pytest -q -p no:cacheprovider
+      - name: Scripted agent evals
+        working-directory: backend
+        run: |
+          uv run python -m opsdesk.iam.demo_users
+          uv run python -m opsdesk.agent.evals --mode scripted --out /tmp/evals-ci.json
 
   migrations:
     name: migrations

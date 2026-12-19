@@ -10,6 +10,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from opsdesk.agent import adapters
 from opsdesk.agent.models import (
     BulkPlanRow,
     CaseIssueRow,
@@ -46,13 +47,15 @@ from opsdesk.agent.schemas import (
     Stage,
     WaitingFor,
 )
-from opsdesk.agent.standins import standin_store
+from opsdesk.agent.standins import standin_store, using_standin_tools
 from opsdesk.core import db, tenancy
+from opsdesk.core.errors import ProblemError
 from opsdesk.core.ids import new_id
 from opsdesk.core.money import Money
 from opsdesk.core.tenancy import Principal
 from opsdesk.core.time import now
 from opsdesk.core.types import SourceRef
+from opsdesk.transactions import public as transactions_public
 
 
 def _agency_for(principal: Principal, fallback: str | None = None) -> str:
@@ -640,7 +643,18 @@ async def _assemble_view(dbs: AsyncSession, srow: SessionRow) -> AssistSessionVi
         .scalars()
         .all()
     )
-    operations = standin_store().operations_for_session(session_id, srow.agency_id)
+    ops_by_id = {op.id: op for op in standin_store().operations_for_session(session_id, srow.agency_id)}
+    if not using_standin_tools():
+        try:
+            real_ops = await transactions_public.list_operations()
+            for rop in real_ops:
+                if rop.session_id == session_id:
+                    adapted = adapters.to_ledger_operation(rop)
+                    if adapted is not None:
+                        ops_by_id[adapted.id] = adapted
+        except ProblemError:
+            pass
+    operations = list(ops_by_id.values())
     attachment_ids = [doc_id for r in msg_rows for doc_id in r.attachment_document_ids]
     session_documents = standin_store().documents_for_ids(attachment_ids, srow.agency_id)
     return AssistSessionView(

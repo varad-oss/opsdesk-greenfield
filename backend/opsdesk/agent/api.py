@@ -14,6 +14,8 @@ from opsdesk.agent import bulk_plan as bulk_plan_svc
 from opsdesk.agent import consent as consent_mgr
 from opsdesk.agent import copilot as copilot_svc
 from opsdesk.agent import persistence
+from opsdesk.agent import public as agent_public
+from opsdesk.agent.evals import report as eval_report
 from opsdesk.agent.events import AgentStreamEvent
 from opsdesk.agent.runtime import get_runtime
 from opsdesk.agent.schemas import (
@@ -26,6 +28,7 @@ from opsdesk.agent.schemas import (
     ConsentRequest,
     CopilotAsk,
     EvalSummary,
+    Finding,
     HandoffBrief,
     MessageAccepted,
     NewAgentMessage,
@@ -34,8 +37,9 @@ from opsdesk.agent.schemas import (
     RunStarted,
     RunStatus,
 )
-from opsdesk.agent.standins import standin_store
+from opsdesk.agent.standins import standin_store, using_standin_tools
 from opsdesk.agent.testing import store
+from opsdesk.core import tenancy
 from opsdesk.core.deps import CurrentPrincipal, require_roles
 from opsdesk.core.errors import PROBLEM_RESPONSES, ProblemError, not_found
 from opsdesk.core.ids import new_id
@@ -43,6 +47,7 @@ from opsdesk.core.money import Money
 from opsdesk.core.pagination import Page, PageParams, decode_cursor, encode_cursor
 from opsdesk.core.tenancy import STAFF_ROLES, Principal
 from opsdesk.core.time import now
+from opsdesk.transactions import public as transactions_public
 
 router = APIRouter(tags=["agent"], responses=PROBLEM_RESPONSES)
 
@@ -90,12 +95,32 @@ async def list_sessions(principal: AgencyUser, page: Annotated[PageParams, Query
     return _paged(mine, page)
 
 
+def _sanitize_agency_findings(findings: list[Finding]) -> list[Finding]:
+    """Strip internal supplier side-conversation metadata from findings returned to agency users."""
+    out: list[Finding] = []
+    for f in findings:
+        raw_convs = f.data.get("conversations")
+        if isinstance(raw_convs, list):
+            safe_convs = [
+                {
+                    "status": c.get("status"),
+                    "hours_since_supplier_reply": c.get("hours_since_supplier_reply"),
+                }
+                for c in raw_convs
+                if isinstance(c, dict)
+            ]
+            out.append(f.model_copy(update={"data": {**f.data, "conversations": safe_convs}}))
+        else:
+            out.append(f)
+    return out
+
+
 @router.get("/assist/sessions/{session_id}")
 async def get_session(principal: AgencyUser, session_id: str) -> AssistSessionView:
     view = await persistence.load_session_view(principal, session_id)
     if view is None:
         raise not_found("session")
-    return view
+    return view.model_copy(update={"findings": _sanitize_agency_findings(view.findings)})
 
 
 @router.post("/assist/sessions/{session_id}/messages", status_code=202)
@@ -190,20 +215,30 @@ async def record_consent(
     if request is None:
         raise not_found("consent request")
     wanted: Literal["approved", "declined"] = "approved" if body.decision == "approved" else "declined"
-    # shortcut: expiry is read from stand-in operations only; execute re-checks freshness for real ones.
+    valid_until = None
     raw_op = standin_store().operations.get(request.operation_id)
-    op = raw_op if raw_op is not None and raw_op.agency_id == principal.agency_id else None
+    if raw_op is not None and raw_op.agency_id == principal.agency_id:
+        valid_until = raw_op.quote.valid_until
+    elif not using_standin_tools():
+        try:
+            with tenancy.use(principal):
+                real_op = await transactions_public.get(request.operation_id)
+                valid_until = real_op.quote.valid_until
+        except ProblemError:
+            valid_until = None
     outcome = consent_mgr.validate_decision(
         request,
         wanted,
         body.quote_hash,
         at=now(),
-        quote_valid_until=op.quote.valid_until if op is not None else None,
+        quote_valid_until=valid_until,
     )
     if outcome.idempotent:
         return outcome.request
 
+    cond_dicts = [c.model_dump(mode="json") for c in (body.conditions or [])]
     await persistence.upsert_consent_request(principal, outcome.request)
+    agent_public.record_consent_proof(request.id, conditions=cond_dicts, channel="assistant_card")
     await get_runtime().resume(
         principal,
         session_id,
@@ -212,7 +247,7 @@ async def record_consent(
             "decision": wanted,
             "consent_request_id": request.id,
             "quote_hash": body.quote_hash,
-            "conditions": [c.model_dump(mode="json") for c in (body.conditions or [])],
+            "conditions": cond_dicts,
             "expired": outcome.expired,
         },
     )
@@ -247,7 +282,7 @@ async def get_run(principal: CurrentPrincipal, run_id: str) -> RunDetail:
     return RunDetail(
         run=detail.run.model_copy(update={"cost": Money.zero(), "tokens_in": 0, "tokens_out": 0, "model_calls": 0}),
         steps=[s.model_copy(update={"cost": None}) for s in detail.steps if s.kind != "llm"],
-        findings=detail.findings,
+        findings=_sanitize_agency_findings(detail.findings),
         options=detail.options,
     )
 
@@ -285,6 +320,9 @@ async def disruption_plan(principal: Leads, disruption_id: str) -> BulkPlan:
 
 @router.get("/agent/evals/latest")
 async def latest_evals(_: Staff) -> EvalSummary:
+    report = eval_report.latest()
+    if report is not None:
+        return report.summary
     return EvalSummary(
         run_id="eval_stub",
         mode="scripted",

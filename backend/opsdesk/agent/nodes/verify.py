@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from opsdesk.agent import conversation, persistence, registry
+from opsdesk.agent import adapters, conversation, persistence, registry
 from opsdesk.agent.casefile import CaseFile
 from opsdesk.agent.conversation import ReplyPart
 from opsdesk.agent.events import (
@@ -12,7 +12,6 @@ from opsdesk.agent.events import (
     StepCompletedEvent,
 )
 from opsdesk.agent.nodes import NodeHooks, deterministic_id
-from opsdesk.agent.schemas import LedgerOperation
 from opsdesk.agent.standins import tools_for_runtime
 
 
@@ -44,13 +43,12 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
     await persistence.upsert_step(principal, call.step)
     hooks.emit(state.session_id, StepCompletedEvent(data=call.step))
 
-    if not call.result.ok or not isinstance(call.result.data, LedgerOperation):
+    verified_op = adapters.to_ledger_operation(call.result.data) if call.result.ok else None
+    if verified_op is None:
         state.route = "handoff"
         detail = call.result.error.detail if call.result.error else "Verification call failed."
         state.handoff_reason = detail
         return state
-
-    verified_op = call.result.data
     state.operations = [existing for existing in state.operations if existing.id != verified_op.id] + [verified_op]
     hooks.emit(state.session_id, OperationUpdatedEvent(data=verified_op))
 

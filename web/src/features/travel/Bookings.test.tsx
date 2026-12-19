@@ -22,6 +22,7 @@ function display(component: React.ReactNode) {
 test('shows the hotel deadline, travellers, amount and active tier', async () => {
   signIn('agy_mns')
   display(<BookingContextCard bookingRef="TBOH-418230" />)
+  expect(screen.getByRole('heading', { name: 'Booking' })).toBeInTheDocument()
   expect(await screen.findByText('Azure Creek Hotel')).toBeInTheDocument()
   expect(screen.getByText('Anil Rao, Meera Rao')).toBeInTheDocument()
   expect(screen.getByText('1 night').closest('li')).toHaveAttribute('aria-current', 'true')

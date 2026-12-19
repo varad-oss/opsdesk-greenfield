@@ -67,15 +67,16 @@ export function BookingContextCard({ bookingRef }: { bookingRef: string }) {
       params: { path: { booking_ref: bookingRef } }, signal,
     })).data,
   })
-  if (isPending) return <Skeleton className="h-56" />
-  if (error || !data) return <p role="alert">{error?.message ?? 'Booking unavailable.'}</p>
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{data.booking_ref}</CardTitle>
-        <StayStatus booking={data} />
+        <CardTitle>Booking</CardTitle>
+        {data && <StayStatus booking={data} />}
       </CardHeader>
+      {isPending ? <CardContent><Skeleton className="h-40" /></CardContent> :
+        error || !data ? <CardContent role="alert">{error?.message ?? 'Booking unavailable.'}</CardContent> :
       <CardContent className="space-y-4">
+        <p className="font-mono text-xs text-muted">{data.booking_ref}</p>
         {data.items.map(item => (
           <div key={item.id} className="space-y-1">
             <div className="flex flex-wrap justify-between gap-2">
@@ -97,7 +98,7 @@ export function BookingContextCard({ bookingRef }: { bookingRef: string }) {
           Amount paid <MoneyText className="font-semibold" value={data.paid} />
         </p>
         {data.policy && data.status === 'confirmed' && <PolicyDetails policy={data.policy} />}
-      </CardContent>
+      </CardContent>}
     </Card>
   )
 }

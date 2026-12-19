@@ -21,6 +21,7 @@ import { type Ticket, useLiveTickets, useNames, useRoutingReason, useTicket } fr
 import { ChangeIntent } from './ChangeIntent'
 import { Conversation } from './Conversation'
 import { useDraft } from './drafts'
+import { EscalationNotice } from './Escalation'
 import { formatHotelTime, formatTime, REGION } from './format'
 import { History } from './History'
 import { formatMatch } from './IntentPicker'
@@ -78,6 +79,9 @@ function Workspace({ ticket }: { ticket: Ticket }) {
           <SideConversationsPanel ticketId={ticket.id} />
         </div>
         <div className="space-y-4">
+          {ticket.status === 'escalated' && ticket.escalation && (
+            <EscalationNotice ticket={ticket} escalation={ticket.escalation} />
+          )}
           <Details ticket={ticket} names={names} />
           <LinkedTickets ticketId={ticket.id} />
           {ticket.booking_ref && <BookingContextCard bookingRef={ticket.booking_ref} />}

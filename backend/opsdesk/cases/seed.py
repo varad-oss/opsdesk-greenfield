@@ -142,6 +142,7 @@ def _rows(seed: TicketSeed, t0: datetime, users: dict[str, UserSeed], details: b
         rows.append(event("moved", "ticket.assigned", f"Assigned to {seed.assignee_id}", last, actor, **data))
     if seed.escalate_to:
         ticket.escalation_id = f"esc_{suffix}"
+        ticket.assignee_id = seed.escalate_to  # assignee_id in the seed is who escalated it
         sender = seed.assignee_id or seed.escalate_to
         reason = next((m.body for m in reversed(seed.messages) if m.kind == "internal"), "Needs an escalation manager")
         rows.append(

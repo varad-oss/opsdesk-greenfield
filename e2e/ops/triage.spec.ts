@@ -24,7 +24,7 @@ test('a ticket the assistant raises appears in open triage, and an agent takes i
   const priya = await signIn(browser, 'Priya')
   await priya.goto('/agency/assist')
   await priya.getByRole('button', { name: 'New conversation' }).click()
-  await priya.getByLabel('Message').fill('Pls check reconfirmation status for TBOH-421664.')
+  await priya.getByLabel('Message').fill('Where is our Kapoor refund RF-77120?')
   await priya.getByRole('button', { name: 'Send' }).click()
 
   // Anita does not reload: the live stream brings the ticket in, newest first.

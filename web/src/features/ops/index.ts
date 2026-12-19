@@ -27,6 +27,12 @@ export const routes: AppRoute[] = [
     nav: { label: 'My queue', section: 'ops', order: 20 },
   },
   {
+    path: '/ops/at-risk',
+    element: createElement(QueuePage, { key: 'at_risk', view: 'at_risk' }),
+    roles: STAFF,
+    nav: { label: 'At risk', section: 'ops', order: 25 },
+  },
+  {
     path: '/ops/browse',
     element: createElement(BrowsePage),
     roles: STAFF,

@@ -6,7 +6,8 @@ from typing import Any
 import pytest
 from sqlalchemy import text
 
-from opsdesk.core import db, jobs, tenancy
+from opsdesk.core import db, events, jobs, tenancy
+from opsdesk.core.background import Poller
 from opsdesk.core.jobs import JobSpec
 from opsdesk.core.testing import until
 from opsdesk.core.time import frozen, now
@@ -127,3 +128,26 @@ async def test_a_kind_nobody_handles_yet_stays_in_the_queue() -> None:
     job_id = await enqueue_job("test.later", {})
     assert not await jobs.run_next_job()
     assert (await job(job_id)).state == "queued"
+
+
+async def test_a_recurring_job_runs_by_itself_again_and_again_even_after_a_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def no_events() -> bool:
+        return False
+
+    # Stopping the real relay halfway would leave an event reserved, and a later test would receive it.
+    monkeypatch.setattr(events, "relay", Poller("no_events", no_events))
+    jobs.register_jobs(
+        [
+            JobSpec(kind="test.often", handler=record, every_s=0.01),
+            JobSpec(kind="test.often_failing", handler=fail, every_s=0.01),
+        ]
+    )
+    loops = asyncio.create_task(jobs.run_job_loop())
+    try:
+        await until(lambda: sum("role" in r for r in ran) >= 3 and sum("role" not in r for r in ran) >= 3)
+    finally:
+        loops.cancel()
+        await asyncio.gather(loops, return_exceptions=True)
+    assert {"agency": None, "role": "system"} in ran

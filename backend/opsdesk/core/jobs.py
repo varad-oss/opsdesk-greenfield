@@ -2,6 +2,7 @@
 
 Add one with platform.public.enqueue_job(). A handler runs as the system principal, inside the agency named by
 payload["agency_id"] if there is one. It must be safe to run twice: after a crash the job starts again.
+A JobSpec with every_s needs no enqueue_job(): it runs at that interval for as long as the app does.
 """
 
 import asyncio
@@ -33,6 +34,7 @@ class JobSpec(BaseModel):
     handler: Callable[[dict[str, Any]], Awaitable[None]]
     max_attempts: int = 5
     backoff_s: int = 10
+    every_s: float | None = None  # runs by itself at this interval, in every API process, and not from the table
 
 
 _registry: dict[str, JobSpec] = {}
@@ -151,9 +153,20 @@ async def _housekeeping() -> bool:
     return False
 
 
+def _recurring(spec: JobSpec, every_s: float) -> Poller:
+    async def work() -> bool:
+        start_trace()
+        with tenancy.use(tenancy.system_principal()):
+            await spec.handler({})
+        return False
+
+    return Poller(spec.kind, work, idle_s=every_s)
+
+
 async def run_job_loop() -> None:
-    """Everything that runs beside the API: the event relay, the job workers and hourly housekeeping."""
-    loops = [events.relay, *_workers, Poller("housekeeping", _housekeeping, idle_s=3600)]
+    """Everything that runs beside the API: the event relay, the job workers, recurring jobs and housekeeping."""
+    recurring = [_recurring(spec, spec.every_s) for spec in _registry.values() if spec.every_s]
+    loops = [events.relay, *_workers, *recurring, Poller("housekeeping", _housekeeping, idle_s=3600)]
     async with asyncio.TaskGroup() as group:
         for loop in loops:
             group.create_task(loop.run())

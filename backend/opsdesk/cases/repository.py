@@ -94,6 +94,10 @@ async def open_load(session: AsyncSession) -> dict[str, int]:
     return {row.user_id: row.tickets for row in rows}
 
 
+async def agencies_with_open_tickets(session: AsyncSession) -> list[str]:
+    return list(await session.scalars(text("SELECT agency_id FROM cases.agencies_with_open_tickets()")))
+
+
 def _order(sort: Sort) -> tuple[InstrumentedAttribute[datetime], bool]:
     return getattr(TicketRow, sort.removeprefix("-")), sort.startswith("-")
 

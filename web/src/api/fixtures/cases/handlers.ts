@@ -54,6 +54,7 @@ function change(request: Request, ticket: Ticket, fields: Partial<Ticket>, type:
 const VIEWS: Record<string, (ticket: Ticket, me?: string) => boolean> = {
   triage: (ticket) => !ticket.assignee_id && ticket.status !== 'escalated',
   mine: (ticket, me) => ticket.assignee_id === me,
+  at_risk: (ticket) => ['at_risk', 'breached'].includes(ticket.sla.state),
 }
 
 export const handlers = [
@@ -67,7 +68,9 @@ export const handlers = [
           : VIEWS[String(params.view)]
     if (!shown) return problem(422, 'validation_failed', 'Unknown view')
     const open = tickets.filter((ticket) => !['resolved', 'closed'].includes(ticket.status))
-    return HttpResponse.json({ items: open.filter((ticket) => shown(ticket, actor(request).id)), next_cursor: null })
+    const items = open.filter((ticket) => shown(ticket, actor(request).id))
+    if (params.view === 'at_risk') items.sort((a, b) => (a.sla.minutes_remaining ?? 0) - (b.sla.minutes_remaining ?? 0))
+    return HttpResponse.json({ items, next_cursor: null })
   }),
   http.get('*/api/v1/tickets', ({ request }) => HttpResponse.json({ items: visible(request), next_cursor: null })),
   http.post('*/api/v1/tickets', async ({ request }) => {

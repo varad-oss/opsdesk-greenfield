@@ -1,6 +1,7 @@
-"""Events this module emits, and the events it listens to (contract §10). Published from M2-11."""
+"""Events this module emits, and the events it listens to (contract §10)."""
 
-from opsdesk.core.events import EventPayload, Handler
+from opsdesk.cases import public as cases
+from opsdesk.core.events import EventEnvelope, EventPayload, Handler
 from opsdesk.core.time import UtcDatetime
 from opsdesk.sla.public import DueReason
 
@@ -21,5 +22,12 @@ class TicketBreached(EventPayload):
     due_at: UtcDatetime
 
 
+async def ticket_changed(event: EventEnvelope) -> None:
+    """A change can move the due time, so it is not left to the next round of the job."""
+    from opsdesk.sla.evaluator import announce  # it publishes the events above
+
+    await announce(await cases.get_ticket(event.subject))
+
+
 EVENTS: list[type[EventPayload]] = [TicketAtRisk, TicketBreached]
-SUBSCRIPTIONS: list[tuple[str, Handler]] = []
+SUBSCRIPTIONS: list[tuple[str, Handler]] = [("cases.ticket.*", ticket_changed)]

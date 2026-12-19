@@ -12,8 +12,10 @@ test('a ticket the assistant raises appears in the open queue of its agent, who 
     .getByRole('row')
     .filter({ hasText: 'TBOH-415907' })
     .filter({ has: mei.getByText('Assistant', { exact: true }) })
-  await expect(mei.getByRole('link', { name: /Kapoor refund has not arrived/ })).toBeVisible()
-  const before = await raised.count()
+  await expect(mei.getByRole('row').nth(1)).toBeVisible() // the list has loaded
+  // Other tests raise tickets like this one too, so wait for a new one on top rather than count them.
+  const newest = async () => ((await raised.count()) ? raised.first().getByRole('link').getAttribute('href') : null)
+  const before = await newest()
 
   const priya = await signIn(browser, 'Priya')
   await priya.goto('/agency/assist')
@@ -22,7 +24,7 @@ test('a ticket the assistant raises appears in the open queue of its agent, who 
   await priya.getByRole('button', { name: 'Send' }).click()
 
   // Mei does not reload: the live stream brings the ticket in, newest first.
-  await expect(raised).toHaveCount(before + 1, { timeout: 120_000 })
+  await expect.poll(newest, { timeout: 120_000 }).not.toBe(before)
   await expect(raised.first()).toContainText('Monsoon Trails')
   await raised.first().getByRole('link').click()
 

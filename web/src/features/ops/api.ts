@@ -12,7 +12,7 @@ export type MessageKind = Exclude<TicketMessage['kind'], 'system'>
 export type NewTicket = Omit<cases['schemas']['CreateTicket'], 'attachment_document_ids' | 'created_via' | 'tags'>
 export type IntentCode = NonNullable<NewTicket['intent_code']>
 
-export type Queue = 'triage' | 'mine' | `region:${string}` | `intent:${string}`
+export type Queue = 'triage' | 'mine' | 'at_risk' | `region:${string}` | `intent:${string}`
 
 const queueKey = ['ops', 'queue']
 const ticketKey = (id: string) => ['ops', 'ticket', id]
@@ -182,6 +182,8 @@ export function useLiveTickets() {
     'cases.ticket.status_changed': changed,
     'cases.ticket.escalated': changed,
     'cases.message.added': changed,
+    'sla.ticket.at_risk': changed,
+    'sla.ticket.breached': changed,
   })
 }
 

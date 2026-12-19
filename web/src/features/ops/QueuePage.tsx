@@ -4,7 +4,8 @@ import { type Queue, type Ticket, useLiveTickets, useNames, useQueue } from './a
 import { formatTime } from './format'
 import { FreeCancellation, LoadError, PriorityBadge, RaisedVia } from './parts'
 
-const QUEUES: Record<'triage' | 'mine', { title: string; about: string; empty: string; hint: string }> = {
+type Screen = 'triage' | 'mine' | 'at_risk'
+const QUEUES: Record<Screen, { title: string; about: string; empty: string; hint: string }> = {
   triage: {
     title: 'Triage',
     about: 'Unfinished tickets that nobody has yet, newest first.',
@@ -17,11 +18,17 @@ const QUEUES: Record<'triage' | 'mine', { title: string; about: string; empty: s
     empty: 'No tickets are assigned to you',
     hint: 'New tickets come to you while you are online, or open one in Triage and choose “Assign to me”.',
   },
+  at_risk: {
+    title: 'At risk',
+    about: 'Unfinished tickets that are late or close to it, the most urgent first, whoever has them.',
+    empty: 'Nothing is at risk',
+    hint: 'A ticket appears here when a quarter of its time is left, or one hour if that is more.',
+  },
 }
 
 const COLUMNS = ['Time left', 'Ticket', 'Priority', 'Status', 'Request', 'Agency', 'Free cancellation', 'Raised']
 
-export function QueuePage({ view }: { view: 'triage' | 'mine' }) {
+export function QueuePage({ view }: { view: Screen }) {
   const { title, about, empty, hint } = QUEUES[view]
   return (
     <div className="space-y-4">
@@ -29,7 +36,7 @@ export function QueuePage({ view }: { view: 'triage' | 'mine' }) {
         <h1 className="text-xl font-semibold">{title}</h1>
         <p className="text-sm text-muted">{about}</p>
       </div>
-      <TicketList view={view} label={title} empty={empty} hint={hint} />
+      <TicketList view={view} label={title} empty={empty} hint={hint} owner={view === 'at_risk'} />
     </div>
   )
 }

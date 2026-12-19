@@ -160,6 +160,23 @@ async def open_load() -> dict[str, int]:
         return await repository.open_load(session)
 
 
+async def agencies_with_open_tickets() -> list[str]:
+    async with transaction() as session:
+        return await repository.agencies_with_open_tickets(session)
+
+
+async def at_risk() -> list[Ticket]:
+    """Every unfinished ticket that is at risk or breached, the most urgent first."""
+    found: list[Ticket] = []
+    cursor = None
+    while True:
+        page = await view("at_risk", PageParams(limit=200, cursor=cursor))
+        found += page.items
+        cursor = page.next_cursor
+        if cursor is None:
+            return found
+
+
 async def ticket_page(
     filters: TicketFilters, page: PageParams, sort: Sort = "-created_at", where: Sequence[Condition] = ()
 ) -> Page[Ticket]:

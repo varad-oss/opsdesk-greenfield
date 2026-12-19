@@ -86,6 +86,22 @@ async def update_session_status(
                 row.ticket_ids = merged
 
 
+async def append_session_ticket_ids(
+    principal: Principal,
+    session_id: str,
+    ticket_ids: list[str],
+) -> None:
+    """Append ticket IDs to a session without altering its current status."""
+    if not ticket_ids:
+        return
+    with tenancy.use(principal):
+        async with db.session() as dbs:
+            row = await dbs.get(SessionRow, session_id)
+            if row is None:
+                return
+            row.ticket_ids = list(dict.fromkeys([*row.ticket_ids, *ticket_ids]))
+
+
 async def list_sessions_for_user(principal: Principal) -> list[AgentSession]:
     with tenancy.use(principal):
         async with db.session() as dbs:
@@ -503,6 +519,8 @@ async def _assemble_view(dbs: AsyncSession, srow: SessionRow) -> AssistSessionVi
         .all()
     )
     operations = standin_store().operations_for_session(session_id, srow.agency_id)
+    attachment_ids = [doc_id for r in msg_rows for doc_id in r.attachment_document_ids]
+    session_documents = standin_store().documents_for_ids(attachment_ids, srow.agency_id)
     return AssistSessionView(
         session=_to_session(srow),
         messages=[_to_message(r) for r in msg_rows],
@@ -511,7 +529,7 @@ async def _assemble_view(dbs: AsyncSession, srow: SessionRow) -> AssistSessionVi
         options=[_to_option(r) for r in option_rows],
         consent_requests=[_to_consent(r) for r in consent_rows],
         operations=operations,
-        documents=[],
+        documents=session_documents,
         handoffs=[HandoffBrief.model_validate(r.brief) for r in handoff_rows],
     )
 

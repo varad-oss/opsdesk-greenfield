@@ -200,6 +200,11 @@ class AgentRuntime:
         builder.add_conditional_edges(
             "investigate",
             graph.route_after_investigate,
+            {"analyse_documents": "analyse_documents", "handoff": "handoff"},
+        )
+        builder.add_conditional_edges(
+            "analyse_documents",
+            graph.route_after_analyse_documents,
             {"reason": "reason", "handoff": "handoff"},
         )
         builder.add_conditional_edges(

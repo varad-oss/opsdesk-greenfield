@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from opsdesk.agent.evals.scenario import BookingFixture, FlightFixture, RefundFixture, World
+from opsdesk.agent.evals.scenario import BookingFixture, DocumentFixture, FlightFixture, RefundFixture, World
 from opsdesk.agent.standins import (
     BookingSnapshot,
+    DocType,
+    DocumentRecord,
     FlightStatusSnapshot,
     PolicyTierSnapshot,
     RefundSnapshot,
@@ -15,6 +17,34 @@ from opsdesk.agent.standins import (
 from opsdesk.ai.public import clear_failed_purposes, fail_purposes
 from opsdesk.core.money import Money
 from opsdesk.core.time import now
+
+_DOC_KIND_TO_TYPE: dict[str, DocType] = {
+    "airline_notice": "airline_cancellation_notice",
+    "medical_certificate": "medical_certificate",
+    "voucher": "hotel_voucher",
+    "invoice": "invoice",
+    "passport_copy_redacted": "passport_bio_page",
+    "other": "other",
+}
+
+
+def _to_document_record(doc: DocumentFixture, agency_id: str) -> DocumentRecord:
+    import hashlib
+
+    raw_bytes = doc.text.encode("utf-8")
+    return DocumentRecord(
+        id=doc.id,
+        agency_id=agency_id,
+        uploaded_by="usr_priya",
+        filename=f"{doc.id}.pdf",
+        mime="application/pdf",
+        size_bytes=len(raw_bytes),
+        sha256=hashlib.sha256(raw_bytes).hexdigest(),
+        status="uploaded",
+        doc_type_hint=_DOC_KIND_TO_TYPE.get(doc.kind, "other"),
+        raw_text=doc.text,
+        created_at=now(),
+    )
 
 
 def _build_policy_tiers(booking: BookingFixture) -> list[PolicyTierSnapshot]:
@@ -127,10 +157,12 @@ class StandinWorld:
         if world.model_failures:
             fail_purposes(world.model_failures)
 
-        warnings: list[str] = []
         if world.documents:
-            warnings.append(f"StandinWorld: {len(world.documents)} document override(s) not yet wired")
-        return warnings
+            default_agency = world.bookings[0].agency_id if world.bookings else "agy_mns"
+            for doc in world.documents:
+                store.add_document(_to_document_record(doc, default_agency))
+
+        return []
 
     async def advance(self, hours: float) -> list[str]:
         return [f"StandinWorld: skipped wait_hours={hours} (simulated clock not yet wired)"]

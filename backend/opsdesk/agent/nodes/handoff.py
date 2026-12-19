@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from opsdesk.agent import conversation, handoff_composer, persistence, registry
+from opsdesk.agent import conversation, handoff_composer, persistence, registry, tickets
 from opsdesk.agent.casefile import CaseFile
 from opsdesk.agent.conversation import ReplyPart
 from opsdesk.agent.events import (
@@ -118,10 +118,9 @@ async def create_brief_for_issue(
 ) -> HandoffBrief | None:
     """Create, verify, persist, and escalate/route one HandoffBrief (idempotent per issue)."""
     principal = state.principal.to_principal()
-    ordinal_key = str(issue.ordinal) if issue is not None else "0"
     ticket_id = issue.ticket_id if issue is not None else None
     if ticket_id is None:
-        ticket_id = await _open_ticket(state, hooks, issue=issue, reason=reason, stage=stage, ordinal_key=ordinal_key)
+        ticket_id = await tickets.ensure_ticket(state, hooks, issue=issue, stage=stage, description=reason)
     if ticket_id is None:
         # No ticket means nobody would see the brief; leave the issue open rather than claim a hand-off.
         return None
@@ -175,8 +174,17 @@ async def create_brief_for_issue(
         brief = call.result.data
         state.handoffs = [h for h in state.handoffs if h.id != brief.id] + [brief]
         await persistence.upsert_handoff_brief(principal, brief)
-        await persistence.update_session_status(principal, state.session_id, "active", ticket_ids=[ticket_id])
+        await persistence.append_session_ticket_ids(principal, state.session_id, [ticket_id])
         hooks.emit(state.session_id, HandoffCreatedEvent(data=brief))
+
+        await tickets.add_note(
+            state,
+            hooks,
+            ticket_id=ticket_id,
+            body=f"Handoff brief {brief.id} attached. Reason: {reason}",
+            stage=stage,
+            key=f"handoff_{brief.id}",
+        )
 
         await _escalate_or_route_ticket(
             state,
@@ -197,45 +205,6 @@ async def create_brief_for_issue(
         await persistence.upsert_issue(principal, issue)
 
     return brief
-
-
-async def _open_ticket(
-    state: CaseFile,
-    hooks: NodeHooks,
-    *,
-    issue: CaseIssue | None,
-    reason: str,
-    stage: Stage,
-    ordinal_key: str,
-) -> str | None:
-    """Open the real ticket the brief belongs to, so the hand-off is visible in triage."""
-    principal = state.principal.to_principal()
-    ref = state.booking_ref_by_issue.get(issue.id) if issue is not None else None
-    arguments: dict[str, object] = {
-        "title": (issue.summary if issue is not None else "Agency request")[:200],
-        "description": reason,
-        "case_group_id": state.session_id,
-    }
-    if issue is not None and issue.intent_code != "other":
-        arguments["intent_code"] = issue.intent_code
-    if ref is not None:
-        arguments["booking_ref"] = ref
-    call = await registry.execute(
-        "cases.create_ticket",
-        arguments,
-        principal=principal,
-        stage=stage,
-        run_id=state.run_id,
-        step_id=deterministic_id("stp", state.run_id, "ticket", ordinal_key),
-        session_id=state.session_id,
-        tools=tools_for_runtime(),
-    )
-    state.steps.append(call.step)
-    state.step_counter += 1
-    await persistence.upsert_step(principal, call.step)
-    hooks.emit(state.session_id, StepCompletedEvent(data=call.step))
-    ticket_id = getattr(call.result.data, "id", None) if call.result.ok else None
-    return ticket_id if isinstance(ticket_id, str) else None
 
 
 HONEST_HANDOFF = (

@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 
 from opsdesk.agent import consent as consent_mgr
-from opsdesk.agent import conversation, persistence
+from opsdesk.agent import conversation, persistence, tickets
 from opsdesk.agent.casefile import CaseFile
 from opsdesk.agent.conversation import ReplyPart
 from opsdesk.agent.events import (
@@ -18,6 +18,7 @@ from opsdesk.agent.events import (
 )
 from opsdesk.agent.nodes import NodeHooks, deterministic_id, format_inr, handoff
 from opsdesk.agent.schemas import AgentStep
+from opsdesk.core.money import Money
 from opsdesk.core.time import now
 
 
@@ -48,6 +49,26 @@ async def _settle_non_actionable_issues(state: CaseFile, hooks: NodeHooks) -> di
             and state.reconfirm_results[item.id].get("status") == "confirmed"
             and state.reconfirm_results[item.id].get("hotel_confirmation_no")
         ):
+            tid = await tickets.ensure_ticket(state, hooks, issue=item, stage="converse")
+            conf_no = str(state.reconfirm_results[item.id].get("hotel_confirmation_no", ""))
+            ref = state.booking_ref_by_issue.get(item.id, "")
+            await tickets.add_note(
+                state,
+                hooks,
+                ticket_id=tid,
+                body=f"Reconfirmed booking {ref} with supplier; hotel confirmation number {conf_no}.",
+                stage="converse",
+                key="reconfirmed",
+            )
+            await tickets.update_status(
+                state,
+                hooks,
+                ticket_id=tid,
+                status="resolved",
+                stage="converse",
+                key="reconfirmed",
+                reason=f"Reconfirmed with supplier ({conf_no})",
+            )
             item.status = "resolved"
             await persistence.upsert_issue(principal, item)
             parts[item.id] = ReplyPart(kind="reconfirmation", issue_id=item.id, ordinal=item.ordinal)
@@ -60,6 +81,37 @@ async def _settle_non_actionable_issues(state: CaseFile, hooks: NodeHooks) -> di
             and item.id not in state.handoff_reasons_by_issue
             and state.refund_results[item.id].get("refunds")
         ):
+            tid = await tickets.ensure_ticket(state, hooks, issue=item, stage="converse")
+            rf = state.refund_results[item.id]["refunds"][0]
+            rf_ref = str(rf.get("ref", ""))
+            rf_status = str(rf.get("status", "processing"))
+            age_days = int(rf.get("age_days", 0))
+            sla_days = int(state.policy_rules.get("refund.sla.days", 7))
+            raw_amt = rf.get("amount") or {}
+            amt = Money(
+                amount_minor=int(raw_amt.get("amount_minor", 0)),
+                currency=str(raw_amt.get("currency", "INR")),
+            )
+            await tickets.add_note(
+                state,
+                hooks,
+                ticket_id=tid,
+                body=(
+                    f"Refund {rf_ref} ({format_inr(amt)}) is {rf_status} "
+                    f"({age_days} days elapsed against {sla_days}-day SLA)."
+                ),
+                stage="converse",
+                key="refund_within_sla",
+            )
+            await tickets.update_status(
+                state,
+                hooks,
+                ticket_id=tid,
+                status="resolved",
+                stage="converse",
+                key="refund_within_sla",
+                reason=f"Refund {rf_ref} within SLA ({rf_status})",
+            )
             item.status = "resolved"
             await persistence.upsert_issue(principal, item)
             parts[item.id] = ReplyPart(kind="refund_status", issue_id=item.id, ordinal=item.ordinal)
@@ -102,6 +154,7 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
                 any(o.kind == "waiver_then_cancel" for o in state.options_by_issue.get(actionable.id, []))
                 and state.waiver_outcome is None
             )
+            actionable_tid = await tickets.ensure_ticket(state, hooks, issue=actionable, stage="converse")
 
             # Conditional consent satisfied after supplier waiver approval -> auto-execute ₹0 quote directly.
             if (
@@ -139,6 +192,18 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
                     state.consent_requests = [c for c in state.consent_requests if c.id != cr_id] + [approved_cr]
                 await persistence.upsert_consent_request(principal, approved_cr)
                 hooks.emit(state.session_id, ConsentRequestedEvent(data=approved_cr))
+
+                await tickets.add_note(
+                    state,
+                    hooks,
+                    ticket_id=actionable_tid,
+                    body=(
+                        f"Conditional consent satisfied after supplier waiver {quote.breakdown.waiver_applied} "
+                        f"for {ref}; requoted charge is {charge_text}. Proceeding to execute."
+                    ),
+                    stage="converse",
+                    key=f"waiver_auto_r{state.requote_round}",
+                )
 
                 step = AgentStep(
                     id=deterministic_id("stp", state.run_id, "converse", "waiver_auto", f"r{state.requote_round}"),
@@ -251,6 +316,19 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
             )
             if sent is None:
                 return state
+
+            await tickets.add_note(
+                state,
+                hooks,
+                ticket_id=actionable_tid,
+                body=(
+                    f"Presented {op.type.replace('_', ' ')} quote for {ref}: "
+                    f"charge {charge_text} (tier: {quote.policy_tier_label}); "
+                    f"awaiting agency consent ({cr_id})."
+                ),
+                stage="converse",
+                key=f"quote_r{state.requote_round}",
+            )
 
             step = AgentStep(
                 id=step_id,

@@ -118,6 +118,7 @@ class CaseFile(BaseModel):
     advisories: list[dict[str, Any]] = Field(default_factory=list)
     kb_hits: dict[str, list[dict[str, Any]]] = Field(default_factory=dict)
     conflicts: list[dict[str, Any]] = Field(default_factory=list)
+    document_assessments: list[dict[str, Any]] = Field(default_factory=list)
     findings: list[Finding] = Field(default_factory=list)
     options_by_issue: dict[str, list[ResolutionOption]] = Field(default_factory=dict)
     consent_requests: list[ConsentRequest] = Field(default_factory=list)

@@ -17,7 +17,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from opsdesk.agent import persistence, verifier
+from opsdesk.agent import documents, persistence, verifier
 from opsdesk.agent.casefile import CaseFile
 from opsdesk.agent.events import AssistantMessageEvent, StepCompletedEvent
 from opsdesk.agent.nodes import NodeHooks, deterministic_id, format_inr
@@ -117,18 +117,22 @@ def _render_consent_ask(state: CaseFile, part: ReplyPart, *, numbered: bool) -> 
             alt_titles = "; ".join(o.title for o in other_opts)
             alt_suffix = f" Other options available: {alt_titles}."
 
+    doc_notes = documents.disclosure_notes_for_issue(state, issue.id if issue is not None else None)
+    doc_suffix = f" {' '.join(doc_notes)}" if doc_notes else ""
+
     if numbered:
         ordinal = _issue_ordinal(state, part)
         return (
             f"{ordinal}. Booking {ref} ({booking.hotel}, {booking.city}; "
             f"travellers: {travellers}): '{quote.policy_tier_label}' cancellation tier — "
-            f"charge {charge_text}, refund {refund_text}.{cond_suffix}{alt_suffix} "
+            f"charge {charge_text}, refund {refund_text}.{cond_suffix}{alt_suffix}{doc_suffix} "
             "Please review and approve or decline the consent card to proceed."
         )
     return (
         f"Booking {ref} ({booking.hotel}, {booking.city}; travellers: {travellers}) is in the "
         f"'{quote.policy_tier_label}' cancellation tier. "
-        f"Cancelling now incurs a charge of {charge_text} and refunds {refund_text}.{cond_suffix}{alt_suffix} "
+        f"Cancelling now incurs a charge of {charge_text} and refunds {refund_text}."
+        f"{cond_suffix}{alt_suffix}{doc_suffix} "
         "Please review and approve or decline the consent card to proceed."
     )
 

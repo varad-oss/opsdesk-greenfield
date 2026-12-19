@@ -10,7 +10,9 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Header, Query
 from fastapi.responses import StreamingResponse
 
+from opsdesk.agent import bulk_plan as bulk_plan_svc
 from opsdesk.agent import consent as consent_mgr
+from opsdesk.agent import copilot as copilot_svc
 from opsdesk.agent import persistence
 from opsdesk.agent.events import AgentStreamEvent
 from opsdesk.agent.runtime import get_runtime
@@ -20,7 +22,6 @@ from opsdesk.agent.schemas import (
     AgentSession,
     AssistSessionView,
     BulkPlan,
-    BulkPlanItem,
     ConsentDecision,
     ConsentRequest,
     CopilotAsk,
@@ -29,7 +30,6 @@ from opsdesk.agent.schemas import (
     MessageAccepted,
     NewAgentMessage,
     NewSession,
-    ResolutionOption,
     RunDetail,
     RunStarted,
     RunStatus,
@@ -275,52 +275,12 @@ async def get_ticket_brief(principal: Staff, ticket_id: str) -> HandoffBrief:
 
 @router.post("/agent/tickets/{ticket_id}/copilot")
 async def copilot(principal: Staff, ticket_id: str, body: CopilotAsk) -> RunStarted:
-    del body
-    started = now()
-    run = AgentRun(
-        id=new_id("run"),
-        ticket_id=ticket_id,
-        trigger="copilot",
-        status="completed",
-        stage="done",
-        started_at=started,
-        ended_at=started,
-    )
-    await persistence.upsert_run(principal, run, agency_id="agy_mns")
-    return RunStarted(run_id=run.id)
+    return await copilot_svc.run_copilot(principal, ticket_id, body.ask)
 
 
 @router.get("/agent/disruptions/{disruption_id}/plan")
-async def disruption_plan(_: Leads, disruption_id: str) -> BulkPlan:
-    at = now()
-    option = ResolutionOption(
-        id=new_id("rop"),
-        issue_id=new_id("iss"),
-        kind="waiver_then_cancel",
-        title="Request a force-majeure waiver, then cancel",
-        explanation="Travel prevented by the airspace closure.",
-        charge=Money.zero(),
-        is_requested_action=False,
-        is_retention_offer=False,
-        recommended=True,
-        rank=1,
-    )
-    return BulkPlan(
-        id=new_id("bpl"),
-        disruption_id=disruption_id,
-        items=[
-            BulkPlanItem(
-                booking_ref="TBOH-418230",
-                agency_id="agy_mns",
-                issue="Flight SI 421 cancelled; check-in in 2 days",
-                recommended_option=option,
-                outreach_draft="Your travellers' flight to Dubai is cancelled. We can request a charge waiver from "
-                "the hotel and cancel, or move the stay. Reply to choose.",
-            )
-        ],
-        state="draft",
-        created_at=at,
-    )
+async def disruption_plan(principal: Leads, disruption_id: str) -> BulkPlan:
+    return await bulk_plan_svc.build_or_get_bulk_plan(principal, disruption_id)
 
 
 @router.get("/agent/evals/latest")

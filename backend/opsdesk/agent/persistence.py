@@ -11,6 +11,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from opsdesk.agent.models import (
+    BulkPlanRow,
     CaseIssueRow,
     ConsentRequestRow,
     FindingRow,
@@ -29,6 +30,8 @@ from opsdesk.agent.schemas import (
     AgentSession,
     AgentStep,
     AssistSessionView,
+    BulkPlan,
+    BulkPlanItem,
     CaseIssue,
     ConsentCondition,
     ConsentRequest,
@@ -238,7 +241,7 @@ async def upsert_issue(principal: Principal, issue: CaseIssue) -> None:
                 row.status = issue.status
 
 
-async def upsert_finding(principal: Principal, finding: Finding, run_id: str) -> None:
+async def upsert_finding(principal: Principal, finding: Finding, run_id: str, agency_id: str | None = None) -> None:
     with tenancy.use(principal):
         async with db.session() as dbs:
             row = await dbs.get(FindingRow, finding.id)
@@ -252,7 +255,7 @@ async def upsert_finding(principal: Principal, finding: Finding, run_id: str) ->
             dbs.add(
                 FindingRow(
                     id=finding.id,
-                    agency_id=_agency_for(principal),
+                    agency_id=_agency_for(principal, agency_id),
                     issue_id=finding.issue_id,
                     run_id=run_id,
                     claim=finding.claim,
@@ -265,7 +268,9 @@ async def upsert_finding(principal: Principal, finding: Finding, run_id: str) ->
             )
 
 
-async def upsert_option(principal: Principal, option: ResolutionOption, run_id: str) -> None:
+async def upsert_option(
+    principal: Principal, option: ResolutionOption, run_id: str, agency_id: str | None = None
+) -> None:
     with tenancy.use(principal):
         async with db.session() as dbs:
             row = await dbs.get(ResolutionOptionRow, option.id)
@@ -273,7 +278,7 @@ async def upsert_option(principal: Principal, option: ResolutionOption, run_id: 
                 dbs.add(
                     ResolutionOptionRow(
                         id=option.id,
-                        agency_id=_agency_for(principal),
+                        agency_id=_agency_for(principal, agency_id),
                         issue_id=option.issue_id,
                         run_id=run_id,
                         kind=option.kind,
@@ -333,7 +338,7 @@ async def get_consent_request(principal: Principal, session_id: str, consent_req
             return _to_consent(row)
 
 
-async def upsert_handoff_brief(principal: Principal, brief: HandoffBrief) -> None:
+async def upsert_handoff_brief(principal: Principal, brief: HandoffBrief, agency_id: str | None = None) -> None:
     with tenancy.use(principal):
         async with db.session() as dbs:
             if await dbs.get(HandoffBriefRow, brief.id) is not None:
@@ -341,7 +346,7 @@ async def upsert_handoff_brief(principal: Principal, brief: HandoffBrief) -> Non
             dbs.add(
                 HandoffBriefRow(
                     id=brief.id,
-                    agency_id=_agency_for(principal),
+                    agency_id=_agency_for(principal, agency_id),
                     ticket_id=brief.ticket_id,
                     session_id=brief.session_id,
                     brief=brief.model_dump(mode="json"),
@@ -749,6 +754,48 @@ async def get_brief_for_ticket(principal: Principal, ticket_id: str) -> HandoffB
             return HandoffBrief.model_validate(row.brief)
 
 
+async def upsert_bulk_plan(principal: Principal, plan: BulkPlan) -> BulkPlan:
+    with tenancy.use(principal):
+        async with db.session() as dbs:
+            row = await dbs.get(BulkPlanRow, plan.id)
+            items_json = [item.model_dump(mode="json") for item in plan.items]
+            if row is None:
+                dbs.add(
+                    BulkPlanRow(
+                        id=plan.id,
+                        disruption_id=plan.disruption_id,
+                        items=items_json,
+                        state=plan.state,
+                        created_at=plan.created_at,
+                        updated_at=plan.created_at,
+                    )
+                )
+            else:
+                row.items = items_json
+                row.state = plan.state
+                row.updated_at = now()
+    return plan
+
+
+async def get_bulk_plan_for_disruption(principal: Principal, disruption_id: str) -> BulkPlan | None:
+    with tenancy.use(principal):
+        async with db.session() as dbs:
+            row = (
+                (
+                    await dbs.execute(
+                        select(BulkPlanRow)
+                        .where(BulkPlanRow.disruption_id == disruption_id)
+                        .order_by(BulkPlanRow.created_at.desc())
+                    )
+                )
+                .scalars()
+                .first()
+            )
+            if row is None:
+                return None
+            return _to_bulk_plan(row)
+
+
 def _to_session(row: SessionRow) -> AgentSession:
     return AgentSession(
         id=row.id,
@@ -877,4 +924,14 @@ def _to_follow_up(row: FollowUpRow) -> FollowUp:
         check=cast(Literal["refund_status", "waiver_answer", "reconfirmation", "custom"], row.check),
         state=cast(Literal["scheduled", "done", "cancelled"], row.state),
         created_by=dict(row.created_by),
+    )
+
+
+def _to_bulk_plan(row: BulkPlanRow) -> BulkPlan:
+    return BulkPlan(
+        id=row.id,
+        disruption_id=row.disruption_id,
+        items=[BulkPlanItem.model_validate(item) for item in row.items],
+        state=cast(Literal["draft", "approved", "executing", "done"], row.state),
+        created_at=row.created_at,
     )

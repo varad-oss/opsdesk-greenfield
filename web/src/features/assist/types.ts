@@ -28,6 +28,11 @@ export type HandoffBrief = components['schemas']['HandoffBrief']
 export type AssistSessionView = components['schemas']['AssistSessionView']
 export type RunDetail = components['schemas']['RunDetail']
 export type EvalSummary = components['schemas']['EvalSummary']
+export type CopilotAsk = components['schemas']['CopilotAsk']
+export type CopilotAction = CopilotAsk['ask']
+export type RunStarted = components['schemas']['RunStarted']
+export type BulkPlanItem = components['schemas']['BulkPlanItem']
+export type BulkPlan = components['schemas']['BulkPlan']
 
 // Keep existing feature aliases so imports stay stable.
 export type Quote = LedgerQuote

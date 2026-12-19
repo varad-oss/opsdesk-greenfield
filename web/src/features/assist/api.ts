@@ -6,10 +6,13 @@ import type {
   AgentRunDetail,
   AgentSession,
   AssistSessionView,
+  BulkPlan,
   ConsentCondition,
   ConsentRequest,
+  CopilotAction,
   EvalLatest,
   HandoffBrief,
+  RunStarted,
 } from './types'
 
 async function requestJson<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -84,6 +87,17 @@ export function getAgentRun(runId: string): Promise<AgentRunDetail> {
 
 export function getTicketBrief(ticketId: string): Promise<HandoffBrief> {
   return requestJson(`/agent/tickets/${encodeURIComponent(ticketId)}/brief`)
+}
+
+export function runTicketCopilot(ticketId: string, ask: CopilotAction): Promise<RunStarted> {
+  return requestJson(`/agent/tickets/${encodeURIComponent(ticketId)}/copilot`, {
+    method: 'POST',
+    body: JSON.stringify({ ask }),
+  })
+}
+
+export function getDisruptionPlan(disruptionId: string): Promise<BulkPlan> {
+  return requestJson(`/agent/disruptions/${encodeURIComponent(disruptionId)}/plan`)
 }
 
 export function getLatestEvals(): Promise<EvalLatest> {

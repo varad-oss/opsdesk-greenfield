@@ -105,6 +105,51 @@ test('the ticket page has every slot, and leaves out the booking when there is n
   expect(await screen.findByText('No agent brief for this ticket')).toBeInTheDocument()
 })
 
+test('linked tickets say why they are linked, and open on a click', async () => {
+  const user = open('/ops/tickets/tkt_11015')
+  const panel = await screen.findByRole('region', { name: 'Linked tickets' })
+  const [newest, oldest, ...others] = await within(panel).findAllByRole('listitem')
+  expect(others).toEqual([])
+  expect(newest).toHaveTextContent('OD-10988')
+  expect(newest).toHaveTextContent('Same booking')
+  expect(newest).toHaveTextContent('Pending')
+  expect(oldest).toHaveTextContent('OD-10941')
+  expect(oldest).toHaveTextContent('Resolved')
+
+  await user.click(within(newest!).getByRole('link', { name: 'Kapoor refund has not arrived' }))
+  expect(await screen.findByRole('heading', { level: 1, name: 'Kapoor refund has not arrived' })).toBeInTheDocument()
+})
+
+test('a long list of linked tickets starts short, with the possible duplicate first', async () => {
+  const links = Array.from({ length: 7 }, (_, n) => {
+    const other = ticket(10900 + n, { title: `Earlier refund ${n}`, agency_id: 'agy_mns', requester_id: 'usr_priya_mns' })
+    const reason = n === 0 ? 'duplicate' : 'same_agency_intent'
+    return { ticket: other, link: { ticket_id: 'tkt_11015', linked_ticket_id: other.id, reason, score: 0.95, created_at: other.created_at } }
+  })
+  server.use(http.get('*/api/v1/tickets/:id/linked', () => HttpResponse.json(links)))
+  const user = open('/ops/tickets/tkt_11015')
+  const panel = await screen.findByRole('region', { name: 'Linked tickets' })
+  expect((await within(panel).findAllByRole('listitem')).map((item) => item.textContent)[0]).toMatch(/Possible duplicate/)
+  expect(within(panel).getAllByRole('listitem')).toHaveLength(5)
+  expect(within(panel).getAllByText('Same type of request')).toHaveLength(4)
+  await user.click(within(panel).getByRole('button', { name: 'Show all 7' }))
+  expect(within(panel).getAllByRole('listitem')).toHaveLength(7)
+})
+
+test('a ticket without linked tickets has no panel, and a failed list can be tried again', async () => {
+  const user = open('/ops/tickets/tkt_11007')
+  await screen.findByRole('heading', { level: 1, name: /Airspace closure/ })
+  expect(screen.queryByRole('region', { name: 'Linked tickets' })).not.toBeInTheDocument()
+
+  server.use(http.get('*/api/v1/tickets/:id/linked', () => refusal(403, 'forbidden', 'Not for you.'), { once: true }))
+  await user.click(screen.getByRole('link', { name: 'Triage' }))
+  await user.click(await screen.findByRole('link', { name: /delayed Phuket refund/ }))
+  const panel = await screen.findByRole('region', { name: 'Linked tickets' })
+  expect(await within(panel).findByRole('alert')).toHaveTextContent('Not for you.')
+  await user.click(within(panel).getByRole('button', { name: 'Try again' }))
+  expect(await within(panel).findByText('OD-10988')).toBeInTheDocument()
+})
+
 test('a ticket without a booking has no booking card', async () => {
   open('/ops/tickets/tkt_10996')
   await screen.findByRole('heading', { level: 1 })

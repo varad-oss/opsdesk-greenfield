@@ -22,6 +22,7 @@ import { Conversation } from './Conversation'
 import { useDraft } from './drafts'
 import { formatHotelTime, formatTime, REGION } from './format'
 import { History } from './History'
+import { LinkedTickets } from './LinkedTickets'
 import { Fact, FreeCancellation, LoadError, PriorityBadge, RaisedVia } from './parts'
 import { TicketActions } from './TicketActions'
 
@@ -76,6 +77,7 @@ function Workspace({ ticket }: { ticket: Ticket }) {
         </div>
         <div className="space-y-4">
           <Details ticket={ticket} names={names} />
+          <LinkedTickets ticketId={ticket.id} />
           {ticket.booking_ref && <BookingContextCard bookingRef={ticket.booking_ref} />}
           <AgentBriefPanel ticketId={ticket.id} />
           <CopilotActions ticketId={ticket.id} />

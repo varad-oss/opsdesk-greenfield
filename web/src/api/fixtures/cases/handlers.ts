@@ -79,6 +79,14 @@ export const handlers = [
     const ticket = find(request, params.id)
     return ticket ? HttpResponse.json(ticket) : missing()
   }),
+  // Only the booking links tickets here. The API knows more reasons.
+  http.get('*/api/v1/tickets/:id/linked', ({ params, request }) => {
+    const ticket = find(request, params.id)
+    if (!ticket) return missing()
+    const others = visible(request).filter((t) => t.id !== ticket.id && t.booking_ref && t.booking_ref === ticket.booking_ref)
+    const link = { ticket_id: ticket.id, reason: 'same_booking', score: 1, created_at: ticket.created_at }
+    return HttpResponse.json(others.map((other) => ({ ticket: other, link: { ...link, linked_ticket_id: other.id } })))
+  }),
   http.get('*/api/v1/tickets/:id/messages', ({ params, request }) =>
     HttpResponse.json({
       items: messages.filter((m) => m.ticket_id === params.id && (m.kind === 'public' || !agencyOf(request))),

@@ -5,6 +5,7 @@ import type { components as cases } from '@/api/generated/cases'
 
 export type Ticket = cases['schemas']['Ticket']
 export type TicketMessage = cases['schemas']['TicketMessage']
+export type LinkedTicket = cases['schemas']['LinkedTicket']
 export type MessageKind = Exclude<TicketMessage['kind'], 'system'>
 
 export type NewTicket = Omit<cases['schemas']['CreateTicket'], 'attachment_document_ids' | 'created_via' | 'tags'>
@@ -77,6 +78,14 @@ export const useTimeline = (id: string) =>
     queryKey: [...ticketKey(id), 'timeline'],
     queryFn: () =>
       all((query) => api.GET('/api/v1/tickets/{ticket_id}/timeline', { params: { path: { ticket_id: id }, query } })),
+    staleTime: 0,
+  })
+
+export const useLinkedTickets = (id: string) =>
+  useQuery({
+    queryKey: [...ticketKey(id), 'linked'],
+    queryFn: async () =>
+      (await api.GET('/api/v1/tickets/{ticket_id}/linked', { params: { path: { ticket_id: id } } })).data!,
     staleTime: 0,
   })
 

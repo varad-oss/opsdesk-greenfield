@@ -1,7 +1,8 @@
 """Test helpers: FakeCases, an in-memory stand-in for cases.public, and the demo tickets for database tests.
 
 FakeCases has the functions of cases.public and follows the current principal (core.tenancy). It needs no database.
-tests/cases/test_fake.py checks that it behaves like the real module.
+tests/cases/test_fake.py checks that it behaves like the real module. It does not look for probable duplicates, which
+the real module does in a background job.
 """
 
 from collections.abc import Iterable

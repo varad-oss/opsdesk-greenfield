@@ -3,6 +3,7 @@
 from datetime import datetime
 from typing import Any
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import BigInteger, ForeignKey, Identity, Index, Sequence, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
@@ -107,6 +108,27 @@ class EscalationRow(AgencyScoped, Base):
     state: Mapped[str]
     brief_id: Mapped[str | None]
     created_at: Mapped[datetime]
+
+
+class EmbeddingRow(AgencyScoped, Base):
+    __tablename__ = "ticket_embedding"
+    __table_args__ = ({"schema": "cases"},)
+
+    ticket_id: Mapped[str] = mapped_column(ForeignKey("cases.ticket.id", ondelete="CASCADE"), primary_key=True)
+    model: Mapped[str]  # vectors of two models cannot be compared
+    vector: Mapped[Any] = mapped_column(Vector(384))
+    created_at: Mapped[datetime]
+
+
+class DuplicateRow(AgencyScoped, Base):
+    """A probable duplicate. Each pair has two rows, one from either side."""
+
+    __tablename__ = "ticket_duplicate"
+    __table_args__ = (Index("ix_ticket_duplicate_other_id", "other_id"), {"schema": "cases"})
+
+    ticket_id: Mapped[str] = mapped_column(ForeignKey("cases.ticket.id", ondelete="CASCADE"), primary_key=True)
+    other_id: Mapped[str] = mapped_column(ForeignKey("cases.ticket.id", ondelete="CASCADE"), primary_key=True)
+    score: Mapped[float]
 
 
 class DoneOnceRow(Base):

@@ -181,7 +181,13 @@ async def view(name: str, page: PageParams) -> Page[Ticket]:
     return await ticket_page(TicketFilters(), page, sort, where)
 
 
-def _reason(ticket: Ticket, other: Ticket) -> tuple[LinkReason, float]:
+# The most telling reason first: it is the one shown when several apply.
+REASONS: tuple[LinkReason, ...] = ("duplicate", "same_booking", "case_group", "same_agency_intent")
+
+
+def _reason(ticket: Ticket, other: Ticket, duplicates: dict[str, float]) -> tuple[LinkReason, float]:
+    if other.id in duplicates:
+        return "duplicate", duplicates[other.id]
     if ticket.booking_ref and other.booking_ref == ticket.booking_ref:
         return "same_booking", 1.0
     if ticket.case_group_id and other.case_group_id == ticket.case_group_id:
@@ -190,18 +196,20 @@ def _reason(ticket: Ticket, other: Ticket) -> tuple[LinkReason, float]:
 
 
 async def linked(ticket_id: str) -> list[LinkedTicket]:
+    """The strongest reason first, then the newest ticket."""
     async with transaction() as session:
         ticket = await get_ticket(ticket_id)
         others = [_ticket(found) for found in await repository.linked(session, ticket_id)]
+        duplicates = await repository.duplicates(session, ticket_id)
     result = []
     for other in others:
-        reason, score = _reason(ticket, other)
+        reason, score = _reason(ticket, other, duplicates)
         created_at = max(ticket.created_at, other.created_at)
         link = TicketLink(
             ticket_id=ticket.id, linked_ticket_id=other.id, reason=reason, score=score, created_at=created_at
         )
         result.append(LinkedTicket(ticket=other, link=link))
-    return result
+    return sorted(result, key=lambda entry: REASONS.index(entry.link.reason))
 
 
 async def messages(ticket_id: str, page: PageParams) -> Page[TicketMessage]:

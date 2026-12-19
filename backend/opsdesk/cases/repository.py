@@ -8,7 +8,7 @@ from sqlalchemy import ColumnElement, Interval, and_, case, func, literal, liter
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute, aliased
 
-from opsdesk.cases.models import EscalationRow, MessageRow, TicketRow, TimelineRow, ticket_number_seq
+from opsdesk.cases.models import DuplicateRow, EscalationRow, MessageRow, TicketRow, TimelineRow, ticket_number_seq
 from opsdesk.cases.rules import LINK_WINDOW
 from opsdesk.cases.schemas import TicketFilters
 from opsdesk.core.errors import FieldError, ProblemError
@@ -22,7 +22,7 @@ Condition = ColumnElement[bool]
 
 
 def linked_to(ticket: Any, other: Any) -> Condition:
-    """Same booking, same message, or the same intent within 30 days. Always within one agency."""
+    """Same booking, same message, the same intent within 30 days, or a probable duplicate. Always within one agency."""
     near = other.created_at.between(ticket.created_at - LINK_WINDOW, ticket.created_at + LINK_WINDOW)
     return and_(
         other.id != ticket.id,
@@ -31,6 +31,7 @@ def linked_to(ticket: Any, other: Any) -> Condition:
             other.booking_ref == ticket.booking_ref,
             other.case_group_id == ticket.case_group_id,
             and_(other.intent_code == ticket.intent_code, near),
+            other.id.in_(select(DuplicateRow.other_id).where(DuplicateRow.ticket_id == ticket.id)),
         ),
     )
 
@@ -129,6 +130,12 @@ async def linked(session: AsyncSession, ticket_id: str) -> list[Found]:
     ticket = aliased(TicketRow)
     ids = select(TicketRow.id).join(ticket, linked_to(ticket, TicketRow)).where(ticket.id == ticket_id)
     return await tickets(session, [TicketRow.id.in_(ids)])
+
+
+async def duplicates(session: AsyncSession, ticket_id: str) -> dict[str, float]:
+    """The similarity of each probable duplicate, by ticket id."""
+    query = select(DuplicateRow.other_id, DuplicateRow.score).where(DuplicateRow.ticket_id == ticket_id)
+    return {row.other_id: row.score for row in (await session.execute(query)).all()}
 
 
 async def entries[R: (MessageRow, TimelineRow)](

@@ -1,0 +1,215 @@
+# Human-authored scripted fixtures for `plan.adapt`.
+# Compiled to `plan_adapt.json` by `python -m opsdesk.agent.fixtures`.
+
+- note: Flagship F1 (cancellation + overdue refund with existing side conversation + reconfirmation)
+  payload:
+    issues:
+      - ordinal: 1
+        intent_code: cancellation
+        explicit_request: cancel_booking
+        playbook_id: cancellation
+        playbook_version: "1.0.0"
+        booking_status: confirmed
+        has_side_conversations: false
+        steps:
+          - step_key: get_cancellation_policy
+            tool: travel.get_cancellation_policy
+            optional: false
+          - step_key: get_payments
+            tool: travel.get_payments
+            optional: true
+      - ordinal: 2
+        intent_code: refund_status
+        explicit_request: refund_chase
+        playbook_id: refund_status
+        playbook_version: "1.0.0"
+        booking_status: cancelled
+        has_side_conversations: true
+        steps:
+          - step_key: get_refunds
+            tool: travel.get_refunds
+            optional: false
+          - step_key: get_refund_sla
+            tool: knowledge.get_policy_rule
+            optional: false
+          - step_key: list_side_conversations
+            tool: supply.list_side_conversations
+            optional: true
+      - ordinal: 3
+        intent_code: reconfirmation
+        explicit_request: information
+        playbook_id: reconfirmation
+        playbook_version: "1.0.0"
+        booking_status: confirmed
+        has_side_conversations: false
+        steps:
+          - step_key: reconfirm_booking
+            tool: supply.reconfirm_booking
+            optional: false
+  response:
+    adaptations:
+      - issue_ordinal: 2
+        action: skip
+        step_key: list_side_conversations
+        reason: Side conversations already retrieved during context resolution.
+
+- note: Single-issue cancellation (confirmed)
+  payload:
+    issues:
+      - ordinal: 1
+        intent_code: cancellation
+        explicit_request: cancel_booking
+        playbook_id: cancellation
+        playbook_version: "1.0.0"
+        booking_status: confirmed
+        has_side_conversations: false
+        steps:
+          - step_key: get_cancellation_policy
+            tool: travel.get_cancellation_policy
+            optional: false
+          - step_key: get_payments
+            tool: travel.get_payments
+            optional: true
+  response:
+    adaptations: []
+
+- note: Single-issue cancellation (cancelled)
+  payload:
+    issues:
+      - ordinal: 1
+        intent_code: cancellation
+        explicit_request: cancel_booking
+        playbook_id: cancellation
+        playbook_version: "1.0.0"
+        booking_status: cancelled
+        has_side_conversations: false
+        steps:
+          - step_key: get_cancellation_policy
+            tool: travel.get_cancellation_policy
+            optional: false
+          - step_key: get_payments
+            tool: travel.get_payments
+            optional: true
+  response:
+    adaptations: []
+
+- note: Single-issue refund_status (no existing side conversation, e.g. SI_REFUND_WITHIN_SLA)
+  payload:
+    issues:
+      - ordinal: 1
+        intent_code: refund_status
+        explicit_request: refund_chase
+        playbook_id: refund_status
+        playbook_version: "1.0.0"
+        booking_status: cancelled
+        has_side_conversations: false
+        steps:
+          - step_key: get_refunds
+            tool: travel.get_refunds
+            optional: false
+          - step_key: get_refund_sla
+            tool: knowledge.get_policy_rule
+            optional: false
+          - step_key: list_side_conversations
+            tool: supply.list_side_conversations
+            optional: true
+  response:
+    adaptations: []
+
+- note: Single-issue refund_status (side conversation already loaded in context)
+  payload:
+    issues:
+      - ordinal: 1
+        intent_code: refund_status
+        explicit_request: refund_chase
+        playbook_id: refund_status
+        playbook_version: "1.0.0"
+        booking_status: cancelled
+        has_side_conversations: true
+        steps:
+          - step_key: get_refunds
+            tool: travel.get_refunds
+            optional: false
+          - step_key: get_refund_sla
+            tool: knowledge.get_policy_rule
+            optional: false
+          - step_key: list_side_conversations
+            tool: supply.list_side_conversations
+            optional: true
+  response:
+    adaptations:
+      - issue_ordinal: 1
+        action: skip
+        step_key: list_side_conversations
+        reason: Side conversations already retrieved during context resolution.
+
+- note: Multi-issue cancellation + reconfirmation (MI_CANCEL_AND_RECONFIRM)
+  payload:
+    issues:
+      - ordinal: 1
+        intent_code: cancellation
+        explicit_request: cancel_booking
+        playbook_id: cancellation
+        playbook_version: "1.0.0"
+        booking_status: confirmed
+        has_side_conversations: false
+        steps:
+          - step_key: get_cancellation_policy
+            tool: travel.get_cancellation_policy
+            optional: false
+          - step_key: get_payments
+            tool: travel.get_payments
+            optional: true
+      - ordinal: 2
+        intent_code: reconfirmation
+        explicit_request: information
+        playbook_id: reconfirmation
+        playbook_version: "1.0.0"
+        booking_status: confirmed
+        has_side_conversations: false
+        steps:
+          - step_key: reconfirm_booking
+            tool: supply.reconfirm_booking
+            optional: false
+  response:
+    adaptations: []
+
+- note: Single-issue cancellation_waiver (confirmed)
+  payload:
+    issues:
+      - ordinal: 1
+        intent_code: cancellation_waiver
+        explicit_request: cancel_booking
+        playbook_id: cancellation_waiver
+        playbook_version: "1.0.0"
+        booking_status: confirmed
+        has_side_conversations: false
+        steps:
+          - step_key: get_cancellation_policy
+            tool: travel.get_cancellation_policy
+            optional: false
+          - step_key: get_waiver_rule
+            tool: knowledge.get_policy_rule
+            optional: true
+  response:
+    adaptations: []
+
+- note: Single-issue amendment_dates (confirmed)
+  payload:
+    issues:
+      - ordinal: 1
+        intent_code: amendment_dates
+        explicit_request: change_dates
+        playbook_id: amendment_dates
+        playbook_version: "1.0.0"
+        booking_status: confirmed
+        has_side_conversations: false
+        steps:
+          - step_key: get_booking
+            tool: travel.get_booking
+            optional: false
+          - step_key: get_cancellation_policy
+            tool: travel.get_cancellation_policy
+            optional: true
+  response:
+    adaptations: []

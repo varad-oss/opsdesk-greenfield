@@ -1,6 +1,12 @@
 import { expect, test } from 'vitest'
-import { F1_OPERATION, F1_STREAM_EVENTS } from '@/api/fixtures/agent/f1'
-import { boardReducer, initialBoardState, operationStatusMeta } from './board'
+import { F1_ISSUES, F1_OPERATION, F1_SESSION, F1_STREAM_EVENTS } from '@/api/fixtures/agent/f1'
+import {
+  boardReducer,
+  extractClarificationCandidates,
+  initialBoardState,
+  operationStatusMeta,
+  outcomeForIssue,
+} from './board'
 
 test('boardReducer replays F1 into 3 issues, 3 ranked cancel options, 1 pending consent, 1 handoff, and unverified operation', () => {
   const finalState = F1_STREAM_EVENTS.reduce((state, ev) => boardReducer(state, ev), initialBoardState())
@@ -81,4 +87,45 @@ test('boardReducer ignores already-applied events on SSE reconnect replay', () =
   expect(afterReplay.messages).toHaveLength(1)
   expect(afterReplay.issues).toHaveLength(3)
   expect(afterReplay.findings).toHaveLength(7)
+})
+
+test('extractClarificationCandidates splits multi-ref ambiguity strings into distinct button labels', () => {
+  const state = initialBoardState({
+    session: { ...F1_SESSION, status: 'waiting_user' },
+    messages: [],
+    issues: [
+      {
+        ...F1_ISSUES[0],
+        status: 'awaiting_user',
+        ambiguities: ['Multiple bookings match Rao: TBOH-418230, TBOH-419901'],
+      },
+    ],
+    findings: [],
+    options: [],
+    consent_requests: [],
+    operations: [],
+    documents: [],
+    handoffs: [],
+  })
+
+  expect(extractClarificationCandidates(state)).toEqual([
+    { ref: 'TBOH-418230', label: 'TBOH-418230' },
+    { ref: 'TBOH-419901', label: 'TBOH-419901' },
+  ])
+})
+
+test('outcomeForIssue uses Completed and verified for non-cancellation verified operations', () => {
+  const state = initialBoardState({
+    session: F1_SESSION,
+    messages: [],
+    issues: [F1_ISSUES[0]],
+    findings: [],
+    options: [],
+    consent_requests: [],
+    operations: [{ ...F1_OPERATION, type: 'change_dates', state: 'verified' }],
+    documents: [],
+    handoffs: [],
+  })
+
+  expect(outcomeForIssue(state, F1_ISSUES[0])?.label).toBe('Completed and verified')
 })

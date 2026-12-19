@@ -1,11 +1,11 @@
-"""Stand-in WorldApplier for scripted and eval runs: seeds bookings and model-failure hooks."""
+"""Stand-in WorldApplier for scripted and eval runs: seeds bookings, refunds, and model-failure hooks."""
 
 from __future__ import annotations
 
 from datetime import timedelta
 
-from opsdesk.agent.evals.scenario import BookingFixture, World
-from opsdesk.agent.standins import BookingSnapshot, PolicyTierSnapshot, standin_store
+from opsdesk.agent.evals.scenario import BookingFixture, RefundFixture, World
+from opsdesk.agent.standins import BookingSnapshot, PolicyTierSnapshot, RefundSnapshot, standin_store
 from opsdesk.ai.public import clear_failed_purposes, fail_purposes
 from opsdesk.core.money import Money
 from opsdesk.core.time import now
@@ -70,8 +70,23 @@ def _to_booking_snapshot(booking: BookingFixture) -> BookingSnapshot:
     )
 
 
+def _to_refund_snapshot(refund: RefundFixture, agency_id: str) -> RefundSnapshot:
+    base = now()
+    initiated = base - timedelta(days=refund.age_days)
+    return RefundSnapshot(
+        ref=refund.ref,
+        booking_ref=refund.booking_ref,
+        agency_id=agency_id,
+        amount=Money(amount_minor=refund.amount.amount_minor),
+        status=refund.status,
+        age_days=refund.age_days,
+        initiated_at=initiated,
+        updated_at=initiated,
+    )
+
+
 class StandinWorld:
-    """Applies booking seeds and model-failure overrides to the stand-in store and AI gateway."""
+    """Applies booking, refund, and model-failure overrides to the stand-in store and AI gateway."""
 
     async def apply(self, world: World) -> list[str]:
         clear_failed_purposes()
@@ -79,12 +94,15 @@ class StandinWorld:
         for booking in world.bookings:
             store.add_booking(_to_booking_snapshot(booking))
 
+        for refund in world.refunds:
+            linked = store.bookings.get(refund.booking_ref)
+            agency_id = linked.agency_id if linked is not None else "agy_mns"
+            store.add_refund(_to_refund_snapshot(refund, agency_id))
+
         if world.model_failures:
             fail_purposes(world.model_failures)
 
         warnings: list[str] = []
-        if world.refunds:
-            warnings.append(f"StandinWorld: {len(world.refunds)} refund override(s) not yet wired")
         if world.flights:
             warnings.append(f"StandinWorld: {len(world.flights)} flight override(s) not yet wired")
         if world.documents:

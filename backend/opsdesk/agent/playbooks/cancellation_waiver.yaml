@@ -1,0 +1,39 @@
+id: cancellation_waiver
+version: "1.0.0"
+intents:
+  - cancellation_waiver
+required_facts:
+  - booking_ref
+steps:
+  - id: get_cancellation_policy
+    tool: travel.get_cancellation_policy
+    args:
+      booking_ref: "{booking_ref}"
+    optional: false
+    depends_on: []
+  - id: get_waiver_rule
+    tool: knowledge.get_policy_rule
+    args:
+      code: "waiver.force_majeure.airspace"
+    optional: true
+    depends_on:
+      - get_cancellation_policy
+policy_rules:
+  - cancellation.explicit_request_first
+  - waiver.force_majeure.airspace
+option_generators:
+  - cancel_under_policy
+  - waiver_then_cancel
+consent:
+  required: true
+  conditions:
+    - max_charge
+    - waiver_approved
+verification:
+  tool: transactions.verify_operation
+  required: true
+follow_ups:
+  - waiver_answer
+handoff_when:
+  - booking_not_found
+  - waiver_denied

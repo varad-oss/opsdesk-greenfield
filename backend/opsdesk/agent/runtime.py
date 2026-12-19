@@ -180,11 +180,16 @@ class AgentRuntime:
         builder.add_conditional_edges(
             "resolve_context",
             graph.route_after_resolve_context,
-            {"investigate": "investigate", "await_clarify": "await_clarify", "handoff": "handoff"},
+            {"plan": "plan", "await_clarify": "await_clarify", "handoff": "handoff"},
         )
         builder.add_conditional_edges(
             "await_clarify",
             graph.route_after_clarify,
+            {"plan": "plan", "handoff": "handoff"},
+        )
+        builder.add_conditional_edges(
+            "plan",
+            graph.route_after_plan,
             {"investigate": "investigate", "handoff": "handoff"},
         )
         builder.add_conditional_edges(
@@ -200,13 +205,22 @@ class AgentRuntime:
         builder.add_conditional_edges(
             "converse",
             graph.route_after_converse,
+            {"await_consent": "await_consent", "handoff": "handoff", "end": END},
+        )
+        builder.add_conditional_edges(
+            "await_consent",
+            graph.route_after_await_consent,
+            {"execute": "execute", "consent_remind": "consent_remind"},
+        )
+        builder.add_conditional_edges(
+            "consent_remind",
+            graph.route_after_consent_remind,
             {"await_consent": "await_consent", "handoff": "handoff"},
         )
-        builder.add_edge("await_consent", "execute")
         builder.add_conditional_edges(
             "execute",
             graph.route_after_execute,
-            {"verify": "verify", "handoff": "handoff", "end": END},
+            {"verify": "verify", "reason": "reason", "handoff": "handoff", "end": END},
         )
         builder.add_conditional_edges(
             "verify",
@@ -361,15 +375,17 @@ class AgentRuntime:
         snapshot = await self._compiled.aget_state(config)
         pending_kind = self._pending_interrupt_kind(snapshot)
 
-        # If the session is paused waiting for a disambiguation answer, resume that interrupt!
-        if pending_kind == "clarify":
+        # If the session is paused waiting for a disambiguation answer or consent decision, resume that interrupt!
+        if pending_kind in ("clarify", "consent"):
             original_run_id = self._run_id_from_snapshot(snapshot) or item.run_id
             self._active_run_id[session_id] = original_run_id
+            resume_payload = (
+                {"kind": "clarify", "answer": item.message.content}
+                if pending_kind == "clarify"
+                else {"kind": "user_message", "text": item.message.content, "message_id": item.message.id}
+            )
             try:
-                result = await self._compiled.ainvoke(
-                    Command(resume={"kind": "clarify", "answer": item.message.content}),
-                    config=config,
-                )
+                result = await self._compiled.ainvoke(Command(resume=resume_payload), config=config)
                 await self._finalize_after_invoke(principal, session_id, original_run_id, result, config)
                 if item.run_id != original_run_id:
                     await persistence.upsert_run(
@@ -385,7 +401,13 @@ class AgentRuntime:
                         ),
                     )
             except Exception as exc:
-                log.error("agent_clarify_resume_failed", session_id=session_id, run_id=original_run_id, exc_info=exc)
+                log.error(
+                    "agent_wait_resume_failed",
+                    pending_kind=pending_kind,
+                    session_id=session_id,
+                    run_id=original_run_id,
+                    exc_info=exc,
+                )
                 await self._mark_failed(principal, session_id, original_run_id, item.message.created_at)
             return
 

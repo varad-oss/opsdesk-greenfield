@@ -2,6 +2,7 @@ import { API_BASE_URL, toApiError } from '@/api/client'
 import { getSession, setSession } from '@/api/session'
 import type {
   AgentMessage,
+  AgentRun,
   AgentRunDetail,
   AgentSession,
   AssistSessionView,
@@ -62,6 +63,19 @@ export function submitConsent(
     headers: { 'Idempotency-Key': crypto.randomUUID() },
     body: JSON.stringify(payload),
   })
+}
+
+export function listAgentRuns(params?: {
+  ticketId?: string
+  sessionId?: string
+  status?: AgentRun['status']
+}): Promise<{ items: AgentRun[]; next_cursor: string | null }> {
+  const qs = new URLSearchParams()
+  if (params?.ticketId) qs.set('ticket_id', params.ticketId)
+  if (params?.sessionId) qs.set('session_id', params.sessionId)
+  if (params?.status) qs.set('status', params.status)
+  const suffix = qs.toString() ? `?${qs.toString()}` : ''
+  return requestJson(`/agent/runs${suffix}`)
 }
 
 export function getAgentRun(runId: string): Promise<AgentRunDetail> {

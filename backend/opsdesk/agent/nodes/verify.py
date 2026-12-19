@@ -1,20 +1,19 @@
-"""Verify stage: independent read-back verification before stating cancellation is completed."""
+"""Verify stage: confirm the operation reached `verified` before saying completed."""
 
 from __future__ import annotations
 
-from opsdesk.agent import persistence, registry
+from opsdesk.agent import conversation, persistence, registry
 from opsdesk.agent.casefile import CaseFile
+from opsdesk.agent.conversation import ReplyPart
 from opsdesk.agent.events import (
-    AssistantMessageEvent,
     OperationUpdatedEvent,
     StageChangedData,
     StageChangedEvent,
     StepCompletedEvent,
 )
-from opsdesk.agent.nodes import NodeHooks, deterministic_id, format_inr
-from opsdesk.agent.schemas import AgentMessage, LedgerOperation
+from opsdesk.agent.nodes import NodeHooks, deterministic_id
+from opsdesk.agent.schemas import LedgerOperation
 from opsdesk.agent.standins import tools_for_runtime
-from opsdesk.core.time import now
 
 
 async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
@@ -29,61 +28,61 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
         state.handoff_reason = "No executed operation available to verify."
         return state
 
-    verify_call = await registry.execute(
+    tools = tools_for_runtime()
+    call = await registry.execute(
         "transactions.verify_operation",
         {"operation_id": op.id},
         principal=principal,
         stage="verify",
         run_id=state.run_id,
-        step_id=deterministic_id("stp", state.run_id, "verify", op.id),
+        step_id=deterministic_id("stp", state.run_id, "verify_op", op.id),
         session_id=state.session_id,
-        tools=tools_for_runtime(),
+        tools=tools,
     )
-    state.steps.append(verify_call.step)
+    state.steps.append(call.step)
     state.step_counter += 1
-    await persistence.upsert_step(principal, verify_call.step)
-    hooks.emit(state.session_id, StepCompletedEvent(data=verify_call.step))
+    await persistence.upsert_step(principal, call.step)
+    hooks.emit(state.session_id, StepCompletedEvent(data=call.step))
 
-    if not verify_call.result.ok or not isinstance(verify_call.result.data, LedgerOperation):
+    if not call.result.ok or not isinstance(call.result.data, LedgerOperation):
         state.route = "handoff"
-        state.handoff_reason = f"Could not verify cancellation for {op.booking_ref}."
+        detail = call.result.error.detail if call.result.error else "Verification call failed."
+        state.handoff_reason = detail
         return state
 
-    op = verify_call.result.data
-    state.operations = [existing for existing in state.operations if existing.id != op.id] + [op]
-    hooks.emit(state.session_id, OperationUpdatedEvent(data=op))
+    verified_op = call.result.data
+    state.operations = [existing for existing in state.operations if existing.id != verified_op.id] + [verified_op]
+    hooks.emit(state.session_id, OperationUpdatedEvent(data=verified_op))
 
-    # Only at state == "verified" may we tell the user the booking is cancelled.
-    if op.state != "verified":
+    if verified_op.state != "verified":
         state.route = "handoff"
-        state.handoff_reason = f"Operation {op.id} is in state {op.state}, not verified."
+        state.handoff_reason = (
+            f"Operation {verified_op.id} did not reach verified state (current state: {verified_op.state}). "
+            "Handing off for manual verification."
+        )
         return state
 
-    booking = state.bookings.get(op.booking_ref)
-    if booking is not None:
-        state.bookings[op.booking_ref] = booking.model_copy(update={"status": "cancelled"})
-    hotel = f" ({booking.hotel})" if booking else ""
-    ref_note = f" (reference {op.external_ref})" if op.external_ref else ""
-    charge_text = format_inr(op.quote.breakdown.charge)
-    refund_text = format_inr(op.quote.breakdown.refund)
-
-    reply = AgentMessage(
-        id=deterministic_id("amsg", state.run_id, "verified"),
-        session_id=state.session_id,
-        role="assistant",
-        content=(
-            f"Booking {op.booking_ref}{hotel} is now cancelled and verified{ref_note}. "
-            f"Cancellation charge: {charge_text}; refund: {refund_text}."
-        ),
-        created_at=now(),
-        run_id=state.run_id,
+    parts = [ReplyPart(kind="cancelled_verified", issue_id=issue.id, data={"booking_ref": verified_op.booking_ref})]
+    composed, template_only = await conversation.compose_with_prose(
+        state,
+        hooks,
+        parts,
+        stage="verify",
+        key="verified",
     )
-    state.messages.append(reply)
-    await persistence.add_message(principal, reply)
+    sent = await conversation.say(
+        state,
+        hooks,
+        composed,
+        key="verified",
+        template_fallback=template_only,
+        stage="verify",
+    )
+    if sent is None:
+        return state
 
     issue.status = "resolved"
     await persistence.upsert_issue(principal, issue)
-    hooks.emit(state.session_id, AssistantMessageEvent(data=reply))
 
     state.stage = "done"
     state.route = "done"

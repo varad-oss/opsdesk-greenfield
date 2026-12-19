@@ -118,7 +118,7 @@ export const F1_ISSUES: CaseIssue[] = [
     },
     missing: [],
     ambiguities: ['Airline notice PNR Q7M4T2 differs from booking note Q7M4TZ.'],
-    ticket_id: 'tkt_demo_f1',
+    ticket_id: null,
     status: 'awaiting_user',
   },
   {
@@ -158,7 +158,7 @@ export const F1_ISSUES: CaseIssue[] = [
     },
     missing: [],
     ambiguities: [],
-    ticket_id: 'tkt_demo_f1',
+    ticket_id: null,
     status: 'resolved',
   },
 ]

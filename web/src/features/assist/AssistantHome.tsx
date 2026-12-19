@@ -45,7 +45,7 @@ export function AssistantHome() {
         </p>
       ) : sessions.length === 0 ? (
         <EmptyState title="No conversations yet">
-          Start a new conversation to investigate bookings, refunds, or disruptions with OpsDesk AI.
+          Start a new conversation to investigate bookings, refunds, or disruptions with OpsDesk.
         </EmptyState>
       ) : (
         <div className="space-y-3">

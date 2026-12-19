@@ -14,12 +14,14 @@ from opsdesk.agent.schemas import (
     Finding,
     HandoffBrief,
     LedgerOperation,
+    LedgerQuote,
     ResolutionOption,
     RunStatus,
     Stage,
 )
 from opsdesk.agent.standins import BookingSnapshot, CancellationPolicyOutput
 from opsdesk.core.tenancy import Principal, Role
+from opsdesk.core.time import UtcDatetime, now
 
 
 class PrincipalSnapshot(BaseModel):
@@ -61,6 +63,39 @@ class BudgetState(BaseModel):
         return self.spent_minor > self.limit_minor
 
 
+class IssueContext(BaseModel):
+    """Per-issue operational context gathered during resolve_context."""
+
+    prior_tickets: list[dict[str, Any]] = Field(default_factory=list)
+    open_operations: list[dict[str, Any]] = Field(default_factory=list)
+    side_conversations: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class PlanStep(BaseModel):
+    """One instantiated playbook step queued for the investigate stage."""
+
+    id: str
+    step_key: str
+    issue_id: str
+    playbook_id: str
+    playbook_version: str
+    tool: str
+    args: dict[str, Any] = Field(default_factory=dict)
+    optional: bool = False
+    depends_on: list[str] = Field(default_factory=list)
+    status: Literal["pending", "done", "failed", "skipped"] = "pending"
+    reason: str | None = None
+
+
+class PlanAdaptationRecord(BaseModel):
+    """Audit record of a plan.adapt decision (applied or ignored)."""
+
+    issue_ordinal: int
+    step_key: str
+    action: Literal["skip", "add", "ignored"]
+    reason: str
+
+
 class CaseFile(BaseModel):
     """Typed orchestrator state that round-trips cleanly through the checkpointer."""
 
@@ -71,6 +106,13 @@ class CaseFile(BaseModel):
     issues: list[CaseIssue] = Field(default_factory=list)
     bookings: dict[str, BookingSnapshot] = Field(default_factory=dict)
     policies: dict[str, CancellationPolicyOutput] = Field(default_factory=dict)
+    context: dict[str, IssueContext] = Field(default_factory=dict)
+    plan: list[PlanStep] = Field(default_factory=list)
+    plan_versions: dict[str, str] = Field(default_factory=dict)
+    plan_adaptations: list[PlanAdaptationRecord] = Field(default_factory=list)
+    refund_results: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    reconfirm_results: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    policy_rules: dict[str, Any] = Field(default_factory=dict)
     findings: list[Finding] = Field(default_factory=list)
     options_by_issue: dict[str, list[ResolutionOption]] = Field(default_factory=dict)
     consent_requests: list[ConsentRequest] = Field(default_factory=list)
@@ -78,12 +120,16 @@ class CaseFile(BaseModel):
     handoffs: list[HandoffBrief] = Field(default_factory=list)
     steps: list[AgentStep] = Field(default_factory=list)
     open_questions: list[str] = Field(default_factory=list)
+    answered_questions: list[str] = Field(default_factory=list)
 
     # Per-issue resolution state
     cities_by_issue: dict[str, list[str]] = Field(default_factory=dict)
     booking_ref_by_issue: dict[str, str] = Field(default_factory=dict)
     candidates_by_issue: dict[str, list[BookingSnapshot]] = Field(default_factory=dict)
     handoff_reasons_by_issue: dict[str, str] = Field(default_factory=dict)
+    confidence_by_issue: dict[str, float] = Field(default_factory=dict)
+    trigger_by_issue: dict[str, str] = Field(default_factory=dict)
+    tool_failure_counts: dict[str, int] = Field(default_factory=dict)
 
     # Active actionable & clarification pointers
     actionable_issue_id: str | None = None
@@ -92,16 +138,26 @@ class CaseFile(BaseModel):
 
     stage: Stage = "understand"
     step_counter: int = 0
+    started_at: UtcDatetime = Field(default_factory=now)
     budget: BudgetState = Field(default_factory=BudgetState)
 
     # Routing & resume state
-    route: Literal["continue", "ask", "handoff", "done"] = "continue"
+    route: Literal["continue", "ask", "handoff", "done", "requote", "remind"] = "continue"
     final_status: RunStatus = "running"
     handoff_reason: str | None = None
+    handoff_trigger: str | None = None
+    verification_failed: bool = False
     clarify_answer: str | None = None
     consent_decision: dict[str, Any] | None = None
     clarify_prompted: bool = False
     consent_prompted: bool = False
+
+    # Requote & consent-reminder tracking
+    requote_round: int = 0
+    prior_quote: LedgerQuote | None = None
+    prior_consent_request_id: str | None = None
+    requote_reason: str | None = None
+    consent_remind_count: int = 0
 
     def get_issue(self, issue_id: str | None) -> CaseIssue | None:
         if issue_id is None:

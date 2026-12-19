@@ -97,6 +97,163 @@ export function operationStatusMeta(state: OperationState): { label: string; ton
   }
 }
 
+export function formatOperationError(lastError: Record<string, unknown> | null | undefined): string | null {
+  if (!lastError) return null
+  const detail = lastError.detail ?? lastError.message ?? lastError.title ?? lastError.error ?? lastError.code
+  if (typeof detail === 'string' && detail.trim()) return detail.trim()
+  return 'The operation failed. Please review or retry with an operations specialist.'
+}
+
+export type ClarificationCandidate = {
+  ref: string
+  label: string
+}
+
+const BOOKING_REF_RE = /\bTBOH-\d{6}\b/g
+
+/**
+ * Extracts clickable booking-ref quick-reply candidates when the assistant is waiting
+ * on a clarifying question (and not a pending consent card).
+ */
+export function extractClarificationCandidates(state: BoardState): ClarificationCandidate[] {
+  const hasPendingConsent = state.consentRequests.some((c) => c.state === 'pending')
+  const isWaitingForUser =
+    state.waiting?.waiting_for === 'user' ||
+    state.session?.status === 'waiting_user' ||
+    state.issues.some((i) => i.status === 'awaiting_user')
+
+  if (!isWaitingForUser || hasPendingConsent) return []
+
+  const seen = new Set<string>()
+  const out: ClarificationCandidate[] = []
+
+  const add = (ref: string, label?: string) => {
+    if (seen.has(ref)) return
+    seen.add(ref)
+    out.push({ ref, label: label && label.trim() ? label.trim() : ref })
+  }
+
+  for (const issue of state.issues) {
+    if (issue.status !== 'awaiting_user') continue
+    for (const amb of issue.ambiguities ?? []) {
+      const matches = amb.match(BOOKING_REF_RE)
+      if (matches) {
+        for (const ref of matches) {
+          add(ref, matches.length === 1 && amb !== ref ? amb : ref)
+        }
+      }
+    }
+  }
+
+  if (out.length > 0) return out
+
+  const lastAssistant = [...state.messages].reverse().find((m) => m.role === 'assistant')
+  if (lastAssistant) {
+    const matches = lastAssistant.content.match(BOOKING_REF_RE) ?? []
+    for (const ref of matches) {
+      add(ref)
+    }
+  }
+  return out
+}
+
+export type IssueOutcome = {
+  kind: 'cancelled_verified' | 'refund_status' | 'reconfirmed' | 'handed_off' | 'failed'
+  label: string
+  detail?: string
+  ticketId?: string
+  tone: Tone
+}
+
+export function operationsForIssue(state: BoardState, issue: CaseIssue): Operation[] {
+  const consentOpIds = new Set(
+    state.consentRequests.filter((c) => c.issue_id === issue.id).map((c) => c.operation_id),
+  )
+  const bookingRefs = new Set(issue.entities?.booking_refs ?? [])
+  return state.operations.filter((op) => consentOpIds.has(op.id) || bookingRefs.has(op.booking_ref))
+}
+
+export function handoffForIssue(state: BoardState, issue: CaseIssue): HandoffBrief | undefined {
+  if (issue.ticket_id) {
+    const byTicket = state.handoffs.find((h) => h.ticket_id === issue.ticket_id)
+    if (byTicket) return byTicket
+  }
+  if (issue.status === 'resolved') return undefined
+  const bookingRefs = new Set(issue.entities?.booking_refs ?? [])
+  if (bookingRefs.size > 0) {
+    const byBooking = state.handoffs.find((h) => (h.bookings ?? []).some((ref) => bookingRefs.has(ref)))
+    if (byBooking) return byBooking
+  }
+  if (issue.status === 'handed_off') {
+    return state.handoffs.find((h) => h.intent === issue.intent_code)
+  }
+  return undefined
+}
+
+export function outcomeForIssue(state: BoardState, issue: CaseIssue): IssueOutcome | null {
+  const ops = operationsForIssue(state, issue)
+  const latestOp = ops[ops.length - 1]
+  if (latestOp?.state === 'verified') {
+    const refParts = [
+      latestOp.external_ref ? `Supplier ref ${latestOp.external_ref}` : null,
+      latestOp.refund_ref ? `Refund ${latestOp.refund_ref}` : null,
+    ].filter(Boolean)
+    const isCancel = latestOp.type === 'cancel_booking' || latestOp.type === 'cancel_item'
+    return {
+      kind: 'cancelled_verified',
+      label: isCancel ? 'Cancelled and verified' : 'Completed and verified',
+      detail: refParts.length > 0 ? refParts.join(' · ') : `Booking ${latestOp.booking_ref} verified.`,
+      tone: 'ok',
+    }
+  }
+  if (latestOp?.state === 'failed') {
+    return {
+      kind: 'failed',
+      label: 'Operation failed',
+      detail: formatOperationError(latestOp.last_error) ?? undefined,
+      tone: 'danger',
+    }
+  }
+
+  const brief = handoffForIssue(state, issue)
+  if (issue.status === 'handed_off' || brief) {
+    const ticketId = issue.ticket_id ?? brief?.ticket_id
+    return {
+      kind: 'handed_off',
+      label: ticketId ? `Handed off · ${ticketId}` : 'Handed off',
+      detail: brief?.current_state,
+      ticketId: ticketId ?? undefined,
+      tone: 'warn',
+    }
+  }
+
+  const issueFindings = state.findings.filter((f) => f.issue_id === issue.id)
+  if (issue.intent_code === 'reconfirmation' && issue.status === 'resolved') {
+    const confRef =
+      issue.entities?.references?.find((r) => /^HL-/i.test(r)) ??
+      issueFindings
+        .map((f) => (f.data?.hotel_confirmation_no ?? f.data?.hotel_confirmation) as string | undefined)
+        .find((v) => typeof v === 'string' && v.length > 0)
+    return {
+      kind: 'reconfirmed',
+      label: confRef ? `Reconfirmed · ${confRef}` : 'Reconfirmed',
+      detail: issueFindings[0]?.claim,
+      tone: 'ok',
+    }
+  }
+
+  if (issue.intent_code === 'refund_status' && issue.status === 'resolved') {
+    return {
+      kind: 'refund_status',
+      label: 'Refund status',
+      detail: issueFindings[0]?.claim,
+      tone: 'ok',
+    }
+  }
+
+  return null
+}
+
 export type BoardState = {
   session: AgentSession | null
   messages: AgentMessage[]
@@ -201,6 +358,50 @@ export function initialBoardState(view?: AssistSessionView | null): BoardState {
   }
 }
 
+/**
+ * Reconciles a freshly fetched `AssistSessionView` from the server with local stream state.
+ * Server arrays replace stale local snapshots when non-empty (or always when `authoritative` is true,
+ * e.g. after `run.completed`, `run.failed`, or SSE reconnect).
+ */
+export function hydrateBoardState(
+  state: BoardState,
+  view: AssistSessionView,
+  authoritative = false,
+): BoardState {
+  const base = initialBoardState(view)
+  if (state.session && state.session.id !== view.session.id) {
+    return base
+  }
+  if (authoritative) {
+    const isClosed = view.session.status === 'closed'
+    return {
+      ...state,
+      session: view.session,
+      messages: base.messages,
+      issues: base.issues,
+      findings: base.findings,
+      options: base.options,
+      consentRequests: base.consentRequests,
+      operations: base.operations,
+      handoffs: base.handoffs,
+      activeRunId: isClosed ? null : state.activeRunId,
+      waiting: isClosed || view.session.status === 'active' ? null : state.waiting,
+    }
+  }
+  return {
+    ...state,
+    session: view.session,
+    messages: base.messages.length >= state.messages.length ? base.messages : state.messages,
+    issues: base.issues.length >= state.issues.length ? base.issues : state.issues,
+    findings: base.findings.length >= state.findings.length ? base.findings : state.findings,
+    options: base.options.length >= state.options.length ? base.options : state.options,
+    consentRequests:
+      base.consentRequests.length >= state.consentRequests.length ? base.consentRequests : state.consentRequests,
+    operations: base.operations.length >= state.operations.length ? base.operations : state.operations,
+    handoffs: base.handoffs.length >= state.handoffs.length ? base.handoffs : state.handoffs,
+  }
+}
+
 function normalizeStep(step: Extract<AgentStreamEvent, { event?: 'step.completed' }>['data']): AgentStep {
   return {
     ...step,
@@ -208,7 +409,9 @@ function normalizeStep(step: Extract<AgentStreamEvent, { event?: 'step.completed
   }
 }
 
-function normalizeOption(opt: Extract<AgentStreamEvent, { event?: 'options.presented' }>['data']['options'][number]): ResolutionOption {
+function normalizeOption(
+  opt: Extract<AgentStreamEvent, { event?: 'options.presented' }>['data']['options'][number],
+): ResolutionOption {
   return {
     ...opt,
     charge: opt.charge ? normalizeMoney(opt.charge) : opt.charge,

@@ -1,20 +1,61 @@
-"""Execute stage: record consent decision and execute approved cancellation once."""
+"""Execute stage: validate quote freshness, record consent, and execute approved cancellation once."""
 
 from __future__ import annotations
 
-from opsdesk.agent import persistence, registry
+from opsdesk.agent import conversation, persistence, registry
 from opsdesk.agent.casefile import CaseFile
+from opsdesk.agent.conversation import ReplyPart
 from opsdesk.agent.events import (
-    AssistantMessageEvent,
     OperationUpdatedEvent,
     StageChangedData,
     StageChangedEvent,
     StepCompletedEvent,
 )
 from opsdesk.agent.nodes import NodeHooks, deterministic_id
-from opsdesk.agent.schemas import AgentMessage, LedgerOperation
-from opsdesk.agent.standins import tools_for_runtime
+from opsdesk.agent.schemas import LedgerOperation
+from opsdesk.agent.standins import CancellationPolicyOutput, standin_store, tools_for_runtime
 from opsdesk.core.time import now
+from opsdesk.core.types import ActorRef
+
+MAX_REQUOTES = 5
+
+
+def _trigger_requote(
+    state: CaseFile,
+    hooks: NodeHooks,
+    *,
+    op: LedgerOperation,
+    consent_request_id: str,
+    reason: str,
+    close_state: str,
+) -> CaseFile:
+    principal = state.principal.to_principal()
+    actor = ActorRef.from_principal(principal.as_ai_agent()).model_dump()
+    # shortcut: no contract tool closes a superseded operation, so only stand-in operations are closed;
+    # drop this once M3's ledger expires the old operation itself on requote.
+    closed = standin_store().mark_operation_closed(
+        op.id,
+        state="expired" if close_state == "expired" else "withdrawn",
+        actor=actor,
+        at=now(),
+        note=f"Requote triggered ({reason})",
+    )
+    if closed is not None:
+        state.operations = [existing for existing in state.operations if existing.id != closed.id] + [closed]
+        hooks.emit(state.session_id, OperationUpdatedEvent(data=closed))
+
+    if state.requote_round >= MAX_REQUOTES:
+        state.route = "handoff"
+        state.handoff_reason = "Quote kept changing before consent could be executed; handing off to operations."
+        return state
+    state.prior_quote = op.quote
+    state.prior_consent_request_id = consent_request_id
+    state.requote_reason = reason
+    state.requote_round += 1
+    state.consent_prompted = False
+    state.consent_decision = None
+    state.route = "requote"
+    return state
 
 
 async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
@@ -36,7 +77,87 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
         or (state.consent_requests[-1].id if state.consent_requests else deterministic_id("crq", state.run_id, op.id))
     )
     quote_hash = str(decision_data.get("quote_hash") or op.quote.quote_hash)
+    expired_flag = bool(decision_data.get("expired"))
     tools = tools_for_runtime()
+
+    # Safety guard: never execute on a superseded or declined consent request.
+    matching_cr = next((c for c in state.consent_requests if c.id == consent_request_id), None)
+    if decision == "approved" and matching_cr is not None and matching_cr.state in ("superseded", "declined"):
+        state.route = "handoff"
+        state.handoff_reason = f"Cannot execute on a {matching_cr.state} consent request."
+        return state
+
+    # Declined on an already-expired quote -> withdraw without requoting or executing.
+    if decision != "approved" and (expired_flag or op.quote.valid_until < now()):
+        actor = ActorRef.from_principal(principal.as_ai_agent()).model_dump()
+        closed = standin_store().mark_operation_closed(
+            op.id, state="withdrawn", actor=actor, at=now(), note="Declined after quote expiry"
+        )
+        if closed is not None:
+            state.operations = [existing for existing in state.operations if existing.id != closed.id] + [closed]
+            hooks.emit(state.session_id, OperationUpdatedEvent(data=closed))
+        declined_text = conversation.compose(
+            state,
+            [ReplyPart(kind="declined", issue_id=issue.id, data={"booking_ref": op.booking_ref})],
+        )
+        sent = await conversation.say(
+            state,
+            hooks,
+            declined_text,
+            key="declined",
+            template_fallback=declined_text,
+            stage="execute",
+        )
+        if sent is None:
+            return state
+        issue.status = "resolved"
+        await persistence.upsert_issue(principal, issue)
+        state.route = "done"
+        state.final_status = "completed"
+        return state
+
+    # On approval, verify the quote is still fresh and the policy tier has not changed before recording consent.
+    if decision == "approved":
+        quote_expired = expired_flag or (op.quote.valid_until < now())
+        tier_changed = False
+        recheck_call = await registry.execute(
+            "travel.get_cancellation_policy",
+            {"booking_ref": op.booking_ref},
+            principal=principal,
+            stage="execute",
+            run_id=state.run_id,
+            step_id=deterministic_id("stp", state.run_id, "execute_recheck", op.id),
+            session_id=state.session_id,
+            tools=tools,
+        )
+        state.steps.append(recheck_call.step)
+        state.step_counter += 1
+        await persistence.upsert_step(principal, recheck_call.step)
+        hooks.emit(state.session_id, StepCompletedEvent(data=recheck_call.step))
+
+        if recheck_call.result.ok and isinstance(recheck_call.result.data, CancellationPolicyOutput):
+            fresh_policy = recheck_call.result.data
+            state.policies[op.booking_ref] = fresh_policy
+            if not op.quote.breakdown.waiver_applied and (
+                fresh_policy.current_tier.charge.amount_minor != op.quote.breakdown.charge.amount_minor
+                or fresh_policy.current_tier.label != op.quote.policy_tier_label
+            ):
+                tier_changed = True
+
+        if quote_expired or tier_changed:
+            if matching_cr is not None and matching_cr.state == "pending":
+                expired_cr = matching_cr.model_copy(update={"state": "expired"})
+                await persistence.upsert_consent_request(principal, expired_cr)
+                state.consent_requests = [expired_cr if c.id == expired_cr.id else c for c in state.consent_requests]
+            reason = "tier_crossed" if tier_changed else "quote_expired"
+            return _trigger_requote(
+                state,
+                hooks,
+                op=op,
+                consent_request_id=consent_request_id,
+                reason=reason,
+                close_state="expired" if quote_expired else "withdrawn",
+            )
 
     # 1. Record consent against the ledger operation (idempotent).
     consent_call = await registry.execute(
@@ -60,6 +181,16 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
     hooks.emit(state.session_id, StepCompletedEvent(data=consent_call.step))
 
     if not consent_call.result.ok or not isinstance(consent_call.result.data, LedgerOperation):
+        err_code = consent_call.result.error.code if consent_call.result.error else ""
+        if decision == "approved" and err_code in ("quote_expired", "consent_mismatch"):
+            return _trigger_requote(
+                state,
+                hooks,
+                op=op,
+                consent_request_id=consent_request_id,
+                reason="quote_expired" if err_code == "quote_expired" else "tier_crossed",
+                close_state="expired",
+            )
         state.route = "handoff"
         detail = consent_call.result.error.detail if consent_call.result.error else "Consent recording failed."
         state.handoff_reason = detail
@@ -81,24 +212,22 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
 
     # Declined -> withdrawn, nothing executed, run completed.
     if decision != "approved":
-        booking = state.bookings.get(op.booking_ref)
-        hotel = f" ({booking.hotel})" if booking else ""
-        reply = AgentMessage(
-            id=deterministic_id("amsg", state.run_id, "declined"),
-            session_id=state.session_id,
-            role="assistant",
-            content=(
-                f"Understood — no changes were made to booking {op.booking_ref}{hotel}. "
-                "The cancellation request has been withdrawn."
-            ),
-            created_at=now(),
-            run_id=state.run_id,
+        declined_text = conversation.compose(
+            state,
+            [ReplyPart(kind="declined", issue_id=issue.id, data={"booking_ref": op.booking_ref})],
         )
-        state.messages.append(reply)
-        await persistence.add_message(principal, reply)
+        sent = await conversation.say(
+            state,
+            hooks,
+            declined_text,
+            key="declined",
+            template_fallback=declined_text,
+            stage="execute",
+        )
+        if sent is None:
+            return state
         issue.status = "resolved"
         await persistence.upsert_issue(principal, issue)
-        hooks.emit(state.session_id, AssistantMessageEvent(data=reply))
         state.route = "done"
         state.final_status = "completed"
         return state
@@ -120,6 +249,16 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
     hooks.emit(state.session_id, StepCompletedEvent(data=exec_call.step))
 
     if not exec_call.result.ok or not isinstance(exec_call.result.data, LedgerOperation):
+        err_code = exec_call.result.error.code if exec_call.result.error else ""
+        if err_code in ("quote_expired", "consent_mismatch"):
+            return _trigger_requote(
+                state,
+                hooks,
+                op=op,
+                consent_request_id=consent_request_id,
+                reason="quote_expired" if err_code == "quote_expired" else "tier_crossed",
+                close_state="expired",
+            )
         state.route = "handoff"
         detail = exec_call.result.error.detail if exec_call.result.error else "Operation execution failed."
         state.handoff_reason = detail

@@ -1,0 +1,26 @@
+id: special_assistance
+version: "1.0.0"
+intents:
+  - special_assistance
+required_facts:
+  - booking_ref
+steps:
+  - id: get_booking
+    tool: travel.get_booking
+    args:
+      booking_ref: "{booking_ref}"
+    optional: false
+    depends_on: []
+policy_rules: []
+option_generators:
+  - special_assistance_request
+consent:
+  required: false
+  conditions: []
+verification:
+  tool: null
+  required: false
+follow_ups: []
+handoff_when:
+  - supplier_coordination_required
+  - booking_not_found

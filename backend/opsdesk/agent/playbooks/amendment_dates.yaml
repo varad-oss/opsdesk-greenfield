@@ -1,0 +1,34 @@
+id: amendment_dates
+version: "1.0.0"
+intents:
+  - amendment_dates
+required_facts:
+  - booking_ref
+steps:
+  - id: get_booking
+    tool: travel.get_booking
+    args:
+      booking_ref: "{booking_ref}"
+    optional: false
+    depends_on: []
+  - id: get_cancellation_policy
+    tool: travel.get_cancellation_policy
+    args:
+      booking_ref: "{booking_ref}"
+    optional: true
+    depends_on:
+      - get_booking
+policy_rules: []
+option_generators:
+  - amend_dates_quote
+consent:
+  required: true
+  conditions:
+    - max_charge
+verification:
+  tool: transactions.verify_operation
+  required: true
+follow_ups: []
+handoff_when:
+  - manual_amendment_required
+  - booking_not_found

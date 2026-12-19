@@ -10,6 +10,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Header, Query
 from fastapi.responses import StreamingResponse
 
+from opsdesk.agent import consent as consent_mgr
 from opsdesk.agent import persistence
 from opsdesk.agent.events import AgentStreamEvent
 from opsdesk.agent.runtime import get_runtime
@@ -33,6 +34,7 @@ from opsdesk.agent.schemas import (
     RunStarted,
     RunStatus,
 )
+from opsdesk.agent.standins import standin_store
 from opsdesk.agent.testing import store
 from opsdesk.core.deps import CurrentPrincipal, require_roles
 from opsdesk.core.errors import PROBLEM_RESPONSES, ProblemError, not_found
@@ -188,15 +190,20 @@ async def record_consent(
     if request is None:
         raise not_found("consent request")
     wanted: Literal["approved", "declined"] = "approved" if body.decision == "approved" else "declined"
-    if request.state == wanted:
-        return request  # same decision again: idempotent
-    if request.state != "pending":
-        raise ProblemError("invalid_transition", detail=f"The consent request is already {request.state}.")
-    if body.quote_hash != request.quote_hash:
-        raise ProblemError("consent_mismatch", detail="The quote changed; review the new quote before deciding.")
+    # shortcut: expiry is read from stand-in operations only; execute re-checks freshness for real ones.
+    raw_op = standin_store().operations.get(request.operation_id)
+    op = raw_op if raw_op is not None and raw_op.agency_id == principal.agency_id else None
+    outcome = consent_mgr.validate_decision(
+        request,
+        wanted,
+        body.quote_hash,
+        at=now(),
+        quote_valid_until=op.quote.valid_until if op is not None else None,
+    )
+    if outcome.idempotent:
+        return outcome.request
 
-    decided = request.model_copy(update={"state": wanted})
-    await persistence.upsert_consent_request(principal, decided)
+    await persistence.upsert_consent_request(principal, outcome.request)
     await get_runtime().resume(
         principal,
         session_id,
@@ -205,9 +212,10 @@ async def record_consent(
             "decision": wanted,
             "consent_request_id": request.id,
             "quote_hash": body.quote_hash,
+            "expired": outcome.expired,
         },
     )
-    return decided
+    return outcome.request
 
 
 # ---------------------------------------------------------------- staff and traces
@@ -258,7 +266,7 @@ async def run_stream(
 
 @router.get("/agent/tickets/{ticket_id}/brief")
 async def get_ticket_brief(principal: Staff, ticket_id: str) -> HandoffBrief:
-    brief = await persistence.get_brief_for_ticket(principal, ticket_id) or store().briefs.get(ticket_id)
+    brief = await persistence.get_brief_for_ticket(principal, ticket_id)
     if brief is None:
         raise not_found("hand-off brief")
     return brief

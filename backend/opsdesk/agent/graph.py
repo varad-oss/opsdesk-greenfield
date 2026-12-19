@@ -1,4 +1,4 @@
-"""Graph topology and pure routing functions for the thin-slice orchestrator (zero LangGraph imports)."""
+"""Graph topology and pure routing functions for the orchestrator (zero LangGraph imports)."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from opsdesk.agent.nodes import (
     execute,
     handoff,
     investigate,
+    plan,
     reason,
     resolve_context,
     understand,
@@ -22,9 +23,11 @@ from opsdesk.agent.nodes import (
 NodeName = Literal[
     "understand",
     "resolve_context",
+    "plan",
     "investigate",
     "reason",
     "converse",
+    "consent_remind",
     "await_clarify",
     "await_consent",
     "execute",
@@ -38,9 +41,11 @@ ENTRY_NODE: NodeName = "understand"
 NODES: dict[NodeName, NodeFn] = {
     "understand": understand.run,
     "resolve_context": resolve_context.run,
+    "plan": plan.run,
     "investigate": investigate.run,
     "reason": reason.run,
     "converse": converse.run,
+    "consent_remind": converse.remind_consent,
     "await_clarify": await_user.clarify,
     "await_consent": await_user.consent,
     "execute": execute.run,
@@ -53,18 +58,18 @@ def route_after_understand(state: CaseFile) -> Literal["resolve_context", "hando
     return "resolve_context" if state.route == "continue" else "handoff"
 
 
-def route_after_resolve_context(state: CaseFile) -> Literal["investigate", "await_clarify", "handoff"]:
+def route_after_resolve_context(state: CaseFile) -> Literal["plan", "await_clarify", "handoff"]:
     if state.route == "ask":
         return "await_clarify"
+    return "plan" if state.route == "continue" else "handoff"
+
+
+def route_after_clarify(state: CaseFile) -> Literal["plan", "handoff"]:
+    return "plan" if state.route == "continue" else "handoff"
+
+
+def route_after_plan(state: CaseFile) -> Literal["investigate", "handoff"]:
     return "investigate" if state.route == "continue" else "handoff"
-
-
-def route_after_clarify(state: CaseFile) -> Literal["investigate", "handoff"]:
-    return "investigate" if state.route == "continue" else "handoff"
-
-
-def route_after_converse(state: CaseFile) -> Literal["await_consent", "handoff"]:
-    return "await_consent" if state.route == "continue" else "handoff"
 
 
 def route_after_investigate(state: CaseFile) -> Literal["reason", "handoff"]:
@@ -75,7 +80,27 @@ def route_after_reason(state: CaseFile) -> Literal["converse", "handoff"]:
     return "converse" if state.route == "continue" else "handoff"
 
 
-def route_after_execute(state: CaseFile) -> Literal["verify", "handoff", "end"]:
+def route_after_converse(state: CaseFile) -> Literal["await_consent", "handoff", "end"]:
+    if state.route == "continue":
+        return "await_consent"
+    if state.route == "done":
+        return "end"
+    return "handoff"
+
+
+def route_after_await_consent(state: CaseFile) -> Literal["execute", "consent_remind"]:
+    if state.route == "remind":
+        return "consent_remind"
+    return "execute"
+
+
+def route_after_consent_remind(state: CaseFile) -> Literal["await_consent", "handoff"]:
+    return "await_consent" if state.route == "continue" else "handoff"
+
+
+def route_after_execute(state: CaseFile) -> Literal["verify", "reason", "handoff", "end"]:
+    if state.route == "requote":
+        return "reason"
     if state.route == "continue":
         return "verify"
     if state.route == "done":

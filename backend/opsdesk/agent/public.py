@@ -1,5 +1,6 @@
 """Facade other modules may import (contract §11.1, §12)."""
 
+from opsdesk.agent import persistence
 from opsdesk.agent.schemas import (
     AgentMessage,
     AgentRun,
@@ -13,8 +14,9 @@ from opsdesk.agent.schemas import (
     HandoffBrief,
     ResolutionOption,
 )
-from opsdesk.agent.testing import store
+from opsdesk.core import tenancy
 from opsdesk.core.events import EventEnvelope
+from opsdesk.core.tenancy import Principal
 from opsdesk.core.tools import SideEffect, ToolContext, ToolResult, ToolSpec
 
 __all__ = [
@@ -37,10 +39,14 @@ __all__ = [
     "resume_on_event",
 ]
 
+_PUBLIC_READ_PRINCIPAL = Principal(role="ops_agent", display_name="OpsDesk")
+
 
 async def get_brief(ticket_id: str) -> HandoffBrief | None:
-    """The latest hand-off brief for a ticket, or None."""
-    return store().briefs.get(ticket_id)
+    """The latest hand-off brief for a ticket from the agent DB tables, or None."""
+    ctx = tenancy.current_or_none()
+    principal = ctx.principal if ctx is not None else _PUBLIC_READ_PRINCIPAL
+    return await persistence.get_brief_for_ticket(principal, ticket_id)
 
 
 async def resume_on_event(event: EventEnvelope) -> None:

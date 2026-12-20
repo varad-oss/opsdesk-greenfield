@@ -61,6 +61,16 @@ const VIEWS: Record<string, (ticket: Ticket, me?: string) => boolean> = {
 }
 
 export const handlers = [
+  // Counted from the same tickets as the queues, so the two agree.
+  http.get('*/api/v1/sla/summary', ({ request }) => {
+    const open = visible(request).filter((ticket) => !['resolved', 'closed'].includes(ticket.status))
+    const states = { breached: 0, at_risk: 0, ok: 0, paused: 0, met: 0 }
+    for (const ticket of open) states[ticket.sla.state] += 1
+    const { breached, at_risk, ok, paused } = states
+    const unassigned = open.filter((ticket) => VIEWS.triage!(ticket)).length
+    return HttpResponse.json({ open: open.length, breached, at_risk, ok, paused, unassigned })
+  }),
+
   http.get('*/api/v1/views/:view', ({ params, request }) => {
     const [kind, value] = String(params.view).split(':')
     const shown =

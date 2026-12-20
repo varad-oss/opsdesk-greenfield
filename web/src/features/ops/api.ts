@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, useSse } from '@/api/client'
+import { api, ApiError, useSse } from '@/api/client'
 import type { Page, Role, TicketStatus } from '@/api/common'
 import { STAFF } from '@/app/routes'
 import type { components as cases } from '@/api/generated/cases'
@@ -261,6 +261,32 @@ export function useEscalate(id: string) {
     onSettled: () => refresh(id),
   })
 }
+
+/** Unfinished tickets by deadline state. Kept with the queues, so events refresh it. */
+export const useSlaSummary = () =>
+  useQuery({
+    queryKey: [...queueKey, 'sla-summary'],
+    queryFn: async () => (await api.GET('/api/v1/sla/summary')).data!,
+    ...live,
+  })
+
+// The API answers with made-up numbers under this id until an evaluation was run.
+const PLACEHOLDER_RUN = 'eval_stub'
+
+/** The assistant's latest evaluation, or null when there is none. */
+export const useLatestEvaluation = () =>
+  useQuery({
+    queryKey: ['ops', 'evaluation'],
+    queryFn: async () => {
+      try {
+        const found = (await api.GET('/api/v1/agent/evals/latest')).data!
+        return found.run_id === PLACEHOLDER_RUN ? null : found
+      } catch (error) {
+        if (error instanceof ApiError && error.problem.status === 404) return null
+        throw error
+      }
+    },
+  })
 
 /** Unfinished escalations, the ticket that is due first on top. Kept with the queues, so events refresh it. */
 export const useEscalations = () =>

@@ -21,6 +21,7 @@ from opsdesk.cases.schemas import (
     LinkedTicket,
     LinkReason,
     MessageKind,
+    OpenCounts,
     ThemeActivity,
     Ticket,
     TicketFilters,
@@ -38,11 +39,11 @@ transaction = service.transaction
 
 __all__ = [
     "CreateTicket", "CreatedVia", "Escalation", "EscalationState", "EscalationSummary", "Intent", "IntentCode",
-    "IntentSource", "LinkReason", "LinkedTicket", "MessageKind", "Priority", "ThemeActivity", "Ticket",
+    "IntentSource", "LinkReason", "LinkedTicket", "MessageKind", "OpenCounts", "Priority", "ThemeActivity", "Ticket",
     "TicketFilters", "TicketLink", "TicketMessage", "TicketSla", "TicketStatus", "TimelineEvent", "add_message",
     "agencies_with_open_tickets", "agencies_with_tickets_since", "append_timeline", "assign", "at_risk",
-    "create_ticket", "escalate", "export_tickets", "find_tickets", "get_ticket", "open_load", "set_status",
-    "set_themes", "theme_activity", "theme_id", "tickets_since", "transaction",
+    "create_ticket", "escalate", "export_tickets", "find_tickets", "get_ticket", "open_counts", "open_load",
+    "set_status", "set_themes", "theme_activity", "theme_id", "tickets_since", "transaction",
 ]  # fmt: skip
 
 
@@ -112,6 +113,11 @@ async def append_timeline(
 async def open_load() -> dict[str, int]:
     """How many unfinished tickets each person has, by user id. Used by routing."""
     return await service.open_load()
+
+
+async def open_counts() -> OpenCounts:
+    """Unfinished tickets by SLA state, limited to what the current principal may see."""
+    return await service.open_counts()
 
 
 async def agencies_with_open_tickets() -> list[str]:

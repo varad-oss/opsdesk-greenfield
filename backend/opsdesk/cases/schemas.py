@@ -179,6 +179,13 @@ class TicketPatch(_Input):
     tags: Tags | None = None
 
 
+class OpenCounts(BaseModel):
+    """Unfinished tickets by SLA state, and how many of them are in triage."""
+
+    states: dict[SlaState, int]
+    in_triage: int
+
+
 class ThemeActivity(BaseModel):
     """How often a theme came up in two periods of the same length."""
 

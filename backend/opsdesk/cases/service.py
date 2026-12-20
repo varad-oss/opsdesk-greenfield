@@ -36,6 +36,7 @@ from opsdesk.cases.schemas import (
     LinkedTicket,
     LinkReason,
     MessageKind,
+    OpenCounts,
     ThemeActivity,
     Ticket,
     TicketFilters,
@@ -162,6 +163,11 @@ async def open_load() -> dict[str, int]:
         return await repository.open_load(session)
 
 
+async def open_counts() -> OpenCounts:
+    async with transaction() as session:
+        return await repository.open_counts(session)
+
+
 async def agencies_with_open_tickets() -> list[str]:
     async with transaction() as session:
         return await repository.agencies_with_open_tickets(session)
@@ -219,7 +225,7 @@ async def ticket_page(
 async def view(name: str, page: PageParams) -> Page[Ticket]:
     kind, _, value = name.partition(":")
     sort: Sort = "-created_at"
-    where: list[Condition] = [TicketRow.status.not_in(["resolved", "closed"])]
+    where: list[Condition] = [repository.UNFINISHED]
     if kind == "linked" and value:
         async with transaction() as session:
             ids = [found[0].id for found in await repository.linked(session, value)]
@@ -231,7 +237,7 @@ async def view(name: str, page: PageParams) -> Page[Ticket]:
     elif name == "mine":
         where.append(TicketRow.assignee_id == tenancy.current().principal.user_id)
     elif name == "triage":
-        where += [TicketRow.assignee_id.is_(None), TicketRow.status != "escalated"]
+        where += repository.IN_TRIAGE
     elif name == "escalations":
         where.append(TicketRow.status == "escalated")
     elif name == "at_risk":

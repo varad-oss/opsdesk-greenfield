@@ -74,6 +74,7 @@ ROUTES = {
     "GET /intents": Route(200, 200),
     "POST /intents/suggest": Route(200, 200, {"text": SECRET[:8]}),
     "GET /sla/policies": Route(403, 403),
+    "GET /sla/summary": Route(403, 403),
     "GET /insights/themes": Route(403, 403),
     "GET /insights/themes/{theme}/tickets": Route(403, 403, shown_to_staff=True),
     "POST /insights/themes/{theme}/product-link": Route(403, 403, {"system": "jira", "key_or_url": "OPS-1"}),

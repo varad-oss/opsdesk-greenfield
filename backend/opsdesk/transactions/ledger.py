@@ -14,7 +14,6 @@ from opsdesk.core.time import now
 from opsdesk.core.types import ActorRef
 from opsdesk.knowledge.public import same_rate_enabled
 from opsdesk.platform import public as platform
-from opsdesk.supply import public as supply
 from opsdesk.transactions import events, rules
 from opsdesk.transactions.models import ApprovalRequestRow, ConsentRow, OperationAttemptRow, OperationRow, QuoteRow
 from opsdesk.transactions.schemas import (
@@ -108,6 +107,9 @@ async def calculate(session: AsyncSession, request: QuoteInput, quote_id: str) -
     booking = await travel.locked_snapshot(session, request.booking_ref)
     waiver_ref = conditions = None
     if "waiver_id" in request.params:
+        # Keep the supplier evidence and PDF stack off the ordinary booking and demo reset paths.
+        from opsdesk.supply import public as supply
+
         waiver_id = request.params["waiver_id"]
         if not isinstance(waiver_id, str) or len(booking.items) != 1:
             raise ProblemError("validation_failed")

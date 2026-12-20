@@ -21,6 +21,9 @@ def test_live_history_is_balanced_and_has_stable_identifiers():
     history = [ticket for ticket in tickets if 10300 <= int(ticket["ticket_number"][3:]) < 10420]
     assert len(tickets) == len({t["id"] for t in tickets}) == len({t["ticket_number"] for t in tickets}) == 129
     assert len(history) == 120
+    # The agency workspace must still identify the active Dubai incident unambiguously.
+    layla = [t for t in tickets if t["requester_id"] == "usr_layla_flc"]
+    assert [t["id"] for t in layla if "Airspace closure" in t["title"]] == ["tkt_11007"]
     for ticket in history:
         assert ticket["status"] == "resolved"
         assert ticket["created_offset_min"] < ticket["messages"][0]["offset_min"] < -120

@@ -1,22 +1,36 @@
-"""Two comparable weeks of anonymized, resolved work in the live ticket table."""
+"""Two comparable weeks of synthetic, resolved work in the live ticket table."""
 
 from opsdesk.cases.seed import MessageSeed, TicketSeed
 from opsdesk.core.tenancy import Region
 
 # Fixed numbers below the eight demo tickets, outside the live ticket sequence.
 THEMES = (
-    ("refund delay", "refund_status", "Refund still pending", "The supplier released the outstanding refund."),
+    (
+        "refund delay",
+        "refund_status",
+        ("Refund still pending", "Wallet credit overdue", "Hotel refund not received"),
+        "The supplier released the outstanding refund.",
+    ),
     (
         "airspace disruption",
         "disruption_advisory",
-        "Airspace closure changed arrival",
+        (
+            "Flight diversion delayed arrival",
+            "Restricted airspace affected check-in",
+            "Arrival moved after flight suspension",
+        ),
         "The hotel accepted the revised arrival date.",
     ),
-    ("name correction", "amendment_name", "Correct the traveller name", "The hotel confirmed the corrected spelling."),
+    (
+        "name correction",
+        "amendment_name",
+        ("Correct the traveller surname", "Fix a passport spelling mismatch", "Update guest name on voucher"),
+        "The hotel confirmed the corrected spelling.",
+    ),
     (
         "overbooking",
         "overbooking_relocation",
-        "Booked room unavailable",
+        ("Booked room unavailable", "Hotel full on arrival", "Need a replacement for an oversold room"),
         "The guest accepted a comparable room nearby.",
     ),
 )
@@ -32,10 +46,11 @@ def history() -> list[TicketSeed]:
     """Give each theme a distinct weekly trend and rotate requesters within every theme."""
     tickets: list[TicketSeed] = []
     for week, counts in enumerate(((24, 18, 12, 6), (12, 6, 18, 24))):
-        for index, ((label, intent, subject, resolution), count) in enumerate(zip(THEMES, counts, strict=True)):
+        for index, ((label, intent, subjects, resolution), count) in enumerate(zip(THEMES, counts, strict=True)):
             for n in range(count):
                 agency, requester, region, agent = DESKS[(index + n + week) % len(DESKS)]
                 number = 10300 + len(tickets)
+                subject = subjects[n % len(subjects)]
                 # Leave room for the staff reply and the Cases two-hour resolution offset.
                 created = -(week * 7 * 1440 + 240 + n * (6 * 1440 // count) + index * 13)
                 tickets.append(

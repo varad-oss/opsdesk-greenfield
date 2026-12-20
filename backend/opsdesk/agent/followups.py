@@ -520,7 +520,8 @@ async def _handle_refund_status(
     )
     sla_days = 7
     if sla_call.result.ok and sla_call.result.data is not None:
-        raw_val = getattr(sla_call.result.data, "value", None)
+        rule = adapters.to_policy_rule_snapshot(sla_call.result.data)
+        raw_val = rule.value if rule is not None else getattr(sla_call.result.data, "value", None)
         if isinstance(raw_val, int) and not isinstance(raw_val, bool):
             sla_days = max(1, raw_val)
 

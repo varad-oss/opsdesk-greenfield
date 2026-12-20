@@ -425,26 +425,35 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
             if sent is None:
                 if state.route == "handoff":
                     return state
-            else:
-                state.open_questions = [question]
-                state.clarify_prompted = True
-                target.status = "awaiting_user"
-                await persistence.upsert_issue(principal, target)
-                await persistence.update_session_status(principal, state.session_id, "waiting_user")
-                await persistence.register_wait(principal, state.run_id, "user", f"clarify:{state.run_id}")
-                hooks.emit(
-                    state.session_id,
-                    RunWaitingEvent(
-                        data=RunWaitingData(
-                            run_id=state.run_id,
-                            waiting_for="user",
-                            detail="Waiting for booking clarification",
-                        )
-                    ),
+                state.handoff_reasons_by_issue.setdefault(
+                    target.id,
+                    "Booking details could not be clarified automatically; handed off to an operations specialist.",
                 )
+                return await _select_actionable_and_route(state, hooks, principal=principal, tools=tools)
+            state.open_questions = [question]
+            state.clarify_prompted = True
+            target.status = "awaiting_user"
+            await persistence.upsert_issue(principal, target)
+            await persistence.update_session_status(principal, state.session_id, "waiting_user")
+            await persistence.register_wait(principal, state.run_id, "user", f"clarify:{state.run_id}")
+            hooks.emit(
+                state.session_id,
+                RunWaitingEvent(
+                    data=RunWaitingData(
+                        run_id=state.run_id,
+                        waiting_for="user",
+                        detail="Waiting for booking clarification",
+                    )
+                ),
+            )
+            state.route = "ask"
+            return state
 
-        state.route = "ask"
-        return state
+        state.handoff_reasons_by_issue.setdefault(
+            target.id,
+            "Booking details could not be clarified automatically; handed off to an operations specialist.",
+        )
+        return await _select_actionable_and_route(state, hooks, principal=principal, tools=tools)
 
     # If a resolved room-amendment issue is missing the desired room category, ask one clarifying question.
     missing_detail_targets = [
@@ -475,23 +484,27 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
             if sent is None:
                 if state.route == "handoff":
                     return state
-            else:
-                state.open_questions = [question]
-                state.clarify_prompted = True
-                target.status = "awaiting_user"
-                await persistence.upsert_issue(principal, target)
-                await persistence.update_session_status(principal, state.session_id, "waiting_user")
-                await persistence.register_wait(principal, state.run_id, "user", f"clarify:{state.run_id}")
-                hooks.emit(
-                    state.session_id,
-                    RunWaitingEvent(
-                        data=RunWaitingData(
-                            run_id=state.run_id,
-                            waiting_for="user",
-                            detail="Waiting for missing room category",
-                        )
-                    ),
+                state.handoff_reasons_by_issue.setdefault(
+                    target.id,
+                    "Missing room category could not be clarified automatically; handed off to operations.",
                 )
+                return await _select_actionable_and_route(state, hooks, principal=principal, tools=tools)
+            state.open_questions = [question]
+            state.clarify_prompted = True
+            target.status = "awaiting_user"
+            await persistence.upsert_issue(principal, target)
+            await persistence.update_session_status(principal, state.session_id, "waiting_user")
+            await persistence.register_wait(principal, state.run_id, "user", f"clarify:{state.run_id}")
+            hooks.emit(
+                state.session_id,
+                RunWaitingEvent(
+                    data=RunWaitingData(
+                        run_id=state.run_id,
+                        waiting_for="user",
+                        detail="Waiting for missing room category",
+                    )
+                ),
+            )
             state.route = "ask"
             return state
 

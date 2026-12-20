@@ -19,7 +19,6 @@ from opsdesk.agent.reasoner import enforce_requested_cancellation_first
 from opsdesk.agent.schemas import CaseIssue
 from opsdesk.agent.standins import (
     FindAlternativesOutput,
-    PolicyRuleSnapshot,
     tools_for_runtime,
     using_standin_tools,
 )
@@ -56,8 +55,10 @@ async def _ensure_policy_rule(
     state.step_counter += 1
     await persistence.upsert_step(principal, call.step)
     hooks.emit(state.session_id, StepCompletedEvent(data=call.step))
-    if call.result.ok and isinstance(call.result.data, PolicyRuleSnapshot):
-        state.policy_rules[call.result.data.code] = call.result.data.value
+    if call.result.ok and call.result.data is not None:
+        rule = adapters.to_policy_rule_snapshot(call.result.data)
+        if rule is not None:
+            state.policy_rules[rule.code] = rule.value
 
 
 async def _fetch_alternatives(

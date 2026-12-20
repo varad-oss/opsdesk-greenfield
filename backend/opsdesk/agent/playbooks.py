@@ -1,4 +1,4 @@
-"""Versioned YAML playbooks per intent, validated against the tool catalog and DAG acyclicity at import."""
+"""Versioned YAML playbooks per intent, validated lazily on first load against the tool catalog and DAG acyclicity."""
 
 from __future__ import annotations
 

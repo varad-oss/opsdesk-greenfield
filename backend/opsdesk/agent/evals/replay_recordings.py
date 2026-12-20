@@ -1,4 +1,7 @@
-"""Generate deterministic replay recordings with metered token usage and INR pricing.
+"""Generate synthetic deterministic replay recordings with metered token usage and INR pricing.
+
+Recordings are synthesized from canonical scripted model fixtures (not captured from live LLM
+responses) for offline `pass^k` stability and cost-metering verification.
 
 Usage: `cd backend && python -m opsdesk.agent.evals.replay_recordings [--out-dir evals/replay]`
 """
@@ -70,13 +73,19 @@ def seed_replay_dir(
         expected_by_purpose.setdefault(purpose, set()).add(target)
         written += 1
 
-    if prune:
-        for purpose, expected in expected_by_purpose.items():
-            purpose_dir = out_dir / purpose
-            if purpose_dir.is_dir():
-                for existing in purpose_dir.glob("*.json"):
-                    if existing not in expected:
-                        existing.unlink()
+    if prune and out_dir.is_dir():
+        for purpose_dir in out_dir.iterdir():
+            if not purpose_dir.is_dir():
+                continue
+            expected = expected_by_purpose.get(purpose_dir.name, set())
+            for existing in purpose_dir.glob("*.json"):
+                if existing not in expected:
+                    existing.unlink()
+            if purpose_dir.name not in expected_by_purpose:
+                try:
+                    purpose_dir.rmdir()
+                except OSError:
+                    pass
     return written
 
 

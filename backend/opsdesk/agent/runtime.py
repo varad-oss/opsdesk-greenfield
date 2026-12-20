@@ -171,7 +171,11 @@ class AgentRuntime:
 
             def _make_node(node_fn: graph.NodeFn) -> Any:
                 async def _wrapped(state: CaseFile) -> CaseFile:
-                    return await node_fn(state, hooks)
+                    out = await node_fn(state, hooks)
+                    gateway_spent = get_gateway().budget.spent.get(out.run_id, Money.zero()).amount_minor
+                    if gateway_spent > out.budget.spent_minor:
+                        out.budget.spent_minor = gateway_spent
+                    return out
 
                 return _wrapped
 
@@ -599,7 +603,10 @@ class AgentRuntime:
         is_interrupted = bool(getattr(snapshot, "next", ()))
 
         gateway_spent = get_gateway().budget.spent.get(run_id, Money.zero()).amount_minor
-        cost = Money(amount_minor=max(state.budget.spent_minor, gateway_spent))
+        spent_minor = max(state.budget.spent_minor, gateway_spent)
+        if spent_minor > state.budget.spent_minor:
+            state.budget.spent_minor = spent_minor
+        cost = Money(amount_minor=spent_minor)
         if is_interrupted:
             pending_kind = self._pending_interrupt_kind(snapshot)
             is_ext = pending_kind == "external"

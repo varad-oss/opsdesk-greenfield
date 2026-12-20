@@ -127,6 +127,7 @@ async def _run_suite(
     # Set provider env vars and clear cached settings/gateway before creating the FastAPI app.
     prev_provider = os.environ.get("OPSDESK_MODEL_PROVIDER")
     prev_replay_dir = os.environ.get("OPSDESK_MODEL_REPLAY_DIR")
+    prev_embeddings = os.environ.get("OPSDESK_EMBEDDINGS")
     os.environ["OPSDESK_MODEL_PROVIDER"] = MODE_PROVIDER[mode]
     if mode == "replay":
         if replay_dir is not None:
@@ -140,13 +141,14 @@ async def _run_suite(
     from opsdesk.agent.runtime import get_runtime
     from opsdesk.agent.standins import standin_store
     from opsdesk.agent.testing import store
-    from opsdesk.ai.public import get_gateway
+    from opsdesk.ai.public import get_embedder, get_gateway
     from opsdesk.core import db
     from opsdesk.core.config import get_settings
     from opsdesk.main import create_app
 
     get_settings.cache_clear()
     get_gateway.cache_clear()
+    get_embedder.cache_clear()
 
     agent_api.STREAM_DELAY_S = 0.0
     agent_api.STREAM_FOLLOW = False
@@ -178,8 +180,13 @@ async def _run_suite(
             os.environ.pop("OPSDESK_MODEL_REPLAY_DIR", None)
         else:
             os.environ["OPSDESK_MODEL_REPLAY_DIR"] = prev_replay_dir
+        if prev_embeddings is None:
+            os.environ.pop("OPSDESK_EMBEDDINGS", None)
+        else:
+            os.environ["OPSDESK_EMBEDDINGS"] = prev_embeddings
         get_settings.cache_clear()
         get_gateway.cache_clear()
+        get_embedder.cache_clear()
     return results
 
 

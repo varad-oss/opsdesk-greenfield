@@ -386,7 +386,8 @@ async def _gather_context(
                 adapted_policy = adapters.to_policy_output(data, booking_ref=booking_ref, booking=booking_snap)
                 ctx.policy = adapted_policy.model_dump(mode="json") if adapted_policy is not None else _as_dict(data)
             elif key == "kb" and data is not None:
-                ctx.kb_hits = _as_list(data)
+                adapted_kb = adapters.to_kb_hits_list(data)
+                ctx.kb_hits = adapted_kb if adapted_kb is not None else _as_list(data)
             elif key == "advisories" and data is not None:
                 adapted_adv = adapters.to_advisories_list(data)
                 ctx.advisories = adapted_adv if adapted_adv is not None else _as_list(data)

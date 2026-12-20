@@ -18,6 +18,7 @@ from opsdesk.agent.standins import (
     CancellationPolicyOutput,
     DateChangeAlternative,
     FindAlternativesOutput,
+    PolicyRuleSnapshot,
     PolicyTierSnapshot,
     QuoteOperationOutput,
     WaiverRequestSnapshot,
@@ -430,3 +431,54 @@ def to_waiver_snapshot(
         decided_at=getattr(obj, "decided_at", None),
         conditions=getattr(obj, "conditions", None),
     )
+
+
+_SCALAR_RULE_KEYS = frozenset({"days", "hours", "amount", "amount_minor", "threshold", "limit"})
+
+
+def _normalize_policy_rule_value(raw_rule: dict[str, Any]) -> Any:
+    """Extract a stand-in-compatible scalar or eligibility dict from M3's PolicyRule.rule mapping."""
+    if "value" in raw_rule:
+        return raw_rule["value"]
+    if len(raw_rule) == 1:
+        only_key, only_val = next(iter(raw_rule.items()))
+        if only_key in _SCALAR_RULE_KEYS and isinstance(only_val, (int, float)) and not isinstance(only_val, bool):
+            return only_val
+    normalized = dict(raw_rule)
+    if "eligible" not in normalized:
+        if isinstance(normalized.get("enabled"), bool):
+            normalized["eligible"] = normalized["enabled"]
+        elif "evidence_required" in normalized or "requires_evidence" in normalized:
+            normalized["eligible"] = True
+    if "requires_evidence" not in normalized and "evidence_required" in normalized:
+        normalized["requires_evidence"] = bool(normalized["evidence_required"])
+    return normalized
+
+
+def to_policy_rule_snapshot(obj: Any) -> PolicyRuleSnapshot | None:
+    """Convert stand-in PolicyRuleSnapshot or M3 knowledge.PolicyRule."""
+    if obj is None:
+        return None
+    if isinstance(obj, PolicyRuleSnapshot):
+        return obj
+    code = getattr(obj, "code", None)
+    raw_rule = getattr(obj, "rule", None)
+    if not isinstance(code, str) or not code or not isinstance(raw_rule, dict):
+        return None
+    return PolicyRuleSnapshot(
+        code=code,
+        title=str(getattr(obj, "title", None) or code),
+        value=_normalize_policy_rule_value(raw_rule),
+        summary=str(getattr(obj, "description", None) or getattr(obj, "summary", None) or ""),
+        version=str(getattr(obj, "version", None) or "kb_v1"),
+    )
+
+
+def to_kb_hits_list(obj: Any) -> list[dict[str, Any]] | None:
+    """Convert stand-in KbSearchOutput or M3 knowledge.tools.SearchOutput into normalized hit dicts."""
+    if obj is None or not hasattr(obj, "hits"):
+        return None
+    raw_hits = getattr(obj, "hits", None)
+    if not isinstance(raw_hits, list):
+        return None
+    return [h.model_dump(mode="json") if isinstance(h, BaseModel) else dict(h) for h in raw_hits]

@@ -23,11 +23,7 @@ from opsdesk.agent import adapters, registry
 from opsdesk.agent.casefile import CaseFile, PlanStep
 from opsdesk.agent.nodes import deterministic_id, format_inr
 from opsdesk.agent.schemas import AgentStep, Finding
-from opsdesk.agent.standins import (
-    BookingSnapshot,
-    KbSearchOutput,
-    PolicyRuleSnapshot,
-)
+from opsdesk.agent.standins import BookingSnapshot
 from opsdesk.core.money import Money
 from opsdesk.core.tenancy import Principal
 from opsdesk.core.time import UtcDatetime, now
@@ -382,17 +378,18 @@ def build_finding_from_step(
             confidence=1.0,
         )
 
-    if isinstance(data, PolicyRuleSnapshot):
+    policy_rule = adapters.to_policy_rule_snapshot(data)
+    if policy_rule is not None:
         source = (
             sources[0]
             if sources
-            else SourceRef(kind="policy_kb", ref=data.code, label=f"Policy rule {data.code}", as_of=as_of)
+            else SourceRef(kind="policy_kb", ref=policy_rule.code, label=f"Policy rule {policy_rule.code}", as_of=as_of)
         )
         return Finding(
             id=deterministic_id("fnd", run_id, issue_id, step.step_key),
             issue_id=issue_id,
-            claim=f"Policy rule {data.code} = {data.value}: {data.summary}",
-            data={"code": data.code, "value": data.value, "version": data.version},
+            claim=f"Policy rule {policy_rule.code} = {policy_rule.value}: {policy_rule.summary}",
+            data={"code": policy_rule.code, "value": policy_rule.value, "version": policy_rule.version},
             source=source,
             authority_rank=authority_rank(source.kind),
             confidence=1.0,
@@ -529,29 +526,35 @@ def build_finding_from_step(
             confidence=1.0,
         )
 
-    if isinstance(data, KbSearchOutput):
-        hits = data.hits
-        if not hits:
+    kb_hits = adapters.to_kb_hits_list(data)
+    if kb_hits is not None:
+        if not kb_hits:
             return None
-        top = hits[0]
+        top = kb_hits[0]
+        top_title = str(top.get("title") or "")
+        top_section = str(top.get("section") or "")
+        top_version = str(top.get("version") or "")
+        top_text = str(top.get("text") or "")
+        raw_score = top.get("score", 1.0)
+        top_score = float(raw_score) if isinstance(raw_score, (int, float)) and not isinstance(raw_score, bool) else 1.0
         source = (
             sources[0]
             if sources
             else SourceRef(
                 kind="policy_kb",
-                ref=top.section,
-                label=f"KB {top.title} ({top.version})",
+                ref=top_section,
+                label=f"KB {top_title} ({top_version})",
                 as_of=as_of,
             )
         )
         return Finding(
             id=deterministic_id("fnd", run_id, issue_id, step.step_key),
             issue_id=issue_id,
-            claim=f"KB policy {top.title} ({top.section}, {top.version}): {top.text}",
-            data={"hits": [h.model_dump(mode="json") for h in hits]},
+            claim=f"KB policy {top_title} ({top_section}, {top_version}): {top_text}",
+            data={"hits": kb_hits},
             source=source,
             authority_rank=authority_rank(source.kind),
-            confidence=min(1.0, max(0.0, top.score)),
+            confidence=min(1.0, max(0.0, top_score)),
         )
 
     if sources:

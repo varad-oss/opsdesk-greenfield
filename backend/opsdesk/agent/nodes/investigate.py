@@ -21,11 +21,7 @@ from opsdesk.agent.investigators import (
 )
 from opsdesk.agent.nodes import NodeHooks, deterministic_id
 from opsdesk.agent.schemas import AgentStep
-from opsdesk.agent.standins import (
-    KbSearchOutput,
-    PolicyRuleSnapshot,
-    tools_for_runtime,
-)
+from opsdesk.agent.standins import tools_for_runtime
 from opsdesk.core.time import now
 
 
@@ -48,8 +44,9 @@ def _apply_data_to_state(state: CaseFile, step: PlanStep, data: Any) -> None:
         }
         return
 
-    if isinstance(data, PolicyRuleSnapshot):
-        state.policy_rules[data.code] = data.value
+    policy_rule = adapters.to_policy_rule_snapshot(data)
+    if policy_rule is not None:
+        state.policy_rules[policy_rule.code] = policy_rule.value
         return
 
     convs = adapters.to_side_conversations_list(data)
@@ -84,8 +81,9 @@ def _apply_data_to_state(state: CaseFile, step: PlanStep, data: Any) -> None:
                 existing_ids.add(adv_id)
         return
 
-    if isinstance(data, KbSearchOutput):
-        state.kb_hits[issue_id] = [h.model_dump(mode="json") for h in data.hits]
+    kb_hits = adapters.to_kb_hits_list(data)
+    if kb_hits is not None:
+        state.kb_hits[issue_id] = kb_hits
 
 
 async def _record_step(state: CaseFile, hooks: NodeHooks, step: AgentStep) -> None:

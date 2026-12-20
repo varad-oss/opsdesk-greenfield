@@ -291,10 +291,12 @@ async def record_consent(
     raise ProblemError("quote_expired")
 
 
-async def refresh(operation_id: str, *, withdraw: bool = False) -> Operation:
+async def refresh(operation_id: str, *, withdraw: bool = False, expected_hash: str | None = None) -> Operation:
     current_actor()
     async with cases.transaction() as session:
         row, op = await locked(session, operation_id)
+        if expected_hash is not None and expected_hash != op.quote.quote_hash:
+            raise ProblemError("consent_mismatch", detail="This quote changed. Review the new terms.")
         if op.state == "failed":
             # Only a failure before the provider accepted the action can be abandoned safely.
             attempt = await session.scalar(

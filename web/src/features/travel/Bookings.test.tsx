@@ -33,6 +33,19 @@ test('shows the hotel deadline, travellers, amount and active tier', async () =>
   expect(screen.getAllByText(/55,200/)).toHaveLength(2)
 })
 
+test('counts down to the cancellation deadline while retaining hotel and UTC time', async () => {
+  signIn('agy_mns')
+  const deadline = new Date(Date.now() + 90 * 60_000)
+  server.use(http.get('*/api/v1/travel/bookings/:ref', () => HttpResponse.json({
+    ...booking, policy: { ...booking.policy, lcd_at: deadline.toISOString() },
+  })))
+  display(<BookingContextCard bookingRef="TBOH-418230" />)
+  expect(await screen.findByText('1h 30m until the deadline')).toBeVisible()
+  const times = screen.getByText(/Free cancellation deadline/)
+  expect(times).toHaveTextContent('Asia/Dubai')
+  expect(times).toHaveTextContent(deadline.toUTCString())
+})
+
 test('a foreign agency cannot see the hotel', async () => {
   signIn('agy_bnr')
   display(<BookingContextCard bookingRef="TBOH-418230" />)

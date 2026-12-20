@@ -154,9 +154,17 @@ async def test_high_value_api_approval(api):
     body = {"note": "Agency confirmed the entire charge."}
     assert (await api.post(url, json=body, headers=as_user("anita"))).status_code == 403
     assert (await api.post(url, json=body, headers=manager)).json()["state"] == "approved"
-    result = await api.post(path + "/execute", headers=execute_headers)
+    for action in ("requote", "withdraw", "execute"):
+        stale = await api.post(path + "/" + action, params={"expected_hash": "old"}, headers=execute_headers)
+        assert stale.json()["code"] == "consent_mismatch"
+    assert (await api.get(path, headers=headers)).json()["state"] == "approved"
+    reviewed = {"expected_hash": q["quote_hash"]}
+    result = await api.post(path + "/execute", params=reviewed, headers=execute_headers)
     assert result.status_code == 200 and result.json()["state"] == "submitted", result.text
-    assert (await api.post(path + "/execute", headers=execute_headers)).json() == result.json()
+    replay = await api.post(path + "/execute", params=reviewed, headers=execute_headers)
+    assert replay.json() == result.json()
+    changed = await api.post(path + "/execute", headers=execute_headers)
+    assert changed.json()["code"] == "idempotency_key_reused"
 
 
 async def test_hash_expiry_tier_and_requote(frozen_clock):

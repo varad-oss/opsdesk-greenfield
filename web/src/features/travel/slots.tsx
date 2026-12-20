@@ -1,5 +1,4 @@
 // Placeholders for the ticket workspace slots (contract section 15.2). Names and props are frozen.
 import { ComingSoon } from '@/design'
 
-export const OperationsPanel = (_: { ticketId: string; bookingRef?: string }) => <ComingSoon title="Operations" />
 export const DocumentList = (_: { ticketId?: string; sessionId?: string }) => <ComingSoon title="Documents" />

@@ -1027,7 +1027,9 @@ export interface operations {
     };
     transactions_execute: {
         parameters: {
-            query?: never;
+            query?: {
+                expected_hash?: string | null;
+            };
             header: {
                 "Idempotency-Key": string;
             };
@@ -1101,7 +1103,9 @@ export interface operations {
     };
     transactions_requote: {
         parameters: {
-            query?: never;
+            query?: {
+                expected_hash?: string | null;
+            };
             header?: never;
             path: {
                 operation_id: string;
@@ -1245,7 +1249,9 @@ export interface operations {
     };
     transactions_withdraw: {
         parameters: {
-            query?: never;
+            query?: {
+                expected_hash?: string | null;
+            };
             header?: never;
             path: {
                 operation_id: string;

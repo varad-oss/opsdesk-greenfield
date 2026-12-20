@@ -1882,6 +1882,22 @@
             }
           },
           {
+            "in": "query",
+            "name": "expected_hash",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expected Hash"
+            }
+          },
+          {
             "in": "header",
             "name": "Idempotency-Key",
             "required": true,
@@ -2003,6 +2019,22 @@
             "schema": {
               "title": "Operation Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expected_hash",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expected Hash"
             }
           }
         ],
@@ -2227,6 +2259,22 @@
             "schema": {
               "title": "Operation Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expected_hash",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expected Hash"
             }
           }
         ],

@@ -71,13 +71,13 @@ async def consent(operation_id: str, body: ConsentInput, key: Key) -> Consent:
 
 
 @router.post("/operations/{operation_id}/requote")
-async def requote(operation_id: str) -> Operation:
-    return await ledger.refresh(operation_id)
+async def requote(operation_id: str, expected_hash: str | None = None) -> Operation:
+    return await ledger.refresh(operation_id, expected_hash=expected_hash)
 
 
 @router.post("/operations/{operation_id}/execute")
-async def execute(operation_id: str, key: Key) -> Operation:
-    return await public.execute(operation_id, ledger.current_actor(), key)
+async def execute(operation_id: str, key: Key, expected_hash: str | None = None) -> Operation:
+    return await public.execute(operation_id, ledger.current_actor(), key, expected_hash=expected_hash)
 
 
 @router.post("/operations/{operation_id}/verify")
@@ -86,8 +86,8 @@ async def verify(operation_id: str) -> Operation:
 
 
 @router.post("/operations/{operation_id}/withdraw")
-async def withdraw(operation_id: str) -> Operation:
-    return await ledger.refresh(operation_id, withdraw=True)
+async def withdraw(operation_id: str, expected_hash: str | None = None) -> Operation:
+    return await ledger.refresh(operation_id, withdraw=True, expected_hash=expected_hash)
 
 
 @router.get("/approvals")

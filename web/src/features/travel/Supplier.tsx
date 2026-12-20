@@ -119,6 +119,8 @@ function MessageBody({ item, messages, supplier }: { item: Message; messages: Me
     </p>}
     {part && 'reference' in part && part.reference && <p className="font-mono text-sm">{part.reference}</p>}
     {typeof part?.details?.conditions === 'string' && <p className="text-sm">Conditions · {part.details.conditions}</p>}
+    {!supplier && typeof id === 'string' && part && 'outcome' in part && part.outcome === 'approved' &&
+      <p className="text-sm">Approved waiver ID <code className="select-all">{id}</code></p>}
     {supplier && waiver && !complete && <DecisionForm id={id} />}
   </li>
 }

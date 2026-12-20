@@ -8,6 +8,7 @@ import { getSession, onSessionChange } from '@/api/session'
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Input, MoneyText, Skeleton, SourceChip } from '@/design'
 import { BookingAlert } from './Alerts'
 import { PolicyLookup } from './PolicyLookup'
+import { useClock } from './ledger'
 import { StayOptions } from './StayOptions'
 
 type Booking = components['schemas']['Booking']
@@ -28,6 +29,14 @@ function dateLabel(iso?: string | null) {
   return iso ? new Date(iso).toLocaleDateString('en-GB', { timeZone: 'UTC', dateStyle: 'medium' }) : 'Unscheduled'
 }
 
+function DeadlineCountdown({ deadline }: { deadline: number }) {
+  const remaining = Math.ceil((deadline - useClock()) / 60000)
+  if (remaining <= 0) return <span className="block">Deadline passed</span>
+  return <span className="block font-medium text-ink">
+    {Math.floor(remaining / 60)}h {remaining % 60}m until the deadline
+  </span>
+}
+
 function PolicyDetails({ policy }: { policy: Policy }) {
   const deadline = new Date(policy.lcd_at)
   const local = deadline.toLocaleString('en-GB', { timeZone: policy.timezone, dateStyle: 'medium', timeStyle: 'short' })
@@ -40,6 +49,7 @@ function PolicyDetails({ policy }: { policy: Policy }) {
       <p className="text-muted">
         Free cancellation deadline <time className="font-medium text-ink" dateTime={policy.lcd_at}>{local}</time>
         {' '}({policy.timezone})<br />{deadline.toUTCString()}
+        <DeadlineCountdown deadline={deadline.getTime()} />
       </p>
       <ol className="divide-y divide-line overflow-hidden rounded-md border border-line">
         {policy.tiers.map((tier, i) => {

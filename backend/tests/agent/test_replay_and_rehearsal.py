@@ -274,14 +274,20 @@ async def test_eval_run_suite_restores_embeddings_env(monkeypatch: pytest.Monkey
     from opsdesk.agent.evals import __main__ as evals_main
     from opsdesk.ai.public import get_embedder
 
-    monkeypatch.delenv("OPSDESK_EMBEDDINGS", raising=False)
-    await evals_main._run_suite([], "scripted", 1)
-    assert "OPSDESK_EMBEDDINGS" not in os.environ
+    try:
+        monkeypatch.delenv("OPSDESK_EMBEDDINGS", raising=False)
+        await evals_main._run_suite([], "scripted", 1)
+        assert "OPSDESK_EMBEDDINGS" not in os.environ
 
-    monkeypatch.setenv("OPSDESK_EMBEDDINGS", "fastembed")
-    await evals_main._run_suite([], "scripted", 1)
-    assert os.environ.get("OPSDESK_EMBEDDINGS") == "fastembed"
-    assert get_embedder().name == "fastembed"
+        monkeypatch.setenv("OPSDESK_EMBEDDINGS", "fastembed")
+        await evals_main._run_suite([], "scripted", 1)
+        assert os.environ.get("OPSDESK_EMBEDDINGS") == "fastembed"
+        assert get_embedder().name == "fastembed"
+    finally:
+        monkeypatch.undo()
+        get_settings.cache_clear()
+        get_gateway.cache_clear()
+        get_embedder.cache_clear()
 
 
 async def test_runtime_syncs_gateway_spend_into_casefile_checkpoint(

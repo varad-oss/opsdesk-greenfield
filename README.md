@@ -35,7 +35,7 @@ The sign-in page has a button for each. The password is `opsdesk-demo`.
 | Priya, Arjun, Layla, Wei | Agency (Mumbai, Bengaluru, Dubai, Singapore) | Their own agency's tickets and bookings, and the assistant |
 | Anita, Omar | Operations, Middle East | All tickets. Omar starts offline, so routing skips him |
 | Rahul, Mei, Kiran | Operations: India, Southeast Asia, finance desk | All tickets |
-| Esha, Vikram | Escalation manager, operations lead | Also escalations and insights |
+| Esha, Vikram | Escalation manager, operations lead | Also the overview, escalations, approvals and insights |
 | Admin | Administrator | Everything staff see |
 | Azure Creek, Lotus Bay | Hotels in Dubai and Phuket | Only conversations they are part of |
 
@@ -124,7 +124,8 @@ Run `make archive` to add 60,000 archived tickets and try it.
 | AI model | Scripted answers written for the demo. `OPSDESK_MODEL_PROVIDER` selects a real model with your own key; full runs against one are still to be done |
 | Themes in Insights | With the default text model, unrelated tickets can land under one theme ([issue 77](https://github.com/varad-oss/opsdesk-greenfield/issues/77)) |
 | Product links in Insights | A reference only. Nothing is created in Jira |
-| Not built yet | Document upload, the approvals screen, the operations panel on a ticket, bulk plans and a hosted version |
+| Scanned documents | Read only where Tesseract is installed, as in the container image. PDFs with selectable text always work |
+| Not built yet | A hosted version |
 
 ## Licences
 
@@ -135,6 +136,7 @@ Every library allows commercial use. Most are MIT, Apache-2.0, BSD or ISC. The m
 | API | FastAPI, Pydantic, SQLAlchemy, Alembic | MIT |
 | Database | PostgreSQL, pgvector | PostgreSQL |
 | Database driver | psycopg, used unmodified | LGPL-3.0 |
+| Scan reading | Tesseract | Apache-2.0 |
 | Assistant | LangGraph | MIT |
 | Model clients | Anthropic and OpenAI | Apache-2.0 |
 | Text matching | fastembed, `bge-small-en-v1.5` | Apache-2.0, MIT |

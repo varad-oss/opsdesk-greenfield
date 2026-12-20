@@ -1,1 +1,734 @@
-[]
+[
+  {
+    "allowed_roles": [
+      "admin",
+      "agency_user",
+      "escalation_manager",
+      "ops_agent",
+      "ops_lead",
+      "system"
+    ],
+    "approval_policy": "never",
+    "description": "Extract and compare uploaded evidence with a booking.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "booking_ref": {
+          "anyOf": [
+            {
+              "pattern": "^TBOH-\\d{6}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Booking Ref"
+        },
+        "document_id": {
+          "title": "Document Id",
+          "type": "string"
+        },
+        "issue_hint": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Issue Hint"
+        }
+      },
+      "required": [
+        "document_id"
+      ],
+      "title": "Analyze",
+      "type": "object"
+    },
+    "model_visible": true,
+    "name": "documents.analyze_document",
+    "output_schema": {
+      "$defs": {
+        "ExtractedField": {
+          "properties": {
+            "confidence": {
+              "maximum": 1,
+              "minimum": 0,
+              "title": "Confidence",
+              "type": "number"
+            },
+            "masked": {
+              "default": false,
+              "title": "Masked",
+              "type": "boolean"
+            },
+            "page": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Page"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Value"
+            }
+          },
+          "required": [
+            "value",
+            "confidence"
+          ],
+          "title": "ExtractedField",
+          "type": "object"
+        },
+        "Relevance": {
+          "properties": {
+            "issue_hint": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Issue Hint"
+            },
+            "reason": {
+              "title": "Reason",
+              "type": "string"
+            },
+            "relevant": {
+              "title": "Relevant",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "relevant",
+            "reason"
+          ],
+          "title": "Relevance",
+          "type": "object"
+        },
+        "Signal": {
+          "properties": {
+            "detail": {
+              "title": "Detail",
+              "type": "string"
+            },
+            "severity": {
+              "enum": [
+                "info",
+                "warn"
+              ],
+              "title": "Severity",
+              "type": "string"
+            },
+            "signal": {
+              "title": "Signal",
+              "type": "string"
+            }
+          },
+          "required": [
+            "signal",
+            "severity",
+            "detail"
+          ],
+          "title": "Signal",
+          "type": "object"
+        },
+        "SourceRef": {
+          "properties": {
+            "as_of": {
+              "title": "As Of",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "opsdesk_ledger",
+                "booking_system",
+                "supplier_system",
+                "flight_status",
+                "official_advisory",
+                "policy_kb",
+                "case_history",
+                "uploaded_document",
+                "agency_statement",
+                "web"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "label": {
+              "title": "Label",
+              "type": "string"
+            },
+            "ref": {
+              "title": "Ref",
+              "type": "string"
+            },
+            "url": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Url"
+            }
+          },
+          "required": [
+            "kind",
+            "ref",
+            "label",
+            "as_of"
+          ],
+          "title": "SourceRef",
+          "type": "object"
+        },
+        "ValidationCheck": {
+          "properties": {
+            "check": {
+              "title": "Check",
+              "type": "string"
+            },
+            "expected": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Expected"
+            },
+            "found": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Found"
+            },
+            "source": {
+              "$ref": "#/$defs/SourceRef"
+            },
+            "status": {
+              "enum": [
+                "pass",
+                "fail",
+                "warn",
+                "unknown"
+              ],
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          "required": [
+            "check",
+            "status",
+            "source"
+          ],
+          "title": "ValidationCheck",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "authenticity_signals": {
+          "items": {
+            "$ref": "#/$defs/Signal"
+          },
+          "title": "Authenticity Signals",
+          "type": "array"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/ValidationCheck"
+          },
+          "title": "Checks",
+          "type": "array"
+        },
+        "created_at": {
+          "title": "Created At",
+          "type": "string"
+        },
+        "discrepancies": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Discrepancies",
+          "type": "array"
+        },
+        "doc_type": {
+          "enum": [
+            "airline_cancellation_notice",
+            "e_ticket",
+            "hotel_voucher",
+            "invoice",
+            "medical_certificate",
+            "passport_bio_page",
+            "visa_letter",
+            "other"
+          ],
+          "title": "Doc Type",
+          "type": "string"
+        },
+        "doc_type_confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Doc Type Confidence",
+          "type": "number"
+        },
+        "document_id": {
+          "title": "Document Id",
+          "type": "string"
+        },
+        "extraction_method": {
+          "enum": [
+            "text_layer",
+            "vision",
+            "ocr"
+          ],
+          "title": "Extraction Method",
+          "type": "string"
+        },
+        "fields": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ExtractedField"
+          },
+          "title": "Fields",
+          "type": "object"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "relevance": {
+          "$ref": "#/$defs/Relevance"
+        },
+        "suspected_instructions": {
+          "title": "Suspected Instructions",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "document_id",
+        "doc_type",
+        "doc_type_confidence",
+        "relevance",
+        "fields",
+        "checks",
+        "discrepancies",
+        "authenticity_signals",
+        "suspected_instructions",
+        "extraction_method",
+        "created_at"
+      ],
+      "title": "DocumentAnalysis",
+      "type": "object"
+    },
+    "requires_consent": false,
+    "side_effect": "compute",
+    "source_kind": "uploaded_document",
+    "version": 1
+  },
+  {
+    "allowed_roles": [
+      "admin",
+      "agency_user",
+      "escalation_manager",
+      "ops_agent",
+      "ops_lead",
+      "system"
+    ],
+    "approval_policy": "never",
+    "description": "Read the latest analysis of an uploaded document.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "document_id": {
+          "title": "Document Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "document_id"
+      ],
+      "title": "ById",
+      "type": "object"
+    },
+    "model_visible": true,
+    "name": "documents.get_analysis",
+    "output_schema": {
+      "$defs": {
+        "ExtractedField": {
+          "properties": {
+            "confidence": {
+              "maximum": 1,
+              "minimum": 0,
+              "title": "Confidence",
+              "type": "number"
+            },
+            "masked": {
+              "default": false,
+              "title": "Masked",
+              "type": "boolean"
+            },
+            "page": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Page"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Value"
+            }
+          },
+          "required": [
+            "value",
+            "confidence"
+          ],
+          "title": "ExtractedField",
+          "type": "object"
+        },
+        "Relevance": {
+          "properties": {
+            "issue_hint": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Issue Hint"
+            },
+            "reason": {
+              "title": "Reason",
+              "type": "string"
+            },
+            "relevant": {
+              "title": "Relevant",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "relevant",
+            "reason"
+          ],
+          "title": "Relevance",
+          "type": "object"
+        },
+        "Signal": {
+          "properties": {
+            "detail": {
+              "title": "Detail",
+              "type": "string"
+            },
+            "severity": {
+              "enum": [
+                "info",
+                "warn"
+              ],
+              "title": "Severity",
+              "type": "string"
+            },
+            "signal": {
+              "title": "Signal",
+              "type": "string"
+            }
+          },
+          "required": [
+            "signal",
+            "severity",
+            "detail"
+          ],
+          "title": "Signal",
+          "type": "object"
+        },
+        "SourceRef": {
+          "properties": {
+            "as_of": {
+              "title": "As Of",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "opsdesk_ledger",
+                "booking_system",
+                "supplier_system",
+                "flight_status",
+                "official_advisory",
+                "policy_kb",
+                "case_history",
+                "uploaded_document",
+                "agency_statement",
+                "web"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "label": {
+              "title": "Label",
+              "type": "string"
+            },
+            "ref": {
+              "title": "Ref",
+              "type": "string"
+            },
+            "url": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Url"
+            }
+          },
+          "required": [
+            "kind",
+            "ref",
+            "label",
+            "as_of"
+          ],
+          "title": "SourceRef",
+          "type": "object"
+        },
+        "ValidationCheck": {
+          "properties": {
+            "check": {
+              "title": "Check",
+              "type": "string"
+            },
+            "expected": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Expected"
+            },
+            "found": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Found"
+            },
+            "source": {
+              "$ref": "#/$defs/SourceRef"
+            },
+            "status": {
+              "enum": [
+                "pass",
+                "fail",
+                "warn",
+                "unknown"
+              ],
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          "required": [
+            "check",
+            "status",
+            "source"
+          ],
+          "title": "ValidationCheck",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "authenticity_signals": {
+          "items": {
+            "$ref": "#/$defs/Signal"
+          },
+          "title": "Authenticity Signals",
+          "type": "array"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/ValidationCheck"
+          },
+          "title": "Checks",
+          "type": "array"
+        },
+        "created_at": {
+          "title": "Created At",
+          "type": "string"
+        },
+        "discrepancies": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Discrepancies",
+          "type": "array"
+        },
+        "doc_type": {
+          "enum": [
+            "airline_cancellation_notice",
+            "e_ticket",
+            "hotel_voucher",
+            "invoice",
+            "medical_certificate",
+            "passport_bio_page",
+            "visa_letter",
+            "other"
+          ],
+          "title": "Doc Type",
+          "type": "string"
+        },
+        "doc_type_confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Doc Type Confidence",
+          "type": "number"
+        },
+        "document_id": {
+          "title": "Document Id",
+          "type": "string"
+        },
+        "extraction_method": {
+          "enum": [
+            "text_layer",
+            "vision",
+            "ocr"
+          ],
+          "title": "Extraction Method",
+          "type": "string"
+        },
+        "fields": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ExtractedField"
+          },
+          "title": "Fields",
+          "type": "object"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "relevance": {
+          "$ref": "#/$defs/Relevance"
+        },
+        "suspected_instructions": {
+          "title": "Suspected Instructions",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "document_id",
+        "doc_type",
+        "doc_type_confidence",
+        "relevance",
+        "fields",
+        "checks",
+        "discrepancies",
+        "authenticity_signals",
+        "suspected_instructions",
+        "extraction_method",
+        "created_at"
+      ],
+      "title": "DocumentAnalysis",
+      "type": "object"
+    },
+    "requires_consent": false,
+    "side_effect": "read",
+    "source_kind": "uploaded_document",
+    "version": 1
+  }
+]

@@ -7,7 +7,7 @@ import { Bookings, BookingPage } from './Bookings'
 
 export { BookingContextCard } from './Bookings'
 export { DisruptionBanner } from './Alerts'
-export { DocumentList } from './slots'
+export { DocumentAnalysisView, DocumentList } from './slots'
 export { OperationsPanel } from './Operations'
 export { SideConversationsPanel } from './Supplier'
 

@@ -61,6 +61,8 @@ ROUTES = {
     "GET /tickets/{ticket}/messages": Route(404, 404, shown_to_staff=True),
     "GET /tickets/{ticket}/timeline": Route(404, 404, shown_to_staff=True),
     "GET /tickets/{ticket}/linked": Route(404, 404),
+    "GET /tickets/{ticket}/rating": Route(404, 404),
+    "PUT /tickets/{ticket}/rating": Route(404, 403, {"score": 1}),
     "POST /tickets/{ticket}/assign": Route(403, 403, {"assignee_id": "usr_anita"}),
     "POST /tickets/{ticket}/unassign": Route(403, 403),
     "POST /tickets/{ticket}/route": Route(403, 403),

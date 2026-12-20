@@ -86,6 +86,23 @@ export const useMessages = (id: string) =>
     staleTime: 0,
   })
 
+export const useRating = (id: string) =>
+  useQuery({
+    queryKey: [...ticketKey(id), 'rating'],
+    queryFn: async () =>
+      (await api.GET('/api/v1/tickets/{ticket_id}/rating', { params: { path: { ticket_id: id } } })).data ?? null,
+    staleTime: 0,
+  })
+
+export function useRate(id: string) {
+  const refresh = useRefresh()
+  return useMutation({
+    mutationFn: (body: cases['schemas']['NewRating']) =>
+      api.PUT('/api/v1/tickets/{ticket_id}/rating', { params: { path: { ticket_id: id } }, body }),
+    onSuccess: () => refresh(id),
+  })
+}
+
 export const useTimeline = (id: string) =>
   useQuery({
     queryKey: [...ticketKey(id), 'timeline'],

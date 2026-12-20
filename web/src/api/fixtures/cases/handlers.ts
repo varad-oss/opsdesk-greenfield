@@ -10,6 +10,7 @@ let tickets: Ticket[] = demoTickets()
 let messages: TicketMessage[] = []
 let timeline: TimelineEvent[] = []
 let escalations: Escalation[] = []
+const ratings = new Map<string, components['schemas']['Rating']>()
 const answered = new Map<string, TicketMessage>()
 
 /** Tests call this first, so that one test never sees the changes of another. */
@@ -19,6 +20,7 @@ export function resetCases(next: Ticket[] = demoTickets()) {
   timeline = []
   escalations = []
   answered.clear()
+  ratings.clear()
 }
 
 const problem = (status: number, code: string, detail: string) =>
@@ -117,6 +119,17 @@ export const handlers = [
     const fields = { intent_code, intent_source: 'manual' as const, intent_confidence: null }
     change(request, ticket, fields, 'ticket.updated', 'Type changed')
     return HttpResponse.json(ticket)
+  }),
+  http.get('*/api/v1/tickets/:id/rating', ({ params, request }) =>
+    find(request, params.id) ? HttpResponse.json(ratings.get(String(params.id)) ?? null) : missing(),
+  ),
+  http.put('*/api/v1/tickets/:id/rating', async ({ params, request }) => {
+    const ticket = find(request, params.id)
+    if (!ticket) return missing()
+    const given = (await request.json()) as components['schemas']['NewRating']
+    const rating = { comment: null, ...given, ticket_id: ticket.id, rated_at: new Date().toISOString() }
+    ratings.set(ticket.id, rating)
+    return HttpResponse.json(rating)
   }),
   http.get('*/api/v1/tickets/:id/messages', ({ params, request }) =>
     HttpResponse.json({

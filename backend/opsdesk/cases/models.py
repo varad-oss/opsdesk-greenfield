@@ -140,6 +140,16 @@ class DuplicateRow(AgencyScoped, Base):
     score: Mapped[float]
 
 
+class RatingRow(AgencyScoped, Base):
+    __tablename__ = "ticket_rating"
+    __table_args__ = ({"schema": "cases"},)
+
+    ticket_id: Mapped[str] = mapped_column(ForeignKey("cases.ticket.id", ondelete="CASCADE"), primary_key=True)
+    score: Mapped[int]
+    comment: Mapped[str | None]
+    rated_at: Mapped[datetime]
+
+
 class DoneOnceRow(Base):
     """Answers of writes that carried an idempotency key, so that a retry repeats the answer, not the write.
 

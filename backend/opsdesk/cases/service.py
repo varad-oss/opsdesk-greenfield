@@ -16,7 +16,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from opsdesk.cases import bookings, events, intents, repository, transitions
-from opsdesk.cases.models import DoneOnceRow, EscalationRow, MessageRow, TicketRow, TimelineRow
+from opsdesk.cases.models import DoneOnceRow, EscalationRow, MessageRow, RatingRow, TicketRow, TimelineRow
 from opsdesk.cases.repository import Condition, Found, Sort
 from opsdesk.cases.rules import (
     AGENCY_TIMELINE,
@@ -37,6 +37,7 @@ from opsdesk.cases.schemas import (
     LinkReason,
     MessageKind,
     OpenCounts,
+    Rating,
     ThemeActivity,
     Ticket,
     TicketFilters,
@@ -484,6 +485,27 @@ async def add_message(
         if (principal.is_staff and row.status == "new") or (from_agency and row.status == "resolved" and recently):
             await _move(session, row, "open", None, None)
         return message
+
+
+async def rating(ticket_id: str) -> Rating | None:
+    async with transaction() as session:
+        await get_ticket(ticket_id)
+        row = await session.get(RatingRow, ticket_id)
+        return Rating.model_validate(row, from_attributes=True) if row else None
+
+
+async def rate(ticket_id: str, score: int, comment: str | None) -> Rating:
+    """Replaces an earlier rating of the same ticket."""
+    async with transaction() as session:
+        row = await _lock(session, ticket_id, operate=False)
+        if row.status not in ("resolved", "closed"):
+            raise ProblemError("conflict", detail="Only a resolved ticket can be rated.")
+        given = Rating(ticket_id=row.id, score=score, comment=comment, rated_at=now())
+        values = given.model_dump()
+        claim = pg_insert(RatingRow).values(**values, agency_id=row.agency_id)
+        await session.execute(claim.on_conflict_do_update(index_elements=[RatingRow.ticket_id], set_=values))
+        await _record(session, row, "ticket.rated", f"Rated {score} out of 5", {"score": score})
+        return given
 
 
 async def assign(

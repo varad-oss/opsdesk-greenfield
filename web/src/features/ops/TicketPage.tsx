@@ -27,6 +27,7 @@ import { History } from './History'
 import { formatMatch } from './IntentPicker'
 import { LinkedTickets } from './LinkedTickets'
 import { Fact, FreeCancellation, LoadError, PriorityBadge, RaisedVia } from './parts'
+import { GivenRating } from './Rating'
 import { TicketActions } from './TicketActions'
 
 export function TicketPage() {
@@ -83,6 +84,7 @@ function Workspace({ ticket }: { ticket: Ticket }) {
             <EscalationNotice ticket={ticket} escalation={ticket.escalation} />
           )}
           <Details ticket={ticket} names={names} />
+          <GivenRating ticketId={ticket.id} />
           <LinkedTickets ticketId={ticket.id} />
           {ticket.booking_ref && <BookingContextCard bookingRef={ticket.booking_ref} />}
           <AgentBriefPanel ticketId={ticket.id} />

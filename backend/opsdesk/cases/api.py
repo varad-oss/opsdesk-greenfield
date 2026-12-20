@@ -19,6 +19,7 @@ from opsdesk.cases.schemas import (
     Intent,
     IntentSuggestion,
     LinkedTicket,
+    Rating,
     Reason,
     Ticket,
     TicketFilters,
@@ -35,6 +36,7 @@ from opsdesk.core.tenancy import STAFF_ROLES, Principal
 
 router = APIRouter(tags=["cases"], responses=PROBLEM_RESPONSES)
 Staff = Annotated[Principal, Depends(require_roles(*STAFF_ROLES))]
+AgencyUser = Annotated[Principal, Depends(require_roles("agency_user"))]
 Creator = Annotated[Principal, Depends(require_roles("agency_user", *STAFF_ROLES))]
 # Contract §5.3 lets admins work the escalation queue as well; the route table in §9.1 leaves them out.
 EscalationDesk = Annotated[Principal, Depends(require_roles("escalation_manager", "ops_lead", "admin"))]
@@ -63,6 +65,11 @@ class NewMessage(_Input):
     kind: WritableKind
     body: Body
     attachment_document_ids: DocumentIds = []
+
+
+class NewRating(_Input):
+    score: int = Field(ge=1, le=5)
+    comment: Reason | None = None
 
 
 class Assignment(_Input):
@@ -137,6 +144,18 @@ async def list_messages(
 @router.get("/tickets/{ticket_id}/timeline")
 async def timeline(_: CurrentPrincipal, ticket_id: str, page: Annotated[PageParams, Query()]) -> Page[TimelineEvent]:
     return await service.timeline(ticket_id, page)
+
+
+@router.get("/tickets/{ticket_id}/rating")
+async def get_rating(_: CurrentPrincipal, ticket_id: str) -> Rating | None:
+    """Null until the agency has rated the ticket."""
+    return await service.rating(ticket_id)
+
+
+@router.put("/tickets/{ticket_id}/rating")
+async def rate(_: AgencyUser, ticket_id: str, body: NewRating) -> Rating:
+    """For resolved and closed tickets. A second rating replaces the first."""
+    return await service.rate(ticket_id, body.score, body.comment)
 
 
 @router.get("/tickets/{ticket_id}/linked")

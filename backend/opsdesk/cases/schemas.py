@@ -119,6 +119,15 @@ class TimelineEvent(BaseModel):
     at: UtcDatetime
 
 
+class Rating(BaseModel):
+    """What the agency thought of how its ticket was handled."""
+
+    ticket_id: str
+    score: int = Field(ge=1, le=5)
+    comment: str | None = None
+    rated_at: UtcDatetime
+
+
 class Escalation(BaseModel):
     id: str
     ticket_id: str

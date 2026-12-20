@@ -19,11 +19,40 @@ from opsdesk.ai.intents import INTENTS, _knn_suggest
 from opsdesk.ai.redact import redact
 from opsdesk.core.errors import ProblemError
 
-_CLUSTER_SIM_SAME_INTENT = 0.15
-_CLUSTER_SIM_UNTAGGED = 0.40
-_CLUSTER_SIM_CROSS_INTENT = 0.72
-_EXISTING_REUSE_COSINE = 0.58
-_EXISTING_REUSE_SOFT_COSINE = 0.50
+
+@dataclass(frozen=True)
+class _Thresholds:
+    cluster_same_intent: float
+    cluster_untagged: float
+    cluster_cross_intent: float
+    existing_reuse: float
+    existing_reuse_soft: float
+
+
+# Hash embeddings put unrelated pairs near 0.0-0.45, while dense semantic embeddings
+# (fastembed / BAAI/bge-small-en-v1.5) compress unrelated travel-domain labels into 0.50-0.72.
+_HASH_THRESHOLDS = _Thresholds(
+    cluster_same_intent=0.15,
+    cluster_untagged=0.40,
+    cluster_cross_intent=0.72,
+    existing_reuse=0.58,
+    existing_reuse_soft=0.50,
+)
+_SEMANTIC_THRESHOLDS = _Thresholds(
+    cluster_same_intent=0.55,
+    cluster_untagged=0.78,
+    cluster_cross_intent=0.95,
+    existing_reuse=0.85,
+    existing_reuse_soft=0.85,
+)
+
+
+def _thresholds_for(embedder_name: str) -> _Thresholds:
+    if embedder_name == "hash" or embedder_name.endswith("-hash"):
+        return _HASH_THRESHOLDS
+    return _SEMANTIC_THRESHOLDS
+
+
 _LLM_CLUSTER_BATCH_SIZE = 15
 
 _STOPWORDS = frozenset(
@@ -173,7 +202,11 @@ def _token_similarity(a: str, b: str) -> float:
     return inter / union if union else 0.0
 
 
-def _cluster_items(items: list[ThemeItem], vecs: list[list[float]]) -> list[_Cluster]:
+def _cluster_items(
+    items: list[ThemeItem],
+    vecs: list[list[float]],
+    thresholds: _Thresholds = _HASH_THRESHOLDS,
+) -> list[_Cluster]:
     """Greedy centroid cosine-similarity clustering with intent-coherence thresholds."""
     clusters: list[_Cluster] = []
     for idx, (item, vec) in enumerate(zip(items, vecs, strict=True)):
@@ -185,13 +218,13 @@ def _cluster_items(items: list[ThemeItem], vecs: list[list[float]]) -> list[_Clu
             sim = cosine(vec, cluster.centroid)
             dom = cluster.dominant_intent
             if item_intent and item_intent != "other" and dom and dom != "other":
-                threshold = _CLUSTER_SIM_SAME_INTENT if item_intent == dom else _CLUSTER_SIM_CROSS_INTENT
+                threshold = thresholds.cluster_same_intent if item_intent == dom else thresholds.cluster_cross_intent
             elif item_intent == "other" and dom and dom != "other":
-                threshold = _CLUSTER_SIM_CROSS_INTENT
+                threshold = thresholds.cluster_cross_intent
             elif item_intent and item_intent != "other" and dom == "other":
-                threshold = _CLUSTER_SIM_CROSS_INTENT
+                threshold = thresholds.cluster_cross_intent
             else:
-                threshold = _CLUSTER_SIM_UNTAGGED
+                threshold = thresholds.cluster_untagged
 
             if sim >= threshold and sim > best_sim:
                 best_sim = sim
@@ -312,6 +345,7 @@ def _match_existing_label(
     existing_labels: list[str],
     existing_vecs: list[list[float]],
     soft: bool,
+    thresholds: _Thresholds = _HASH_THRESHOLDS,
 ) -> str:
     """Reuse an existing theme label if it matches lexically or semantically."""
     if not proposed or proposed.casefold() == "other":
@@ -322,9 +356,9 @@ def _match_existing_label(
     if not existing_labels:
         return proposed
 
-    proposed_stems = {_stem(t) for t in tokens(proposed) if len(t) > 1}
+    proposed_stems = {_stem(t) for t in tokens(proposed) if len(t) > 1 and t not in _STOPWORDS}
     combined_stems = {_stem(t) for t in tokens(f"{proposed} {cluster_text}") if len(t) > 1}
-    threshold = _EXISTING_REUSE_SOFT_COSINE if soft else _EXISTING_REUSE_COSINE
+    threshold = thresholds.existing_reuse_soft if soft else thresholds.existing_reuse
     best_label = proposed
     best_score = 0.0
     for existing_label, existing_vec in zip(existing_labels, existing_vecs, strict=True):
@@ -336,14 +370,15 @@ def _match_existing_label(
             existing_toks = [t for t in tokens(existing_label) if len(t) > 1]
             existing_stems = {_stem(t) for t in existing_toks}
             if len(existing_stems) >= 2 and existing_stems <= combined_stems:
-                coverage = 0.75
+                coverage = max(0.75, threshold + 0.01)
             elif (
                 len(existing_stems) == 1
+                and len(proposed_stems) <= 2
                 and len(existing_toks[0]) >= 6
                 and existing_toks[0] not in _STOPWORDS
                 and existing_stems <= proposed_stems
             ):
-                coverage = 0.65
+                coverage = max(0.65, threshold)
         score = max(label_cos, tok_sim, centroid_cos * 0.85, coverage)
         if score >= threshold and score > best_score:
             best_score = score
@@ -367,10 +402,11 @@ async def extract_themes(
             existing_labels.append(lbl)
 
     embedder = get_embedder()
+    thresholds = _thresholds_for(embedder.name)
     item_vecs = await embedder.embed([_item_embed_text(item) for item in parsed])
     existing_vecs = await embedder.embed(existing_labels) if existing_labels else []
 
-    clusters = _cluster_items(parsed, item_vecs)
+    clusters = _cluster_items(parsed, item_vecs, thresholds)
     nameable = [c for c in clusters if not _is_trivial_other(c, parsed)]
     llm_names = await _llm_name_clusters(nameable, parsed, existing_labels)
 
@@ -410,6 +446,7 @@ async def extract_themes(
                 existing_labels,
                 existing_vecs,
                 soft=soft,
+                thresholds=thresholds,
             )
 
         for idx in cluster.indices:

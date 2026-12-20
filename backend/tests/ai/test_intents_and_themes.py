@@ -341,3 +341,186 @@ async def test_extract_themes_normalizes_lowercase_llm_other(monkeypatch: pytest
     )
     assert out[0].theme_label == "Other"
     assert out[0].confidence <= 0.45
+
+
+async def test_extract_themes_fastembed_does_not_misfile_unrelated_tickets_under_existing_themes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Issue #77: default fastembed embeddings must not collapse unrelated tickets into 'refund delay'."""
+    pytest.importorskip("fastembed")
+    from opsdesk.ai.embeddings import FastEmbedder
+
+    emb = FastEmbedder()
+    monkeypatch.setattr(intents, "get_embedder", lambda: emb)
+    monkeypatch.setattr(themes, "get_embedder", lambda: emb)
+
+    items = [
+        ThemeItem(
+            ticket_id="tkt_10941",
+            title="Cancel Lotus Bay for the Kapoor family",
+            description="Please cancel the Phuket stay.",
+            intent_code="cancellation",
+        ),
+        ThemeItem(
+            ticket_id="tkt_10972",
+            title="Guest charged twice for one room",
+            description="The card shows two payments for one booking.",
+            intent_code="payment_issue",
+        ),
+        ThemeItem(
+            ticket_id="tkt_10979",
+            title="Hotel refuses a confirmed early check-in",
+            description="Early check-in was confirmed in writing.",
+            intent_code="supplier_complaint",
+        ),
+        ThemeItem(
+            ticket_id="tkt_11002",
+            title="Cancel before the free deadline passes",
+            description="Please cancel while it is still free.",
+            intent_code="cancellation",
+        ),
+        ThemeItem(
+            ticket_id="tkt_journey_e",
+            title="Need a GST invoice, 123456",
+            description="Please send the tax invoice for our last booking.",
+            intent_code="invoice_request",
+        ),
+    ]
+    existing = [
+        {"label": "airspace disruption"},
+        {"label": "name correction"},
+        {"label": "overbooking"},
+        {"label": "refund delay"},
+    ]
+
+    for existing_themes in ([], existing):
+        out = await extract_themes(items, existing=existing_themes)
+        by_id = {a.ticket_id: a.theme_label for a in out}
+        assert by_id["tkt_10941"] == "Cancellation"
+        assert by_id["tkt_11002"] == "Cancellation"
+        assert by_id["tkt_10972"] == "Payment issue"
+        assert by_id["tkt_10979"] == "Supplier complaint"
+        assert by_id["tkt_journey_e"] == "Invoice request"
+
+    # Sibling intents must stay in separate clusters and not collapse into each other or into 'refund delay',
+    # while refund_status still reuses 'refund delay'.
+    sibling_out = await extract_themes(
+        [
+            ThemeItem(
+                ticket_id="t_disp",
+                title="Short refund credited",
+                description="Excess cancellation fee deducted.",
+                intent_code="refund_dispute",
+            ),
+            ThemeItem(
+                ticket_id="t_stat",
+                title="Kapoor refund has not arrived",
+                description="The Phuket booking is cancelled but no refund came.",
+                intent_code="refund_status",
+            ),
+            ThemeItem(
+                ticket_id="t_waiv",
+                title="Requesting cancellation fee waiver for medical emergency",
+                description="Please waive the penalty on this cancellation.",
+                intent_code="cancellation_waiver",
+            ),
+            ThemeItem(
+                ticket_id="t_canc",
+                title="Cancel TBOH-12345",
+                description="",
+                intent_code="cancellation",
+            ),
+            ThemeItem(
+                ticket_id="t_canc2",
+                title="Guest fell sick, drop Dubai reservation",
+                description="Need to cancel stay",
+                intent_code="cancellation",
+            ),
+        ],
+        existing=existing,
+    )
+    sibling_by_id = {a.ticket_id: a.theme_label for a in sibling_out}
+    assert sibling_by_id["t_disp"] == "Refund dispute"
+    assert sibling_by_id["t_stat"] == "refund delay"
+    assert sibling_by_id["t_waiv"] == "Cancellation charge waiver"
+    assert sibling_by_id["t_canc"] == "Cancellation"
+    assert sibling_by_id["t_canc2"] == "Cancellation"
+
+    # Untagged tickets cluster coherently and reuse matching existing labels without collapsing unrelated ones.
+    untagged_out = await extract_themes(
+        [
+            ThemeItem(ticket_id="u1", title="Airspace closure halted flights", description="Regional airspace closed."),
+            ThemeItem(ticket_id="u2", title="Flights grounded by airspace closure", description="Airspace shut down."),
+            ThemeItem(ticket_id="u3", title="Card charged twice at checkout", description="Duplicate payment debited."),
+            ThemeItem(ticket_id="u4", title="Need a GST invoice", description="Please send the tax invoice."),
+        ],
+        existing=existing,
+    )
+    untagged_by_id = {a.ticket_id: a.theme_label for a in untagged_out}
+    assert untagged_by_id["u1"] == "airspace disruption"
+    assert untagged_by_id["u2"] == "airspace disruption"
+    assert untagged_by_id["u3"] == "Payment issue"
+    assert untagged_by_id["u4"] == "Invoice request"
+
+
+def test_theme_thresholds_are_calibrated_per_embedder() -> None:
+    hash_t = themes._thresholds_for("hash")
+    alt_hash_t = themes._thresholds_for("alt-hash")
+    sem_t = themes._thresholds_for("fastembed")
+    unknown_t = themes._thresholds_for("openai")
+    assert hash_t == alt_hash_t
+    assert sem_t == unknown_t
+    assert sem_t.cluster_same_intent > hash_t.cluster_same_intent
+    assert sem_t.cluster_untagged > hash_t.cluster_untagged
+    assert sem_t.cluster_cross_intent > hash_t.cluster_cross_intent
+    assert sem_t.existing_reuse > hash_t.existing_reuse
+    assert sem_t.existing_reuse_soft > hash_t.existing_reuse_soft
+    assert sem_t.cluster_same_intent <= sem_t.cluster_untagged <= sem_t.cluster_cross_intent
+    assert sem_t.existing_reuse_soft <= sem_t.existing_reuse
+
+
+async def test_semantic_soft_reuse_preserves_siblings_and_multiword_specificity() -> None:
+    pytest.importorskip("fastembed")
+    from opsdesk.ai.embeddings import FastEmbedder
+
+    embedder = FastEmbedder()
+    sem_t = themes._thresholds_for(embedder.name)
+
+    # Under soft=True (LLM-named cluster reuse), sibling intents must not collapse into broader themes.
+    existing_siblings = ["refund delay", "cancellation"]
+    sibling_known = {lbl.casefold(): lbl for lbl in existing_siblings}
+    sibling_vecs = await embedder.embed(existing_siblings)
+    for proposed in ("Refund dispute", "Cancellation charge waiver"):
+        (pvec,) = await embedder.embed([proposed])
+        assert (
+            themes._match_existing_label(
+                proposed,
+                pvec,
+                pvec,
+                "",
+                sibling_known,
+                existing_siblings,
+                sibling_vecs,
+                soft=True,
+                thresholds=sem_t,
+            )
+            == proposed
+        )
+
+    # Multi-word coverage match strictly outranks a single-word match under soft=True.
+    # Order single-word first so winning cannot rely on list order.
+    single_then_multi = ["refund", "refund delay"]
+    single_then_multi_known = {lbl.casefold(): lbl for lbl in single_then_multi}
+    zero_vecs = [[0.0, 0.0], [0.0, 0.0]]
+    winner = themes._match_existing_label(
+        "refund delays",
+        [0.0, 0.0],
+        [0.0, 0.0],
+        "refund delays",
+        single_then_multi_known,
+        single_then_multi,
+        zero_vecs,
+        soft=True,
+        thresholds=sem_t,
+    )
+    assert winner == "refund delay"

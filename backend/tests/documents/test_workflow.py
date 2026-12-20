@@ -14,8 +14,6 @@ from opsdesk.documents.extract import parse, suspected
 from opsdesk.documents.testing import REF, SAMPLES, VOUCHER, generate, pdf
 from opsdesk.documents.tools import TOOLS
 from opsdesk.documents.validate import assess
-from opsdesk.seed.scenarios.flagship import flagship
-from opsdesk.seed.seed import load
 
 
 def test_generated_pack_ground_truth(tmp_path):
@@ -84,9 +82,9 @@ def test_bad_uploads_and_text_boundaries():
     assert files.display_name("../../danger.pdf") == "danger.pdf"
 
 
-async def test_scope_ticket_attachment_and_booking_checks(api, frozen_clock, tmp_path, monkeypatch):
+async def test_scope_ticket_attachment_and_booking_checks(api, demo_world, frozen_clock, tmp_path, monkeypatch):
     monkeypatch.setattr(get_settings(), "file_store_dir", tmp_path)
-    await load(flagship(frozen_clock))
+    # Use the clock-relative travel bootstrap. A full seed would persist frozen stays into routing tests.
     agency = as_user("priya_mns")
     other = as_user("arjun_bnr")
     staff = as_user("anita")

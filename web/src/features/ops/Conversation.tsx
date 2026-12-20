@@ -4,6 +4,7 @@ import { type Ticket, useMessages } from './api'
 import type { Draft } from './drafts'
 import { formatTime } from './format'
 import { LoadError } from './parts'
+import { SavedReplies } from './SavedReplies'
 
 /** The request and every message on the ticket. The API leaves internal notes out for agency users. */
 export function Thread({ ticket, requester }: { ticket: Ticket; requester: string }) {
@@ -39,7 +40,8 @@ export function Conversation({ ticket, requester, reply, note }: Props) {
           <TabsTrigger value="reply">Reply</TabsTrigger>
           <TabsTrigger value="note">Internal note</TabsTrigger>
         </TabsList>
-        <TabsContent value="reply" className="pt-3">
+        <TabsContent value="reply" className="space-y-3 pt-3">
+          <SavedReplies ticket={ticket} draft={reply} />
           <Composer draft={reply} label="Reply to the agency" action="Send reply">
             The agency sees this.
           </Composer>

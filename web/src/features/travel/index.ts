@@ -1,13 +1,14 @@
 import { createElement } from 'react'
 import { type AppRoute, STAFF } from '@/app/routes'
-import { ComingSoon } from '@/design'
+import { ApprovalsPage } from './Approvals'
 import { DisruptionsPage } from './Disruptions'
 import { SupplierInbox, SupplierThread } from './Supplier'
 import { Bookings, BookingPage } from './Bookings'
 
 export { BookingContextCard } from './Bookings'
 export { DisruptionBanner } from './Alerts'
-export { DocumentList, OperationsPanel } from './slots'
+export { DocumentAnalysisView, DocumentList } from './slots'
+export { OperationsPanel } from './Operations'
 export { SideConversationsPanel } from './Supplier'
 
 export const routes: AppRoute[] = [
@@ -20,7 +21,8 @@ export const routes: AppRoute[] = [
   { path: '/agency/bookings/:bookingRef', element: createElement(BookingPage), roles: ['agency_user'] },
   {
     path: '/ops/approvals',
-    element: createElement(ComingSoon, { title: 'Approvals' }),
+    element: createElement(ApprovalsPage),
+    nav: { label: 'Approvals', section: 'ops', order: 32 },
     roles: ['escalation_manager', 'ops_lead'],
   },
   {

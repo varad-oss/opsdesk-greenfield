@@ -16,7 +16,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from opsdesk.cases import bookings, events, intents, repository, transitions
-from opsdesk.cases.models import DoneOnceRow, EscalationRow, MessageRow, TicketRow, TimelineRow
+from opsdesk.cases.models import DoneOnceRow, EscalationRow, MessageRow, RatingRow, TicketRow, TimelineRow
 from opsdesk.cases.repository import Condition, Found, Sort
 from opsdesk.cases.rules import (
     AGENCY_TIMELINE,
@@ -36,6 +36,8 @@ from opsdesk.cases.schemas import (
     LinkedTicket,
     LinkReason,
     MessageKind,
+    OpenCounts,
+    Rating,
     ThemeActivity,
     Ticket,
     TicketFilters,
@@ -162,6 +164,11 @@ async def open_load() -> dict[str, int]:
         return await repository.open_load(session)
 
 
+async def open_counts() -> OpenCounts:
+    async with transaction() as session:
+        return await repository.open_counts(session)
+
+
 async def agencies_with_open_tickets() -> list[str]:
     async with transaction() as session:
         return await repository.agencies_with_open_tickets(session)
@@ -219,7 +226,7 @@ async def ticket_page(
 async def view(name: str, page: PageParams) -> Page[Ticket]:
     kind, _, value = name.partition(":")
     sort: Sort = "-created_at"
-    where: list[Condition] = [TicketRow.status.not_in(["resolved", "closed"])]
+    where: list[Condition] = [repository.UNFINISHED]
     if kind == "linked" and value:
         async with transaction() as session:
             ids = [found[0].id for found in await repository.linked(session, value)]
@@ -231,7 +238,7 @@ async def view(name: str, page: PageParams) -> Page[Ticket]:
     elif name == "mine":
         where.append(TicketRow.assignee_id == tenancy.current().principal.user_id)
     elif name == "triage":
-        where += [TicketRow.assignee_id.is_(None), TicketRow.status != "escalated"]
+        where += repository.IN_TRIAGE
     elif name == "escalations":
         where.append(TicketRow.status == "escalated")
     elif name == "at_risk":
@@ -478,6 +485,27 @@ async def add_message(
         if (principal.is_staff and row.status == "new") or (from_agency and row.status == "resolved" and recently):
             await _move(session, row, "open", None, None)
         return message
+
+
+async def rating(ticket_id: str) -> Rating | None:
+    async with transaction() as session:
+        await get_ticket(ticket_id)
+        row = await session.get(RatingRow, ticket_id)
+        return Rating.model_validate(row, from_attributes=True) if row else None
+
+
+async def rate(ticket_id: str, score: int, comment: str | None) -> Rating:
+    """Replaces an earlier rating of the same ticket."""
+    async with transaction() as session:
+        row = await _lock(session, ticket_id, operate=False)
+        if row.status not in ("resolved", "closed"):
+            raise ProblemError("conflict", detail="Only a resolved ticket can be rated.")
+        given = Rating(ticket_id=row.id, score=score, comment=comment, rated_at=now())
+        values = given.model_dump()
+        claim = pg_insert(RatingRow).values(**values, agency_id=row.agency_id)
+        await session.execute(claim.on_conflict_do_update(index_elements=[RatingRow.ticket_id], set_=values))
+        await _record(session, row, "ticket.rated", f"Rated {score} out of 5", {"score": score})
+        return given
 
 
 async def assign(

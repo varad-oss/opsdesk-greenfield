@@ -65,7 +65,10 @@ async def _authorize(session: AsyncSession, op: Operation) -> None:
 
 
 async def _submit(session: AsyncSession, row: OperationRow, op: Operation, key: str) -> ProblemError | None:
-    attempt = await session.scalar(select(OperationAttemptRow).filter_by(operation_id=op.id))
+    attempts = (await session.scalars(select(OperationAttemptRow).filter_by(operation_id=op.id))).all()
+    if any(a.status == "superseded" and a.idempotency_key == key for a in attempts):
+        raise ProblemError("conflict", detail="Use a fresh execution key for the new quote.")
+    attempt = next((a for a in attempts if a.status != "superseded"), None)
     if attempt:
         if attempt.idempotency_key != key:
             raise ProblemError("conflict", detail="The operation already has an execution key.")
@@ -132,7 +135,13 @@ async def confirm(operation_id: str) -> None:
     if tenancy.current().principal.role != "system":
         raise ProblemError("forbidden")
     async with cases.transaction() as session:
-        row, op = await ledger.locked(session, operation_id)
+        # A queued confirmation may outlive the demo scenario it belonged to.
+        try:
+            row, op = await ledger.locked(session, operation_id)
+        except ProblemError as error:
+            if error.code == "not_found":
+                return
+            raise
         if op.state != "submitted":
             return
         try:

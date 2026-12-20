@@ -21,7 +21,8 @@ GET /tickets/{ticket_id}/linked|POST /tickets/{ticket_id}/assign|POST /tickets/{
 POST /tickets/{ticket_id}/route|GET /tickets/{ticket_id}/routing|POST /tickets/{ticket_id}/escalate
 GET /escalations|POST /escalations/{escalation_id}/accept|POST /escalations/{escalation_id}/resolve
 POST /escalations/{escalation_id}/return|GET /views/{view}|GET /intents|POST /intents/suggest|GET /sla/policies
-GET /insights/themes|GET /insights/themes/{theme_id}/tickets|POST /insights/themes/{theme_id}/product-link
+GET /sla/summary|GET /insights/themes|GET /tickets/{ticket_id}/rating|PUT /tickets/{ticket_id}/rating
+GET /insights/themes/{theme_id}/tickets|POST /insights/themes/{theme_id}/product-link
 POST /insights/recompute|GET /exports/tickets.csv|GET /exports/tickets.ndjson|GET /events/stream|GET /audit
 GET /notifications|POST /notifications/{notification_id}/read|GET /health
 """

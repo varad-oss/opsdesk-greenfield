@@ -7,6 +7,9 @@ import type { components } from '@/api/generated/travel'
 import { getSession, onSessionChange } from '@/api/session'
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Input, MoneyText, Skeleton, SourceChip } from '@/design'
 import { BookingAlert } from './Alerts'
+import { PolicyLookup } from './PolicyLookup'
+import { useClock } from './ledger'
+import { StayOptions } from './StayOptions'
 
 type Booking = components['schemas']['Booking']
 type Policy = components['schemas']['CancellationPolicy']
@@ -26,6 +29,14 @@ function dateLabel(iso?: string | null) {
   return iso ? new Date(iso).toLocaleDateString('en-GB', { timeZone: 'UTC', dateStyle: 'medium' }) : 'Unscheduled'
 }
 
+function DeadlineCountdown({ deadline }: { deadline: number }) {
+  const remaining = Math.ceil((deadline - useClock()) / 60000)
+  if (remaining <= 0) return <span className="block">Deadline passed</span>
+  return <span className="block font-medium text-ink">
+    {Math.floor(remaining / 60)}h {remaining % 60}m until the deadline
+  </span>
+}
+
 function PolicyDetails({ policy }: { policy: Policy }) {
   const deadline = new Date(policy.lcd_at)
   const local = deadline.toLocaleString('en-GB', { timeZone: policy.timezone, dateStyle: 'medium', timeStyle: 'short' })
@@ -38,6 +49,7 @@ function PolicyDetails({ policy }: { policy: Policy }) {
       <p className="text-muted">
         Free cancellation deadline <time className="font-medium text-ink" dateTime={policy.lcd_at}>{local}</time>
         {' '}({policy.timezone})<br />{deadline.toUTCString()}
+        <DeadlineCountdown deadline={deadline.getTime()} />
       </p>
       <ol className="divide-y divide-line overflow-hidden rounded-md border border-line">
         {policy.tiers.map((tier, i) => {
@@ -100,6 +112,19 @@ export function BookingContextCard({ bookingRef }: { bookingRef: string }) {
           Amount paid <MoneyText className="font-semibold" value={data.paid} />
         </p>
         {data.policy && data.status === 'confirmed' && <PolicyDetails policy={data.policy} />}
+        {data.open_operations?.map(operation => (
+          <div key={operation.id} className="space-y-1 rounded-md bg-sunken p-3 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <strong className="capitalize">{operation.type.replaceAll('_', ' ')}</strong>
+              <Badge tone="warn" className="capitalize">{operation.state.replaceAll('_', ' ')}</Badge>
+            </div>
+            <p>Quoted charge <MoneyText value={operation.charge} /></p>
+            <p className="font-mono text-xs text-muted">{operation.external_ref ?? operation.id}</p>
+          </div>
+        ))}
+        {data.status === 'confirmed' && data.items.length === 1 && data.items[0]?.hotel &&
+          <StayOptions key={data.booking_ref} bookingRef={data.booking_ref} />}
+        <PolicyLookup key={data.booking_ref} />
       </CardContent>}
     </Card>
   )

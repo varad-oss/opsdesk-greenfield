@@ -5,6 +5,7 @@ import { type Ticket, useIntents, useLiveTickets, useTicket } from './api'
 import { Composer, Thread } from './Conversation'
 import { useDraft } from './drafts'
 import { formatHotelTime, formatTime } from './format'
+import { RateTicket } from './Rating'
 import { Fact, FreeCancellation, LoadError } from './parts'
 
 export function AgencyTicketPage() {
@@ -40,6 +41,7 @@ function AgencyTicket({ ticket }: { ticket: Ticket }) {
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="space-y-4">
           <Thread ticket={ticket} requester={ticket.created_by.display_name} />
+          {(ticket.status === 'resolved' || ticket.status === 'closed') && <RateTicket ticketId={ticket.id} />}
           {ticket.status === 'closed' ? (
             <p className="text-sm text-muted">
               This ticket is closed.{' '}

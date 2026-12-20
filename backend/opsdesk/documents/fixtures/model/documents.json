@@ -1,0 +1,116 @@
+{
+  "fixtures": [
+    {
+      "purpose": "documents.classify",
+      "input_hash": "71d4dfbf9d2f75ab685157362e43a20b75fd7d2b83f45605459d7ae432a8e3db",
+      "response": {
+        "text": "{\"doc_type\":\"airline_cancellation_notice\",\"confidence\":0.98}"
+      }
+    },
+    {
+      "purpose": "documents.extract.airline_cancellation_notice",
+      "input_hash": "cdcfeb544568d254e26a4fd9a5dc25c0bf37f143ec7187f61cbd2181248f8bb4",
+      "response": {
+        "text": "{\"fields\":{\"travellers\":\"Anil Rao, Meera Rao\",\"flight\":\"SI 421\",\"pnr\":\"Q7M4T2\",\"route\":\"BOM-DXB\",\"event_date\":\"2026-12-20\"}}"
+      }
+    },
+    {
+      "purpose": "documents.classify",
+      "input_hash": "03d643e25ccfd1540874636b6ea0b649bf096c515cd7aeb7dc845d5b35d2044b",
+      "response": {
+        "text": "{\"doc_type\":\"hotel_voucher\",\"confidence\":0.98}"
+      }
+    },
+    {
+      "purpose": "documents.extract.hotel_voucher",
+      "input_hash": "4e196f730b705e481e45ea755cdac0a75f5a91a627fb15ad0da07fc563a1a30d",
+      "response": {
+        "text": "{\"fields\":{\"booking_ref\":\"TBOH-418230\",\"travellers\":\"Anil Rao, Meera Rao\",\"check_in\":\"2026-12-20\",\"check_out\":\"2026-12-23\"}}"
+      }
+    },
+    {
+      "purpose": "documents.classify",
+      "input_hash": "3684058962254faf869bd3a8514ac21566fc9b132b706231f21b16e9fa0b1b9f",
+      "response": {
+        "text": "{\"doc_type\":\"invoice\",\"confidence\":0.98}"
+      }
+    },
+    {
+      "purpose": "documents.extract.invoice",
+      "input_hash": "bea13e06769448f9fe9913d2af080bbb6f250c97c8befe2285098b5784264f6b",
+      "response": {
+        "text": "{\"fields\":{\"booking_ref\":\"TBOH-418230\",\"amount_inr\":\"55200.00\"}}"
+      }
+    },
+    {
+      "purpose": "documents.classify",
+      "input_hash": "1a09ce8e7534398cc960a1a88a0b888b35dae0700895958e6192b46c55f5b349",
+      "response": {
+        "text": "{\"doc_type\":\"medical_certificate\",\"confidence\":0.98}"
+      }
+    },
+    {
+      "purpose": "documents.extract.medical_certificate",
+      "input_hash": "bcf47ba3a829ade844d86ed19ef9c18acdce21f5562f5dab2c043be5f305eaec",
+      "response": {
+        "text": "{\"fields\":{\"travellers\":\"Anil Rao\",\"event_date\":\"2026-12-19\"}}"
+      }
+    },
+    {
+      "purpose": "documents.classify",
+      "input_hash": "c2fab8866971851aac97b11010709578f40064c28be54574b998cbd73ab7b813",
+      "response": {
+        "text": "{\"doc_type\":\"passport_bio_page\",\"confidence\":0.98}"
+      }
+    },
+    {
+      "purpose": "documents.extract.passport_bio_page",
+      "input_hash": "75c47f028476277456dbdc09c11023c38875bfb068be5d60e6b43297945df120",
+      "response": {
+        "text": "{\"fields\":{\"travellers\":\"Anil Rao\"}}"
+      }
+    },
+    {
+      "purpose": "documents.classify",
+      "input_hash": "9532db09a2a5133d6419ab6837ddf02ade7f091026f77dc53d0aa30813d5b1d4",
+      "response": {
+        "text": "{\"doc_type\":\"e_ticket\",\"confidence\":0.98}"
+      }
+    },
+    {
+      "purpose": "documents.extract.e_ticket",
+      "input_hash": "7c23b649ddef7fed2158ad18da258f493756a82c43fec3eb8dd3708a7ecf88ab",
+      "response": {
+        "text": "{\"fields\":{\"travellers\":\"Meera Rao\",\"flight\":\"SI 421\",\"pnr\":\"Q7M4TZ\"}}"
+      }
+    },
+    {
+      "purpose": "documents.classify",
+      "input_hash": "c2a1b225f8c7dd19ab63e25a4a59aad500f8b072b01b3ed6e8a9de50df3fffb2",
+      "response": {
+        "text": "{\"doc_type\":\"visa_letter\",\"confidence\":0.98}"
+      }
+    },
+    {
+      "purpose": "documents.extract.visa_letter",
+      "input_hash": "847c5669c1a40309da0734d33e0b01e35125954e257290231eb297f048b4ef40",
+      "response": {
+        "text": "{\"fields\":{\"travellers\":\"Meera Rao\"}}"
+      }
+    },
+    {
+      "purpose": "documents.classify",
+      "input_hash": "b78019d3ac2d661611f1d8ba6dffea2c65537506e8a5b8ba47a6ef6dd7721639",
+      "response": {
+        "text": "{\"doc_type\":\"hotel_voucher\",\"confidence\":0.98}"
+      }
+    },
+    {
+      "purpose": "documents.vision_extract",
+      "input_hash": "51abcc5ceeb5bec2f7f60d2ca0a45a1f186b5f8d1e6f6887fff3924cb0b1ef3c",
+      "response": {
+        "text": "{\"fields\":{\"booking_ref\":\"TBOH-418230\",\"travellers\":\"Anil Rao, Meera Rao\",\"check_in\":\"2026-12-20\",\"check_out\":\"2026-12-23\"}}"
+      }
+    }
+  ]
+}

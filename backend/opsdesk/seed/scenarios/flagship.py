@@ -1,6 +1,7 @@
 """One clock for the demo identities, booking facts and linked ticket history."""
 
 from datetime import datetime
+from pathlib import Path
 
 from opsdesk.cases.demo_tickets import TICKETS
 from opsdesk.cases.seed import CasesSection
@@ -8,11 +9,15 @@ from opsdesk.core.config import get_settings
 from opsdesk.core.scenario import Scenario
 from opsdesk.core.time import now
 from opsdesk.iam.demo_users import AGENCIES, USERS
+from opsdesk.seed.scenarios.history import approval_ticket, history
 from opsdesk.travel.flagship import flagship_travel
 
 
 def flagship(t0: datetime | None = None, archive_rows: int = 0) -> Scenario:
+    if not 0 <= archive_rows <= 999_999:
+        raise ValueError("Archive ticket numbers have six digits. Choose 0 to 999999 rows.")
     start = t0 or now()
+    example = approval_ticket()
     travel = flagship_travel(start)
     return Scenario(
         name="flagship",
@@ -21,7 +26,9 @@ def flagship(t0: datetime | None = None, archive_rows: int = 0) -> Scenario:
         users=USERS,
         sections={
             "travel": travel.model_dump(mode="json"),
-            "cases": CasesSection(tickets=TICKETS, archive_rows=archive_rows).model_dump(mode="json"),
+            "cases": CasesSection(tickets=[*TICKETS, example, *history()], archive_rows=archive_rows).model_dump(
+                mode="json"
+            ),
             "supply": {
                 "suppliers": [
                     {
@@ -66,6 +73,9 @@ def flagship(t0: datetime | None = None, archive_rows: int = 0) -> Scenario:
                 ],
             },
             "knowledge": {
+                "documents": [
+                    path.read_text(encoding="utf-8") for path in sorted((Path(__file__).parents[1] / "kb").glob("*.md"))
+                ],
                 "rules": {
                     "waiver.force_majeure.airspace": {"evidence_required": True},
                     "waiver.medical": {"evidence_required": True},
@@ -75,9 +85,9 @@ def flagship(t0: datetime | None = None, archive_rows: int = 0) -> Scenario:
                     "cancellation.explicit_request_first": {"enabled": True},
                     "reconfirmation.window.days": {"days": 30},
                     "supplier.nudge.min_interval_hours": {"hours": 24},
-                }
+                },
             },
             "documents": {"fixtures": ["si421_cancellation_notice.pdf", "injected_voucher.pdf"]},
-            "transactions": {},
+            "transactions": {"approval_example": {"ticket_id": example.id, "booking_ref": example.booking_ref}},
         },
     ).model_copy(deep=True)

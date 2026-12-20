@@ -14,11 +14,13 @@ from opsdesk.core.money import Money
 from opsdesk.core.scenario import SeedContext
 from opsdesk.core.testing import DEMO_PRINCIPALS, as_user
 from opsdesk.core.types import ActorRef
+from opsdesk.knowledge.seed import seed as seed_knowledge
 from opsdesk.seed.scenarios.flagship import flagship
 from opsdesk.seed.seed import load
 from opsdesk.transactions import ledger, public
 from opsdesk.transactions.events import enqueue_confirmation
 from opsdesk.transactions.execution import confirm
+from opsdesk.transactions.seed import reset_bookings
 from opsdesk.transactions.testing import fail_once
 from opsdesk.travel import public as travel
 from opsdesk.travel.seed import seed as seed_travel
@@ -32,12 +34,15 @@ ACTOR = ActorRef.from_principal(AGENCY)
 async def scenario(api, frozen_clock, owner_session):
     ctx = SeedContext(session=owner_session, now=frozen_clock)
     await seed_travel(ctx, flagship(frozen_clock))
+    await reset_bookings(ctx, [REF, "TBOH-430115"])
+    await seed_knowledge(ctx, flagship(frozen_clock))
     await owner_session.commit()
     prior = set(await owner_session.scalars(text("SELECT id FROM travel.refund")))
     with tenancy.use(AGENCY):
         yield
     # Remove only the synthetic provider effects created during these tests.
     await owner_session.rollback()
+    await reset_bookings(ctx, [REF, "TBOH-430115"])
     created = set(await owner_session.scalars(text("SELECT id FROM travel.refund"))) - prior
     for refund_id in created:
         await owner_session.execute(text("DELETE FROM travel.refund WHERE id=:id"), {"id": refund_id})
@@ -149,9 +154,17 @@ async def test_high_value_api_approval(api):
     body = {"note": "Agency confirmed the entire charge."}
     assert (await api.post(url, json=body, headers=as_user("anita"))).status_code == 403
     assert (await api.post(url, json=body, headers=manager)).json()["state"] == "approved"
-    result = await api.post(path + "/execute", headers=execute_headers)
+    for action in ("requote", "withdraw", "execute"):
+        stale = await api.post(path + "/" + action, params={"expected_hash": "old"}, headers=execute_headers)
+        assert stale.json()["code"] == "consent_mismatch"
+    assert (await api.get(path, headers=headers)).json()["state"] == "approved"
+    reviewed = {"expected_hash": q["quote_hash"]}
+    result = await api.post(path + "/execute", params=reviewed, headers=execute_headers)
     assert result.status_code == 200 and result.json()["state"] == "submitted", result.text
-    assert (await api.post(path + "/execute", headers=execute_headers)).json() == result.json()
+    replay = await api.post(path + "/execute", params=reviewed, headers=execute_headers)
+    assert replay.json() == result.json()
+    changed = await api.post(path + "/execute", headers=execute_headers)
+    assert changed.json()["code"] == "idempotency_key_reused"
 
 
 async def test_hash_expiry_tier_and_requote(frozen_clock):
@@ -209,6 +222,7 @@ async def test_decline_conditions_and_tenant_guards():
         with pytest.raises(ProblemError, match="consent_mismatch"):
             await public.execute(other.id, ACTOR, "bad")
         assert (await public.get(other.id)).attempts == 0
+        await ledger.refresh(other.id, withdraw=True)
 
 
 async def test_retry_rejection_and_wrong_refund(owner_session):
@@ -218,6 +232,7 @@ async def test_retry_rejection_and_wrong_refund(owner_session):
         await public.execute(op.id, ACTOR, "no")
     with pytest.raises(ProblemError, match="upstream_rejected"):
         await public.execute(op.id, ACTOR, "no")
+    await ledger.refresh(op.id, withdraw=True)
     op = await start()
     await consent(op)
     with fail_once("upstream_unavailable"), pytest.raises(ProblemError, match="upstream_unavailable"):
@@ -235,17 +250,21 @@ async def test_retry_rejection_and_wrong_refund(owner_session):
     mismatch = await public.verify(op.id)
     assert mismatch.state == "failed" and "refund" in mismatch.last_error.detail
     assert await public.execute(op.id, ACTOR, "yes") == mismatch
+    for withdraw in (False, True):
+        with pytest.raises(ProblemError, match="invalid_transition"):
+            await ledger.refresh(op.id, withdraw=withdraw)
 
 
 async def test_amendment_blocks_competing_cancellation_and_invalidates_stale_consent():
     before = (await travel.get_booking(REF)).items[0]
     op = await start(kind="change_dates", params={"check_in": (before.check_in + timedelta(days=1)).isoformat()})
-    other = await start()
+    stale = await public.quote("cancel_booking", REF, [], {}, ACTOR)
+    with pytest.raises(ProblemError, match="conflict"):
+        await public.open_operation(stale.id, None, None, ACTOR)
     await consent(op)
-    await consent(other)
     await public.execute(op.id, ACTOR, "move")
     with pytest.raises(ProblemError, match="conflict"):
-        await public.execute(other.id, ACTOR, "old")
+        await public.open_operation(stale.id, None, None, ACTOR)
     with tenancy.use(tenancy.system_principal("agy_mns")):
         await confirm(op.id)
     verified = await public.verify(op.id)
@@ -253,6 +272,8 @@ async def test_amendment_blocks_competing_cancellation_and_invalidates_stale_con
     after = (await travel.get_booking(REF)).items[0]
     assert after.check_in_at == before.check_in_at + timedelta(days=1)
     assert after.check_out == before.check_out + timedelta(days=1)
+    other = await public.open_operation(stale.id, None, None, ACTOR)
+    await consent(other)
     with pytest.raises(ProblemError, match="consent_mismatch"):
         await public.execute(other.id, ACTOR, "old")
 
@@ -360,3 +381,113 @@ async def test_coordinator_requires_a_bound_decision_and_replays_each_step():
     with tenancy.use(tenancy.system_principal("agy_mns")):
         await confirm(op.id)
     assert (await call("verify_operation", operation_id=op.id)).data.state == "verified"
+
+
+async def test_disabled_rule_blocks_offer_and_quote(owner_session, frozen_clock):
+    ctx = SeedContext(session=owner_session, now=frozen_clock)
+    disabled = flagship(frozen_clock)
+    disabled.sections["knowledge"]["rules"]["retention.date_change.same_rate"]["enabled"] = False
+    await seed_knowledge(ctx, disabled)
+    await owner_session.commit()
+    try:
+        assert await travel.find_alternatives(REF) == []
+        with pytest.raises(ProblemError, match="policy_violation"):
+            await start(kind="change_dates", params={"check_in": (frozen_clock + timedelta(days=3)).date().isoformat()})
+    finally:
+        await seed_knowledge(ctx, flagship(frozen_clock))
+        await owner_session.commit()
+
+
+async def test_snapshot_and_concurrent_proposals_share_one_booking_lock():
+    quotes = await asyncio.gather(*(public.quote("cancel_booking", REF, [], {}, ACTOR) for _ in range(2)))
+    results = await asyncio.gather(
+        *(public.open_operation(q.id, None, None, ACTOR) for q in quotes), return_exceptions=True
+    )
+    (op,) = [r for r in results if isinstance(r, public.Operation)]
+    (conflict,) = [r for r in results if isinstance(r, ProblemError)]
+    assert conflict.code == "conflict"
+    (summary,) = (await travel.get_booking(REF)).open_operations
+    assert (summary.id, summary.type, summary.state, summary.charge) == (
+        op.id,
+        "cancel_booking",
+        "awaiting_consent",
+        op.quote.breakdown.charge,
+    )
+    with tenancy.use(DEMO_PRINCIPALS["arjun_bnr"]), pytest.raises(ProblemError, match="not_found"):
+        await travel.get_booking(REF)
+    await ledger.refresh(op.id, withdraw=True)
+    assert not (await travel.get_booking(REF)).open_operations
+
+
+async def test_expired_operation_cannot_reclaim_a_new_consent_slot():
+    op = await start()
+    with time.frozen(op.quote.valid_until):
+        assert not (await travel.get_booking(REF)).open_operations
+        replacement = await start()
+        with pytest.raises(ProblemError, match="conflict"):
+            await ledger.refresh(op.id)
+        assert [o.id for o in (await travel.get_booking(REF)).open_operations] == [replacement.id]
+
+
+@pytest.mark.parametrize("withdraw", [True, False])
+async def test_pre_submission_failure_can_be_abandoned_or_requoted(withdraw):
+    op = await start()
+    await consent(op)
+    with fail_once("upstream_unavailable"), pytest.raises(ProblemError, match="upstream_unavailable"):
+        await public.execute(op.id, ACTOR, "original")
+    with time.frozen(op.quote.valid_until):
+        with pytest.raises(ProblemError, match="quote_expired"):
+            await public.execute(op.id, ACTOR, "original")
+        fresh = await ledger.refresh(op.id, withdraw=withdraw)
+        if withdraw:
+            assert fresh.state == "withdrawn"
+            assert not (await travel.get_booking(REF)).open_operations
+            return
+        assert fresh.state == "awaiting_consent" and fresh.quote.id != op.quote.id
+        assert not fresh.consent_id and not fresh.approval_id and not fresh.last_error
+        with pytest.raises(ProblemError, match="consent_required"):
+            await public.execute(op.id, ACTOR, "renewed")
+        await consent(fresh)
+        with pytest.raises(ProblemError, match="conflict"):
+            await public.execute(op.id, ACTOR, "original")
+        assert (await public.execute(op.id, ACTOR, "renewed")).state == "submitted"
+
+
+@pytest.mark.parametrize(("creator", "recorder"), [("vikram", "vikram"), ("anita", "vikram"), ("vikram", "anita")])
+async def test_approval_requires_a_different_human(creator, recorder):
+    with tenancy.use(DEMO_PRINCIPALS[creator]):
+        op = await start(ref="TBOH-430115")
+    with tenancy.use(DEMO_PRINCIPALS[recorder]):
+        await consent(op)
+        approval_id = (await public.get(op.id)).approval_id
+    with tenancy.use(DEMO_PRINCIPALS["vikram"]):
+        with pytest.raises(ProblemError, match="forbidden"):
+            await ledger.decide(approval_id, "approved", "Reviewed")
+        assert (await public.get(op.id)).state == "awaiting_approval"
+    with tenancy.use(DEMO_PRINCIPALS["esha"]):
+        assert (await ledger.decide(approval_id, "approved", "Independent review")).state == "approved"
+
+
+async def test_admin_reset_removes_verified_change_and_reloads_historical_refund(api):
+    op = await start()
+    await consent(op)
+    await public.execute(op.id, ACTOR, "reset-test")
+    with tenancy.use(tenancy.system_principal("agy_mns")):
+        await confirm(op.id)
+    verified = await public.verify(op.id)
+    assert verified.state == "verified" and verified.refund_ref
+    assert await travel.get_refunds(booking_ref=REF)
+    result = await api.post("/demo/reset", json={"scenario": "flagship"}, headers=as_user("admin"))
+    assert result.status_code == 200, result.text
+    with tenancy.use(AGENCY):
+        booking = await travel.get_booking(REF)
+        assert booking.status == "confirmed" and not booking.open_operations
+        assert not await public.list_operations(booking_ref=REF)
+        assert not await travel.get_refunds(booking_ref=REF)
+        assert len(await travel.get_refunds(refund_ref="RF-77120")) == 1
+        with pytest.raises(ProblemError, match="not_found"):
+            await public.get(op.id)
+        with pytest.raises(ProblemError, match="not_found"):
+            await public.open_operation(op.quote.id, None, None, ACTOR)
+    with tenancy.use(tenancy.system_principal("agy_mns")):
+        await confirm(op.id)

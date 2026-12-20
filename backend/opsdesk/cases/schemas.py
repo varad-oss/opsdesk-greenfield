@@ -119,6 +119,15 @@ class TimelineEvent(BaseModel):
     at: UtcDatetime
 
 
+class Rating(BaseModel):
+    """What the agency thought of how its ticket was handled."""
+
+    ticket_id: str
+    score: int = Field(ge=1, le=5)
+    comment: str | None = None
+    rated_at: UtcDatetime
+
+
 class Escalation(BaseModel):
     id: str
     ticket_id: str
@@ -177,6 +186,13 @@ class TicketPatch(_Input):
     priority: Priority | None = None
     intent_code: IntentCode | None = None
     tags: Tags | None = None
+
+
+class OpenCounts(BaseModel):
+    """Unfinished tickets by SLA state, and how many of them are in triage."""
+
+    states: dict[SlaState, int]
+    in_triage: int
 
 
 class ThemeActivity(BaseModel):

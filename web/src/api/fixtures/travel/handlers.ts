@@ -35,6 +35,8 @@ function visible() {
 }
 
 export const handlers = [
+  http.get('*/api/v1/transactions/operations', () => HttpResponse.json({ items: [], next_cursor: null })),
+  http.get('*/api/v1/transactions/approvals', () => HttpResponse.json({ items: [], next_cursor: null })),
   http.get('*/api/v1/travel/disruptions', () => HttpResponse.json([])),
   http.get('*/api/v1/travel/advisories', () => HttpResponse.json([])),
   http.get('*/api/v1/supply/side-conversations', () => HttpResponse.json([])),

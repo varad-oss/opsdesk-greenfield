@@ -18,7 +18,8 @@ def test_full_transition_graph():
         "proposed quoted awaiting_consent consented executing submitted confirmed verified",
         "consented awaiting_approval approved executing failed executing",
         "submitted failed compensating compensated",
-        "confirmed failed",
+        "confirmed failed expired",
+        "failed withdrawn",
         "expired quoted",
     ]
     edges = {(left, right) for path in paths for left, right in zip(path.split(), path.split()[1:], strict=False)}

@@ -7,6 +7,7 @@ import { BrowsePage } from './BrowsePage'
 import { EscalationsPage } from './EscalationsPage'
 import { ExportsPage } from './ExportsPage'
 import { InsightsPage } from './InsightsPage'
+import { OverviewPage } from './OverviewPage'
 import { QueuePage } from './QueuePage'
 import { TicketPage } from './TicketPage'
 
@@ -18,6 +19,12 @@ export const routes: AppRoute[] = [
     nav: { label: 'Tickets', section: 'agency', order: 10 },
   },
   { path: '/agency/tickets/:ticketId', element: createElement(AgencyTicketPage), roles: ['agency_user'] },
+  {
+    path: '/ops/overview',
+    element: createElement(OverviewPage),
+    roles: ESCALATION_DESK,
+    nav: { label: 'Overview', section: 'ops', order: 5 },
+  },
   {
     path: '/ops/triage',
     element: createElement(QueuePage, { key: 'triage', view: 'triage' }),

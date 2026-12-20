@@ -19,7 +19,7 @@ from opsdesk.cases.models import (
     ticket_number_seq,
 )
 from opsdesk.cases.rules import LINK_WINDOW
-from opsdesk.cases.schemas import ThemeActivity, TicketFilters
+from opsdesk.cases.schemas import OpenCounts, ThemeActivity, TicketFilters
 from opsdesk.core.errors import FieldError, ProblemError
 from opsdesk.core.pagination import PageParams, decode_cursor, encode_cursor
 from opsdesk.core.time import iso_z, now, to_utc
@@ -29,6 +29,9 @@ Sort = Literal["created_at", "-created_at", "updated_at", "-updated_at", "due_at
 Found = tuple[TicketRow, EscalationRow | None, int]
 Condition = ColumnElement[bool]
 TicketTable = type[TicketRow] | type[ArchivedTicketRow]
+
+UNFINISHED: Condition = TicketRow.status.not_in(["resolved", "closed"])
+IN_TRIAGE: tuple[Condition, ...] = (TicketRow.assignee_id.is_(None), TicketRow.status != "escalated")
 
 
 def linked_to(ticket: Any, other: Any) -> Condition:
@@ -100,6 +103,13 @@ async def count(session: AsyncSession, where: Sequence[Condition]) -> int:
 async def open_load(session: AsyncSession) -> dict[str, int]:
     rows = await session.execute(text("SELECT user_id, tickets FROM cases.open_load()"))
     return {row.user_id: row.tickets for row in rows}
+
+
+async def open_counts(session: AsyncSession) -> OpenCounts:
+    state, triage = sla_state(), and_(*IN_TRIAGE)
+    query = select(state, func.count(), func.count().filter(triage)).where(UNFINISHED).group_by(state)
+    rows = (await session.execute(query)).all()
+    return OpenCounts(states={name: count for name, count, _ in rows}, in_triage=sum(row[2] for row in rows))
 
 
 async def agencies_with_open_tickets(session: AsyncSession) -> list[str]:

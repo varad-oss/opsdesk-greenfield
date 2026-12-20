@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from sqlalchemy import delete
 from sqlalchemy.dialects.postgresql import insert
 
 from opsdesk.core import db, tenancy
@@ -9,6 +10,11 @@ from opsdesk.core.scenario import Scenario, SeedContext
 from opsdesk.travel import models as m
 from opsdesk.travel.disruptions import refresh
 from opsdesk.travel.schemas import TravelSection
+
+
+async def reset_bookings(ctx: SeedContext, refs: list[str]) -> None:
+    """The historic fixture refund is inserted again during seed."""
+    await ctx.session.execute(delete(m.RefundRow).where(m.RefundRow.booking_ref.in_(refs)))
 
 
 async def seed(ctx: SeedContext, scenario: Scenario) -> None:

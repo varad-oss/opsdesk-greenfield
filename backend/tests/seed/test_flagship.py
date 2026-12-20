@@ -29,7 +29,7 @@ async def test_admin_only_refresh_twice(api, owner_session, frozen_clock):
     for _ in range(2):
         response = await api.post("/demo/reset", json=body, headers=as_user("admin"))
         assert response.status_code == 200, response.text
-        assert response.json()["summary"] == {"agencies": 4, "users": 14, "bookings": 4, "tickets": 8}
+        assert response.json()["summary"] == {"agencies": 4, "users": 14, "bookings": 5, "tickets": 129}
     count = await owner_session.scalar(text("select count(*) from travel.booking where agency_id='agy_mns'"))
     assert count == 3
     assert await owner_session.scalar(text("select count(*) from iam.app_user where id='usr_priya_mns'")) == 1
@@ -60,7 +60,14 @@ async def test_read_back_matches_fake(migrated_db, frozen_clock):
 
 async def test_rls_is_independent_of_orm(migrated_db, frozen_clock):
     await load(flagship(frozen_clock))
-    for user, expected in (("priya_mns", 3), ("arjun_bnr", 0), ("layla_flc", 1), ("anita", 4), ("sup_azure", 0)):
+    for user, expected in (
+        ("priya_mns", 3),
+        ("arjun_bnr", 0),
+        ("layla_flc", 1),
+        ("wei_mrl", 1),
+        ("anita", 5),
+        ("sup_azure", 0),
+    ):
         with tenancy.use(DEMO_PRINCIPALS[user]):
             async with db.session() as s:
                 assert await s.scalar(text("select current_user")) == "opsdesk_app"

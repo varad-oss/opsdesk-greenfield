@@ -4,9 +4,10 @@ from datetime import date
 
 from opsdesk.core.errors import not_found
 from opsdesk.core.time import now
+from opsdesk.travel.alternatives import offers
 from opsdesk.travel.flagship import flagship_travel
 from opsdesk.travel.public import matches, snapshot, visible
-from opsdesk.travel.schemas import Booking, BookingSnapshot, CancellationPolicy, Payment, Refund
+from opsdesk.travel.schemas import Alternative, Booking, BookingSnapshot, CancellationPolicy, Payment, Refund
 
 
 class FakeTravel:
@@ -64,3 +65,8 @@ class FakeTravel:
         if not rows and refund_ref is not None:
             raise not_found("refund")
         return rows
+
+    async def find_alternatives(
+        self, booking_ref: str, kind: str = "date_change", check_in: date | None = None, nights: int | None = None
+    ) -> list[Alternative]:
+        return offers(await self.get_booking(booking_ref), kind, check_in, nights, now(), same_rate=True)

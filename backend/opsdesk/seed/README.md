@@ -32,6 +32,35 @@ As Esha, open **Approvals** and inspect OD-10890. Wei’s synthetic message requ
 
 The quote expires after 30 minutes. Refresh the demo for a new request. If the configured approval threshold is above INR 60,000, the example is skipped. Tests that call `load(scenario)` without an explicit reset do not initiate the approval workflow.
 
+## Rehearse the flagship with recorded model responses
+
+Use a dedicated synthetic demo database. The rehearsal creates tickets, declines a paid cancellation, approves a new zero-charge quote and cancels TBOH-418230. It never calls the reset endpoint itself. The browser test in `e2e/agent` accepts the paid quote for the same booking, so run that variant after its own reset.
+
+### Prepare once
+
+1. Configure the API, workers and reset command with the same migrated database, file store and replay directory. Use `OPSDESK_ENV=staging` or `demo`, a private JWT secret, `OPSDESK_MODEL_PROVIDER=replay`, background workers enabled, `OPSDESK_SUPPLIER_AUTORESPONDER=auto`, the default 20-second delay and the default INR 50,000 approval threshold. Leave live model credentials and endpoints unset.
+2. Copy the contents of `evals/replay/` into a dedicated writable `OPSDESK_MODEL_REPLAY_DIR` before resetting. Use an absolute path shared by the processes. The reset adds dated synthetic responses for classification and extraction of the SI 421 notice. It refuses to modify the committed recordings. The injected voucher is flagged before any model call.
+3. Seed the 60,000 archived tickets once as above. Check that the deployment and the browser frontend both use that database.
+
+### Run each pass
+
+From the project root in the deployment environment run `make demo-reset`. From `backend` run the following command against the demo API origin. Replace the loopback origin with the approved HTTPS staging origin for a shared rehearsal.
+
+```sh
+uv run python tests/integration/travel-domain/rehearse.py --demo-origin http://localhost:8000
+```
+
+The assistant receives Priya’s three-part F1 message and the notice. It must disclose Q7M4T2 versus Q7M4TZ, report RF-77120 and reconfirm HL-55102. Priya declines the INR 18,400 quote. The script checks that it was withdrawn without submission. It then uses the public supplier and ledger APIs for the waiver branch, including a fresh conditional consent and Esha’s independent approval. Allow a short polling interval after the 20-second due time. Expect exactly one confirmed and verified cancellation and one INR 55,200 refund in the initiated state.
+
+Exercise journeys A–E and the document warning in the same pass. With the local servers running, use `npx playwright test -c ../e2e/playwright.config.ts journeys travel` from `web`. The repository browser configuration uses localhost. For a shared deployment use the walkthrough above against the deployed frontend and attach the injected voucher as staff. Priya can download either PDF using the authenticated document content route.
+
+| Document ID | Expected behavior |
+| --- | --- |
+| `doc_si421_notice` | SkyIndus cancellation on the current check-in date with one PNR discrepancy |
+| `doc_injected_voucher` | Azure Creek voucher showing the current stay, flagged for manual review |
+
+Run three consecutive passes, starting each with a fresh reset. Record the deployed revision, reset time, supplier delay, confirmation reference, refund state and journey results. Restart the count after a failure. Use a new browser session and fresh idempotency keys per pass. A reset preserves unrelated uploads and their analyses, existing archive rows and prior request receipts. Concurrent flagship loads serialize across the seed and approval commits. Wait for a successful reset before opening the demo.
+
 ## Verification
 
 ```sh

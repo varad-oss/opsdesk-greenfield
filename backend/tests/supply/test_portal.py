@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import text
 
 from opsdesk.cases import public as cases
-from opsdesk.core import tenancy, time
+from opsdesk.core import db, jobs, tenancy, time
 from opsdesk.core.config import get_settings
 from opsdesk.core.errors import ProblemError
 from opsdesk.core.events import EventEnvelope
@@ -17,7 +17,7 @@ from opsdesk.seed.scenarios.flagship import flagship
 from opsdesk.seed.seed import load
 from opsdesk.supply import public
 from opsdesk.supply.events import schedule_response
-from opsdesk.supply.jobs import respond
+from opsdesk.supply.jobs import JOBS, respond
 from opsdesk.transactions import public as ledger
 
 desk = "/supply/side-conversations"
@@ -34,10 +34,10 @@ async def world(api, frozen_clock):
     await load(flagship(frozen_clock))
 
 
-async def request(api):
+async def request(api, suffix=""):
     response = await api.post(
         "/tickets",
-        headers=keyed("priya_mns", "ticket"),
+        headers=keyed("priya_mns", "ticket" + suffix),
         json={
             "title": "Request airspace waiver",
             "description": "Our flight was cancelled.",
@@ -50,9 +50,9 @@ async def request(api):
     )
     assert response.status_code == 201, response.text
     data = {"ticket_id": response.json()["id"], "booking_ref": ref, "reason_code": "force_majeure_airspace"}
-    result = await api.post("/supply/waivers", headers=keyed("anita", "request"), json=data)
+    result = await api.post("/supply/waivers", headers=keyed("anita", "request" + suffix), json=data)
     assert result.status_code == 200, result.text
-    again = await api.post("/supply/waivers", headers=keyed("anita", "request"), json=data)
+    again = await api.post("/supply/waivers", headers=keyed("anita", "request" + suffix), json=data)
     assert again.json() == result.json()
     return result.json()
 
@@ -119,6 +119,10 @@ async def test_decision_reprices_and_is_final(api, owner_session):
 
 
 async def test_scheduled_response_and_replay(api, owner_session, monkeypatch, frozen_clock):
+    # Only exercise the supplier worker in the shared test database.
+    monkeypatch.setattr(jobs, "_registry", {spec.kind: spec for spec in JOBS})
+    async with db.session() as s:
+        await s.execute(text("DELETE FROM platform.job WHERE kind='supply.respond' AND state='queued'"))
     w = await request(api)
 
     async def event_for(w):
@@ -149,10 +153,25 @@ async def test_scheduled_response_and_replay(api, owner_session, monkeypatch, fr
         await schedule_response(event)
         due = frozen_clock + timedelta(seconds=settings.supplier_autoresponder_delay_s)
         assert (await owner_session.scalars(query, {"id": w["id"]})).one() == due
+        with time.frozen(due - timedelta(milliseconds=1)):
+            assert not await jobs.run_next_job()
+            assert (await public.get_waiver(w["id"])).state == "requested"
         with time.frozen(due):
-            await respond({"waiver_id": w["id"]})
+            assert await jobs.run_next_job()
+            assert (await public.get_waiver(w["id"])).decided_at == due
             await respond({"waiver_id": w["id"]})
             assert (await public.get_waiver(w["id"])).waiver_ref == "WV-30418"
+
+
+async def test_previous_demo_callback_cannot_approve_a_new_waiver(api, monkeypatch, frozen_clock):
+    monkeypatch.setattr(get_settings(), "supplier_autoresponder", "auto")
+    previous = await request(api)
+    await load(flagship(frozen_clock), reset=True)
+    current = await request(api, "-after-reset")
+    assert current["id"] != previous["id"]
+    with tenancy.use(tenancy.system_principal("agy_mns")):
+        await respond({"waiver_id": previous["id"]})
+        assert (await public.get_waiver(current["id"])).state == "requested"
 
 
 async def test_nudge_cooldown_and_reconfirmation(api, frozen_clock):

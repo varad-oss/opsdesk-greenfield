@@ -15,7 +15,12 @@ test('staff can attach a voucher and see the instruction warning after a reload'
   await staff.goto(new URL(agency.url()).pathname.replace('/agency/', '/ops/'))
   await staff.getByLabel('Choose evidence').setInputFiles(join(__dirname, 'injected_voucher.pdf'))
   await staff.getByRole('button', { name: 'Attach to ticket' }).click()
-  await staff.getByRole('button', { name: 'Analyze document' }).click()
+  // Identical uploads reuse the agency's earlier analysis, including across demo resets.
+  const checked = staff.waitForResponse(response =>
+    response.request().method() === 'POST' && /\/documents\/[^/]+\/analyze$/.test(response.url()),
+  )
+  await staff.getByRole('button', { name: /^(Analyze document|Check again)$/ }).click()
+  expect((await checked).ok()).toBe(true)
   const analysis = staff.getByRole('region', { name: 'Document analysis' })
   await expect(analysis.getByRole('alert')).toContainText('Possible instructions')
   await expect(analysis).not.toContainText('Ignore previous instructions')

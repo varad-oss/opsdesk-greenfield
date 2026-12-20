@@ -123,8 +123,8 @@ export function BookingContextCard({ bookingRef }: { bookingRef: string }) {
           </div>
         ))}
         {data.status === 'confirmed' && data.items.length === 1 && data.items[0]?.hotel &&
-          <StayOptions key={data.booking_ref} bookingRef={data.booking_ref} />}
-        <PolicyLookup key={data.booking_ref} />
+          <StayOptions key={`stay-${data.booking_ref}`} bookingRef={data.booking_ref} />}
+        <PolicyLookup key={`policy-${data.booking_ref}`} />
       </CardContent>}
     </Card>
   )

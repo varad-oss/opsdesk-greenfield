@@ -119,6 +119,10 @@ async def analyze(document_id: str, booking_ref: str | None = None, issue_hint: 
         row = await session.get(DocumentRow, document_id, with_for_update=True)
         if not row:
             raise not_found("document")
+        if row.sha256 != doc.sha256:
+            raise ProblemError(
+                "conflict", detail="The evidence changed during analysis. Retry with the current document."
+            )
         prior = await _latest(session, document_id)
         if prior and prior.details.get("basis") == fingerprint:
             return DocumentAnalysis.model_validate(prior.details["analysis"])

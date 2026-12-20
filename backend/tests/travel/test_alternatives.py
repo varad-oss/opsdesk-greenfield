@@ -19,7 +19,9 @@ REF = "TBOH-418230"
 
 
 def test_limits_dates_capacity_and_city(frozen_clock):
-    dubai, cancelled, singapore, today = flagship_travel(frozen_clock).bookings
+    bookings = {b.booking_ref: b for b in flagship_travel(frozen_clock).bookings}
+    dubai, cancelled = bookings["TBOH-418230"], bookings["TBOH-415907"]
+    singapore, today = bookings["TBOH-421664"], bookings["TBOH-430115"]
 
     def alternatives(booking, arrival=None, nights=None):
         return offers(booking, "alternative_hotel", arrival, nights, frozen_clock, same_rate=False)

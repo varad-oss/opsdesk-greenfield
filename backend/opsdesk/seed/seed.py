@@ -15,6 +15,7 @@ from opsdesk.routing.seed import seed as routing
 from opsdesk.sla.seed import seed as sla
 from opsdesk.supply.seed import reset_bookings as reset_supply
 from opsdesk.supply.seed import seed as supply
+from opsdesk.transactions.seed import prepare_approval
 from opsdesk.transactions.seed import reset_bookings as reset_transactions
 from opsdesk.transactions.seed import seed as transactions
 from opsdesk.travel.seed import reset_bookings as reset_travel
@@ -43,6 +44,10 @@ async def load(scenario: Scenario, *, reset: bool = False) -> dict[str, int]:
             async with session.begin():
                 for write in (cases, routing, sla, insights):
                     await write(ctx, scenario)
+            # Only explicit demo refreshes start a new approval. Non-reset fixture loads
+            # must never manufacture consent over existing operations.
+            if reset:
+                await prepare_approval(scenario)
     finally:
         await engine.dispose()
     return {

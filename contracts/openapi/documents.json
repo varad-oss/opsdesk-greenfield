@@ -616,6 +616,21 @@
             },
             "description": "The resource is in a conflicting state"
           },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported document type, content or size"
+          },
           "422": {
             "content": {
               "application/json": {

@@ -90,6 +90,8 @@ async def test_scope_ticket_attachment_and_booking_checks(api, demo_world, froze
     staff = as_user("anita")
     raw = pdf(SAMPLES["si421_notice"])
     upload = {"file": ("../../notice.pdf", raw, "application/pdf")}
+    invalid = await api.post("/documents", files={"file": ("empty.pdf", b"", "application/pdf")}, headers=agency)
+    assert invalid.status_code == 415 and invalid.json()["code"] == "unsupported_document"
     resp = await api.post("/documents", files=upload, headers=agency)
     assert resp.status_code == 200, resp.text
     doc = resp.json()

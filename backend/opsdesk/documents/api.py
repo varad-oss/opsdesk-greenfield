@@ -16,7 +16,11 @@ read = Depends(require_roles(*STAFF_ROLES, "agency_user"))
 compute = Depends(require_roles(*STAFF_ROLES, "agency_user", "system"))
 
 
-@router.post("", dependencies=[read])
+@router.post(
+    "",
+    dependencies=[read],
+    responses={415: {**PROBLEM_RESPONSES[422], "description": "Unsupported document type, content or size"}},
+)
 async def upload(file: Annotated[UploadFile, File()], ticket_id: str | None = None) -> Document:
     raw = await file.read(files.MAX_BYTES + 1)
     return await public.upload(raw, file.filename, file.content_type, ticket_id)

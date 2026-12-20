@@ -176,6 +176,21 @@ def flagship_travel(t0: datetime) -> TravelSection:
         2,
         60000,
     )
+    # A future stay for the approval rehearsal, independent of Journey B's same-day arrival.
+    stay(
+        "460000",
+        "agy_mrl",
+        ["Kai Tan"],
+        "sup_harbourlight",
+        "Harbourlight Hotel",
+        "Singapore",
+        "Singapore",
+        "southeast_asia",
+        "Asia/Singapore",
+        10,
+        2,
+        60000,
+    )
     cancelled_at = t0 - timedelta(days=9)
     data.refunds.append(
         Refund(

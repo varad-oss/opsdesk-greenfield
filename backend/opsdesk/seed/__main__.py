@@ -11,10 +11,10 @@ from opsdesk.seed.seed import load
 async def main() -> None:
     parser = argparse.ArgumentParser(prog="opsdesk.seed")
     parser.add_argument("--scenario", choices=["flagship"], default="flagship")
-    parser.add_argument("--archive-rows", type=int, default=0)
+    parser.add_argument("--archive-rows", type=int, default=0, help="Add missing archive rows, e.g. 60000")
     args = parser.parse_args()
-    if args.archive_rows < 0:
-        parser.error("--archive-rows cannot be negative")
+    if not 0 <= args.archive_rows <= 999_999:
+        parser.error("--archive-rows must be between 0 and 999999")
     scenario = flagship(archive_rows=args.archive_rows)
     try:
         print(scenario.name, scenario.t0.isoformat(), await load(scenario, reset=True))

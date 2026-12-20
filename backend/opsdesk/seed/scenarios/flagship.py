@@ -9,11 +9,15 @@ from opsdesk.core.config import get_settings
 from opsdesk.core.scenario import Scenario
 from opsdesk.core.time import now
 from opsdesk.iam.demo_users import AGENCIES, USERS
+from opsdesk.seed.scenarios.history import approval_ticket, history
 from opsdesk.travel.flagship import flagship_travel
 
 
 def flagship(t0: datetime | None = None, archive_rows: int = 0) -> Scenario:
+    if not 0 <= archive_rows <= 999_999:
+        raise ValueError("Archive ticket numbers have six digits. Choose 0 to 999999 rows.")
     start = t0 or now()
+    example = approval_ticket()
     travel = flagship_travel(start)
     return Scenario(
         name="flagship",
@@ -22,7 +26,9 @@ def flagship(t0: datetime | None = None, archive_rows: int = 0) -> Scenario:
         users=USERS,
         sections={
             "travel": travel.model_dump(mode="json"),
-            "cases": CasesSection(tickets=TICKETS, archive_rows=archive_rows).model_dump(mode="json"),
+            "cases": CasesSection(tickets=[*TICKETS, example, *history()], archive_rows=archive_rows).model_dump(
+                mode="json"
+            ),
             "supply": {
                 "suppliers": [
                     {
@@ -82,6 +88,6 @@ def flagship(t0: datetime | None = None, archive_rows: int = 0) -> Scenario:
                 },
             },
             "documents": {"fixtures": ["si421_cancellation_notice.pdf", "injected_voucher.pdf"]},
-            "transactions": {},
+            "transactions": {"approval_example": {"ticket_id": example.id, "booking_ref": example.booking_ref}},
         },
     ).model_copy(deep=True)

@@ -1,0 +1,16 @@
+{
+  "text": "{\"issues\":[{\"summary\":\"Check status of Kapoor refund RF-77120.\",\"intent_code\":\"refund_status\",\"explicit_request\":\"refund_chase\",\"entities\":{\"booking_refs\":[],\"traveller_names\":[\"Kapoor\"],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 680,
+    "output_tokens": 67
+  },
+  "cost": {
+    "amount_minor": 9,
+    "currency": "INR"
+  },
+  "model": "claude-haiku-4-5-20251001",
+  "latency_ms": 0,
+  "provider": "anthropic",
+  "cached": false
+}

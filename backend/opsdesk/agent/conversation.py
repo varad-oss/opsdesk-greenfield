@@ -44,6 +44,7 @@ ReplyKind = Literal[
     "approval_rejected",
     "refund_status",
     "reconfirmation",
+    "invoice_request",
     "clarify",
     "handoff",
     "nothing_found",
@@ -308,6 +309,20 @@ def _render_reconfirmation(state: CaseFile, part: ReplyPart, *, numbered: bool) 
     return f"{prefix}Booking {ref} ({hotel}{city}) is confirmed — hotel confirmation number {conf_no}."
 
 
+def _render_invoice_request(state: CaseFile, part: ReplyPart, *, numbered: bool) -> str:
+    issue = state.get_issue(part.issue_id)
+    issue_id = issue.id if issue is not None else (part.issue_id or "")
+    ref = state.booking_ref_by_issue.get(issue_id, "")
+    booking = state.bookings.get(ref)
+    prefix = f"{_issue_ordinal(state, part)}. " if numbered else ""
+    if booking is None:
+        return f"{prefix}Your GST tax invoice request for booking {ref} has been logged for our accounts team."
+    return (
+        f"{prefix}Your GST tax invoice request for booking {ref} ({booking.hotel}, {booking.city}) "
+        "has been logged with the booking details for our accounts team."
+    )
+
+
 def _render_clarify(state: CaseFile, part: ReplyPart) -> str:
     mode = str(part.data.get("mode") or state.clarify_mode)
     issue_id = part.issue_id or state.clarify_issue_id or ""
@@ -322,6 +337,10 @@ def _render_clarify(state: CaseFile, part: ReplyPart) -> str:
             return "I found multiple matching bookings. Which booking would you like to proceed with?\n" + "\n".join(
                 lines
             )
+    if mode == "missing_detail":
+        ref = state.booking_ref_by_issue.get(issue_id, "")
+        ref_part = f" for booking {ref}" if ref else ""
+        return f"Which room category or bed type would you like to request{ref_part}?"
     return (
         "Which booking would you like me to help with? "
         "Please share the booking reference, traveller name, or hotel and city."
@@ -443,6 +462,8 @@ def compose(state: CaseFile, parts: Sequence[ReplyPart]) -> str:
             lines.append(_render_refund_status(state, part, numbered=numbered))
         elif part.kind == "reconfirmation":
             lines.append(_render_reconfirmation(state, part, numbered=numbered))
+        elif part.kind == "invoice_request":
+            lines.append(_render_invoice_request(state, part, numbered=numbered))
         elif part.kind == "clarify":
             lines.append(_render_clarify(state, part))
         elif part.kind == "handoff":

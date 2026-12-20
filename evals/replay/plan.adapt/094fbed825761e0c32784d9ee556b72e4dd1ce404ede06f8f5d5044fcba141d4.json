@@ -1,0 +1,16 @@
+{
+  "text": "{\"adaptations\":[{\"issue_ordinal\":2,\"action\":\"skip\",\"step_key\":\"list_side_conversations\",\"reason\":\"Side conversations already retrieved during context resolution.\"}]}",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 460,
+    "output_tokens": 41
+  },
+  "cost": {
+    "amount_minor": 6,
+    "currency": "INR"
+  },
+  "model": "claude-haiku-4-5-20251001",
+  "latency_ms": 0,
+  "provider": "anthropic",
+  "cached": false
+}

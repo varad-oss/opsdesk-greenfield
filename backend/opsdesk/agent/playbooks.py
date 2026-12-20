@@ -126,13 +126,26 @@ def load_playbooks(
     return loaded
 
 
-# Validate all bundled playbooks at import time.
-PLAYBOOKS: dict[str, Playbook] = load_playbooks()
+_PLAYBOOKS_CACHE: dict[str, Playbook] | None = None
+
+
+def get_playbooks() -> dict[str, Playbook]:
+    """Lazily load and cache all bundled playbooks (avoids import-time cycle with M3 tool registry)."""
+    global _PLAYBOOKS_CACHE
+    if _PLAYBOOKS_CACHE is None:
+        _PLAYBOOKS_CACHE = load_playbooks()
+    return _PLAYBOOKS_CACHE
+
+
+def __getattr__(name: str) -> Any:
+    if name == "PLAYBOOKS":
+        return get_playbooks()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def playbook_for_intent(intent_code: str) -> Playbook | None:
     """Return the matching playbook for an intent code, or None when no playbook exists."""
-    for pb in PLAYBOOKS.values():
+    for pb in get_playbooks().values():
         if intent_code in pb.intents:
             return pb
     return None

@@ -1,0 +1,16 @@
+{
+  "text": "{\"issues\":[{\"summary\":\"Correct traveller name spelling on TBOH-502001 to Vikramaditya Senn.\",\"intent_code\":\"amendment_name\",\"explicit_request\":\"name_correction\",\"entities\":{\"booking_refs\":[\"TBOH-502001\"],\"traveller_names\":[\"Vikramaditya Senn\"],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]},{\"summary\":\"Add early check-in note around 11am on TBOH-502001.\",\"intent_code\":\"special_request\",\"explicit_request\":\"information\",\"entities\":{\"booking_refs\":[\"TBOH-502001\"],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 680,
+    "output_tokens": 150
+  },
+  "cost": {
+    "amount_minor": 13,
+    "currency": "INR"
+  },
+  "model": "claude-haiku-4-5-20251001",
+  "latency_ms": 0,
+  "provider": "anthropic",
+  "cached": false
+}

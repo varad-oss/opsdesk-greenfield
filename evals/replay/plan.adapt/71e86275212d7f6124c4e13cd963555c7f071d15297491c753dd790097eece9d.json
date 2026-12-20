@@ -1,0 +1,16 @@
+{
+  "text": "{\"adaptations\":[]}",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 460,
+    "output_tokens": 24
+  },
+  "cost": {
+    "amount_minor": 5,
+    "currency": "INR"
+  },
+  "model": "claude-haiku-4-5-20251001",
+  "latency_ms": 0,
+  "provider": "anthropic",
+  "cached": false
+}

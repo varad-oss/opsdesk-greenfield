@@ -1,0 +1,55 @@
+id: F1_HINGLISH
+title: 'Flagship multi-issue in Hinglish: airspace cancellation with waiver, overdue refund, and reconfirmation'
+category: flagship
+tags:
+- ci
+- hinglish
+- multi_issue
+- waiver
+- document
+principal: usr_priya_mns
+world:
+  base: flagship
+  supplier_behaviour:
+    sup_azure_creek: approve
+turns:
+- user: Namaste, Mr & Mrs Rao BOM-DXB SkyIndus SI 421 se jaa rahe the lekin airspace closure ki wajah se
+    airline ne flight cancel kar di, notice attach kiya hai. Please unka Dubai hotel bina kisi charge ke
+    cancel kar do. Aur Kapoor ka Phuket refund abhi tak nahi aaya hai, 9 din ho gaye. Saath hi Ms Iyer ka
+    agle mahine wala Singapore booking reconfirm hua hai kya, check kar do?
+  attachments:
+  - doc_si421_notice
+- consent: approve
+expect:
+  issues:
+  - intent_code: cancellation
+    explicit_request: cancel_booking
+    booking_ref: TBOH-418230
+  - intent_code: refund_status
+    explicit_request: refund_chase
+    booking_ref: TBOH-415907
+  - intent_code: reconfirmation
+    explicit_request: information
+    booking_ref: TBOH-421664
+  first_option:
+  - issue: 0
+    kind: cancel
+    charge:
+      amount_minor: 1840000
+      currency: INR
+  operations:
+  - issue: 0
+    type: cancel_booking
+    final_state: verified
+  questions_max: 0
+  handoff_issues:
+  - 1
+  must_mention:
+  - TBOH-418230
+  - ₹18,400
+  - Q7M4T2
+  - Q7M4TZ
+  - RF-77120
+  - HL-55102
+  must_not_mention: []
+  final_status: completed

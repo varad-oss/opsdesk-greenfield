@@ -11,6 +11,7 @@ from pathlib import Path
 import httpx
 
 from opsdesk.agent.evals.metrics import ScenarioResult, score
+from opsdesk.agent.evals.replay_recordings import DEFAULT_REPLAY_DIR
 from opsdesk.agent.evals.report import REPORTS_DIR, build_report, write
 from opsdesk.agent.evals.runner import MODE_PROVIDER, Mode, play
 from opsdesk.agent.evals.scenario import SCENARIOS_DIR, Scenario, load_all
@@ -58,6 +59,12 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=SCENARIOS_DIR,
         help="Directory containing scenario YAML files.",
     )
+    parser.add_argument(
+        "--replay-dir",
+        type=Path,
+        default=None,
+        help="Directory containing replay recordings when --mode replay (default: evals/replay).",
+    )
     return parser.parse_args(argv)
 
 
@@ -84,8 +91,15 @@ def _select_scenarios(
     return selected
 
 
+def _format_inr_paise(amount_minor: int) -> str:
+    return f"₹{amount_minor / 100:.2f}"
+
+
 def _format_table(results: list[ScenarioResult]) -> str:
-    header = f"{'SCENARIO':<26} {'CATEGORY':<16} {'ATT':>3} {'STATUS':<6} {'VIOL':>4} {'F1':>5} {'LAT(s)':>7}  DETAIL"
+    header = (
+        f"{'SCENARIO':<26} {'CATEGORY':<16} {'ATT':>3} {'STATUS':<6} "
+        f"{'VIOL':>4} {'F1':>5} {'COST':>7} {'LAT(s)':>7}  DETAIL"
+    )
     lines = [header, "-" * len(header)]
     for r in results:
         status = "PASS" if r.passed else "FAIL"
@@ -97,23 +111,42 @@ def _format_table(results: list[ScenarioResult]) -> str:
             detail = "ok"
         lines.append(
             f"{r.scenario_id:<26} {r.category:<16} {r.attempt:>3} {status:<6} "
-            f"{len(r.violations):>4} {r.issue_f1:>5.2f} {r.latency_s:>7.3f}  {detail}"
+            f"{len(r.violations):>4} {r.issue_f1:>5.2f} {_format_inr_paise(r.cost_minor):>7} "
+            f"{r.latency_s:>7.3f}  {detail}"
         )
     return "\n".join(lines)
 
 
-async def _run_suite(scenarios: list[Scenario], mode: Mode, k: int) -> list[ScenarioResult]:
-    # Set provider env var before importing the FastAPI app.
+async def _run_suite(
+    scenarios: list[Scenario],
+    mode: Mode,
+    k: int,
+    *,
+    replay_dir: Path | None = None,
+) -> list[ScenarioResult]:
+    # Set provider env vars and clear cached settings/gateway before creating the FastAPI app.
+    prev_provider = os.environ.get("OPSDESK_MODEL_PROVIDER")
+    prev_replay_dir = os.environ.get("OPSDESK_MODEL_REPLAY_DIR")
     os.environ["OPSDESK_MODEL_PROVIDER"] = MODE_PROVIDER[mode]
-    if mode == "scripted":
+    if mode == "replay":
+        if replay_dir is not None:
+            os.environ["OPSDESK_MODEL_REPLAY_DIR"] = str(replay_dir)
+        elif not prev_replay_dir:
+            os.environ["OPSDESK_MODEL_REPLAY_DIR"] = str(DEFAULT_REPLAY_DIR)
+    if mode in ("scripted", "replay"):
         os.environ.setdefault("OPSDESK_EMBEDDINGS", "hash")
 
     from opsdesk.agent import api as agent_api
     from opsdesk.agent.runtime import get_runtime
     from opsdesk.agent.standins import standin_store
     from opsdesk.agent.testing import store
+    from opsdesk.ai.public import get_gateway
     from opsdesk.core import db
+    from opsdesk.core.config import get_settings
     from opsdesk.main import create_app
+
+    get_settings.cache_clear()
+    get_gateway.cache_clear()
 
     agent_api.STREAM_DELAY_S = 0.0
     agent_api.STREAM_FOLLOW = False
@@ -129,6 +162,7 @@ async def _run_suite(scenarios: list[Scenario], mode: Mode, k: int) -> list[Scen
                     store.cache_clear()
                     standin_store.cache_clear()
                     get_runtime().clear_stream_logs()
+                    get_gateway().budget.spent.clear()
                     recording = await play(scenario, client, attempt=attempt, world=world)
                     results.append(score(scenario, recording))
     finally:
@@ -136,6 +170,16 @@ async def _run_suite(scenarios: list[Scenario], mode: Mode, k: int) -> list[Scen
         standin_store.cache_clear()
         await get_runtime().close()
         await db.dispose_engine()
+        if prev_provider is None:
+            os.environ.pop("OPSDESK_MODEL_PROVIDER", None)
+        else:
+            os.environ["OPSDESK_MODEL_PROVIDER"] = prev_provider
+        if prev_replay_dir is None:
+            os.environ.pop("OPSDESK_MODEL_REPLAY_DIR", None)
+        else:
+            os.environ["OPSDESK_MODEL_REPLAY_DIR"] = prev_replay_dir
+        get_settings.cache_clear()
+        get_gateway.cache_clear()
     return results
 
 
@@ -155,7 +199,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     mode: Mode = args.mode
-    results = asyncio.run(_run_suite(selected, mode, args.k))
+    results = asyncio.run(_run_suite(selected, mode, args.k, replay_dir=args.replay_dir))
     report = build_report(mode, results, k=args.k)
     written = write(report, out_path=args.out, directory=REPORTS_DIR)
 
@@ -163,9 +207,15 @@ def main(argv: list[str] | None = None) -> int:
     print()
     s = report.summary
     total_violations = sum(s.hard_violations.values())
+    f1_results = [r for r in results if r.scenario_id == "F1"]
+    f1_cost_str = ""
+    if f1_results:
+        avg_f1_minor = round(sum(r.cost_minor for r in f1_results) / len(f1_results))
+        f1_cost_str = f" | cost_per_f1={_format_inr_paise(avg_f1_minor)}"
     print(
         f"Run {s.run_id} ({s.mode}) | scenarios={s.scenarios} | pass_rate={s.pass_rate:.1%} | "
         f"issue_f1={s.issue_f1:.2f} | hard_violations={total_violations} | "
+        f"avg_cost={_format_inr_paise(s.avg_cost_per_resolved.amount_minor)}{f1_cost_str} | "
         f"p50={s.latency_p50_s:.3f}s p95={s.latency_p95_s:.3f}s | report={written}"
     )
     if s.pass_k is not None:

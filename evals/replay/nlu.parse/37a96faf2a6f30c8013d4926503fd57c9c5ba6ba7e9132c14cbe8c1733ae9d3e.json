@@ -1,0 +1,16 @@
+{
+  "text": "{\"issues\":[{\"summary\":\"Cancel Dubai hotel booking TBOH-418230 for Mr & Mrs Rao after SkyIndus SI 421 cancellation.\",\"intent_code\":\"cancellation\",\"explicit_request\":\"cancel_booking\",\"entities\":{\"booking_refs\":[\"TBOH-418230\"],\"traveller_names\":[\"Rao\"],\"cities\":[\"Dubai\"],\"dates\":[],\"amounts\":[],\"flights\":[\"SI 421\"]},\"missing\":[],\"ambiguities\":[]}]}",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 680,
+    "output_tokens": 86
+  },
+  "cost": {
+    "amount_minor": 10,
+    "currency": "INR"
+  },
+  "model": "claude-haiku-4-5-20251001",
+  "latency_ms": 0,
+  "provider": "anthropic",
+  "cached": false
+}

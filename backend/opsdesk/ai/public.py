@@ -4,6 +4,7 @@ from opsdesk.ai.embeddings import DIMS, Embedder, get_embedder
 from opsdesk.ai.gateway import (
     PURPOSES,
     ChatMessage,
+    FixtureStore,
     MissingFixtureError,
     ModelGateway,
     ModelRequest,
@@ -17,6 +18,7 @@ from opsdesk.ai.gateway import (
     fail_purposes,
     get_gateway,
     input_hash,
+    price_call,
 )
 from opsdesk.ai.intents import INTENTS, IntentSuggestion, suggest_intents
 from opsdesk.ai.redact import redact
@@ -28,6 +30,7 @@ __all__ = [
     "PURPOSES",
     "ChatMessage",
     "Embedder",
+    "FixtureStore",
     "IntentSuggestion",
     "MissingFixtureError",
     "ModelGateway",
@@ -46,6 +49,7 @@ __all__ = [
     "get_embedder",
     "get_gateway",
     "input_hash",
+    "price_call",
     "redact",
     "suggest_intents",
 ]

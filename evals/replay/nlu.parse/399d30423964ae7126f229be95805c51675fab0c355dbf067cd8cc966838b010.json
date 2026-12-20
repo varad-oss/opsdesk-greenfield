@@ -1,0 +1,16 @@
+{
+  "text": "{\"issues\":[{\"summary\":\"Specify booking TBOH-503001 for Kunal Bhatia.\",\"intent_code\":\"cancellation\",\"explicit_request\":\"cancel_booking\",\"entities\":{\"booking_refs\":[\"TBOH-503001\"],\"traveller_names\":[\"Kunal Bhatia\"],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 680,
+    "output_tokens": 73
+  },
+  "cost": {
+    "amount_minor": 9,
+    "currency": "INR"
+  },
+  "model": "claude-haiku-4-5-20251001",
+  "latency_ms": 0,
+  "provider": "anthropic",
+  "cached": false
+}

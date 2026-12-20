@@ -31,6 +31,7 @@ from opsdesk.agent.events import (
 )
 from opsdesk.agent.nodes import NodeHooks
 from opsdesk.agent.schemas import AgentMessage, AgentRun, RunStatus
+from opsdesk.ai.public import get_gateway
 from opsdesk.core import tenancy
 from opsdesk.core.config import get_settings
 from opsdesk.core.events import EventEnvelope
@@ -597,7 +598,8 @@ class AgentRuntime:
         state = result if isinstance(result, CaseFile) else CaseFile.model_validate(result)
         is_interrupted = bool(getattr(snapshot, "next", ()))
 
-        cost = Money(amount_minor=state.budget.spent_minor)
+        gateway_spent = get_gateway().budget.spent.get(run_id, Money.zero()).amount_minor
+        cost = Money(amount_minor=max(state.budget.spent_minor, gateway_spent))
         if is_interrupted:
             pending_kind = self._pending_interrupt_kind(snapshot)
             is_ext = pending_kind == "external"
@@ -643,6 +645,7 @@ class AgentRuntime:
 
     async def _mark_failed(self, principal: Principal, session_id: str, run_id: str, started_at: Any) -> None:
         ended = now()
+        cost = get_gateway().budget.spent.get(run_id, Money.zero())
         await persistence.upsert_run(
             principal,
             AgentRun(
@@ -653,12 +656,13 @@ class AgentRuntime:
                 stage="done",
                 started_at=started_at,
                 ended_at=ended,
+                cost=cost,
             ),
         )
         await persistence.update_session_status(principal, session_id, "active")
         self._emit(
             session_id,
-            RunFailedEvent(data=RunEndedData(run_id=run_id, status="failed", cost=Money.zero())),
+            RunFailedEvent(data=RunEndedData(run_id=run_id, status="failed", cost=cost)),
         )
 
 

@@ -140,7 +140,7 @@ class CaseFile(BaseModel):
     # Active actionable & clarification pointers
     actionable_issue_id: str | None = None
     clarify_issue_id: str | None = None
-    clarify_mode: Literal["disambiguate", "missing"] = "disambiguate"
+    clarify_mode: Literal["disambiguate", "missing", "missing_detail"] = "disambiguate"
 
     stage: Stage = "understand"
     step_counter: int = 0

@@ -1,0 +1,16 @@
+{
+  "text": "{\"issues\":[{\"summary\":\"Reconfirm Singapore booking checking in next Friday.\",\"intent_code\":\"reconfirmation\",\"explicit_request\":\"information\",\"entities\":{\"booking_refs\":[],\"traveller_names\":[],\"cities\":[\"Singapore\"],\"dates\":[\"next Friday\"],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 680,
+    "output_tokens": 74
+  },
+  "cost": {
+    "amount_minor": 9,
+    "currency": "INR"
+  },
+  "model": "claude-haiku-4-5-20251001",
+  "latency_ms": 0,
+  "provider": "anthropic",
+  "cached": false
+}

@@ -446,6 +446,55 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
         state.route = "ask"
         return state
 
+    # If a resolved room-amendment issue is missing the desired room category, ask one clarifying question.
+    missing_detail_targets = [
+        issue
+        for issue in state.issues
+        if issue.id in state.booking_ref_by_issue
+        and issue.intent_code == "amendment_room"
+        and "target_room_type" in issue.missing
+    ]
+    if missing_detail_targets and not state.clarify_prompted:
+        target = missing_detail_targets[0]
+        state.clarify_issue_id = target.id
+        state.clarify_mode = "missing_detail"
+        question = conversation.compose(
+            state,
+            [ReplyPart(kind="clarify", issue_id=target.id, data={"mode": "missing_detail"})],
+        )
+        if question not in state.answered_questions:
+            sent = await conversation.say(
+                state,
+                hooks,
+                question,
+                key="clarify",
+                template_fallback=question,
+                stage="resolve_context",
+                is_question=True,
+            )
+            if sent is None:
+                if state.route == "handoff":
+                    return state
+            else:
+                state.open_questions = [question]
+                state.clarify_prompted = True
+                target.status = "awaiting_user"
+                await persistence.upsert_issue(principal, target)
+                await persistence.update_session_status(principal, state.session_id, "waiting_user")
+                await persistence.register_wait(principal, state.run_id, "user", f"clarify:{state.run_id}")
+                hooks.emit(
+                    state.session_id,
+                    RunWaitingEvent(
+                        data=RunWaitingData(
+                            run_id=state.run_id,
+                            waiting_for="user",
+                            detail="Waiting for missing room category",
+                        )
+                    ),
+                )
+            state.route = "ask"
+            return state
+
     return await _select_actionable_and_route(state, hooks, principal=principal, tools=tools)
 
 
@@ -469,7 +518,20 @@ async def apply_answer(state: CaseFile, answer: str, hooks: NodeHooks) -> CaseFi
         state.handoff_reason = "No open issue found for clarification."
         return state
 
-    if state.clarify_mode == "disambiguate":
+    if state.clarify_mode == "missing_detail":
+        cleaned_answer = answer.strip()
+        if not cleaned_answer:
+            state.handoff_reasons_by_issue[issue.id] = (
+                "No room category or detail was provided for the requested change."
+            )
+        else:
+            issue.missing = [m for m in issue.missing if m != "target_room_type"]
+            detail_tag = f"(requested detail: {cleaned_answer})"
+            if detail_tag not in issue.summary:
+                issue.summary = f"{issue.summary} {detail_tag}".strip()
+            issue.status = "investigating"
+            await persistence.upsert_issue(principal, issue)
+    elif state.clarify_mode == "disambiguate":
         candidates = state.candidates_by_issue.get(issue.id, [])
         chosen = _match_candidate_from_answer(answer, candidates)
         if chosen is None:

@@ -161,7 +161,7 @@ class FixtureStore:
     def __init__(self, files: Iterable[Path]) -> None:
         self._items: dict[tuple[str, str], dict[str, Any]] = {}
         for path in sorted(files):
-            for item in json.loads(path.read_text()).get("fixtures", []):
+            for item in json.loads(path.read_text(encoding="utf-8")).get("fixtures", []):
                 key = (item["purpose"], item["input_hash"])
                 if key in self._items:
                     raise ValueError(f"duplicate model fixture {key} in {path}")
@@ -174,6 +174,9 @@ class FixtureStore:
 
     def get(self, purpose: str, key: str) -> dict[str, Any] | None:
         return self._items.get((purpose, key))
+
+    def items(self) -> list[tuple[tuple[str, str], dict[str, Any]]]:
+        return sorted(self._items.items())
 
 
 def _missing(req: ModelRequest, key: str, where: str) -> MissingFixtureError:
@@ -211,7 +214,7 @@ class ReplayProvider:
         key = input_hash(req)
         path = self.directory / req.purpose / f"{key}.json"
         if path.exists():
-            return ModelResponse.model_validate({**json.loads(path.read_text()), "cached": True})
+            return ModelResponse.model_validate({**json.loads(path.read_text(encoding="utf-8")), "cached": True})
         if self.live is None:
             raise _missing(req, key, f"replay recording under {self.directory}")
         resp = await self.live(req, model)
@@ -428,6 +431,14 @@ def build_gateway(provider_name: str | None = None) -> ModelGateway:
         provider = ScriptedProvider(FixtureStore.discover())
     elif name == "replay":
         provider = ReplayProvider(s.model_replay_dir, live())
+    elif name == "live":
+        resolved = live()
+        if resolved is None:
+            raise ProblemError(
+                "upstream_unavailable",
+                detail="No live model provider configured (set ANTHROPIC_API_KEY or OPSDESK_OPENAI_COMPAT_BASE_URL).",
+            )
+        provider = resolved
     elif name == "anthropic":
         provider = AnthropicProvider(s.anthropic_api_key)
     else:

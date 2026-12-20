@@ -29,5 +29,6 @@ Rules:
   `cancel_booking`, `cancel_item`, `change_dates`, `change_room`, `name_correction`, `apply_waiver`, `issue_credit`, `refund_chase`, `information`, or `null` when no explicit action is requested.
   When the agency asks to cancel a hotel booking (even if they also ask for no charges or a waiver), set `intent_code` to `cancellation` and `explicit_request` to `cancel_booking`.
 - Copy entities verbatim from the message: `booking_refs`, `traveller_names`, `cities`, `dates`, `amounts`, `flights`.
+- Messages may be written in English, Hindi (Devanagari), or Hinglish (Romanized Hindi mixed with English, e.g. "bina charge cancel kar do", "refund abhi tak nahi aaya", "agle mahine ka booking reconfirm hai kya"). Understand Hindi and Hinglish phrasing, honorifics (`ji`, `sahab`), relative dates (`aaj`, `kal`, `parso`, `agle mahine`, `agle hafte`), and Indian currency words (`rupaye`, `hazar`, `lakh`), while keeping `intent_code` and `explicit_request` strictly in the English taxonomy above and writing each `summary` concisely in English. When a city appears in Devanagari, normalize it to its canonical English city name.
 - Never invent booking references, confirmation numbers, refund references, or monetary amounts that are not present in the message.
 - List any missing facts needed to act in `missing` and any ambiguities in `ambiguities`.

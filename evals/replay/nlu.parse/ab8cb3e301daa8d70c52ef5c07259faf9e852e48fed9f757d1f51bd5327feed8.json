@@ -1,0 +1,16 @@
+{
+  "text": "{\"issues\":[{\"summary\":\"Reconfirm TBOH-421664 for Ms Lakshmi Iyer and share hotel confirmation number.\",\"intent_code\":\"reconfirmation\",\"explicit_request\":\"information\",\"entities\":{\"booking_refs\":[\"TBOH-421664\"],\"traveller_names\":[\"Lakshmi Iyer\"],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 680,
+    "output_tokens": 81
+  },
+  "cost": {
+    "amount_minor": 10,
+    "currency": "INR"
+  },
+  "model": "claude-haiku-4-5-20251001",
+  "latency_ms": 0,
+  "provider": "anthropic",
+  "cached": false
+}

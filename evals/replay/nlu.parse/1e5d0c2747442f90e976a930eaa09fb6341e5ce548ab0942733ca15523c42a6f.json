@@ -1,0 +1,16 @@
+{
+  "text": "{\"issues\":[{\"summary\":\"Shift check-in date for Sharma by 1 day.\",\"intent_code\":\"amendment_dates\",\"explicit_request\":\"change_dates\",\"entities\":{\"booking_refs\":[],\"traveller_names\":[\"Sharma\"],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 680,
+    "output_tokens": 68
+  },
+  "cost": {
+    "amount_minor": 9,
+    "currency": "INR"
+  },
+  "model": "claude-haiku-4-5-20251001",
+  "latency_ms": 0,
+  "provider": "anthropic",
+  "cached": false
+}

@@ -1,0 +1,16 @@
+{
+  "text": "{\"issues\":[{\"summary\":\"Cancel hotel booking for Anil Rao.\",\"intent_code\":\"cancellation\",\"explicit_request\":\"cancel_booking\",\"entities\":{\"booking_refs\":[],\"traveller_names\":[\"Anil Rao\"],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 680,
+    "output_tokens": 66
+  },
+  "cost": {
+    "amount_minor": 9,
+    "currency": "INR"
+  },
+  "model": "claude-haiku-4-5-20251001",
+  "latency_ms": 0,
+  "provider": "anthropic",
+  "cached": false
+}

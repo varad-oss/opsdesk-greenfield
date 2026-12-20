@@ -1,0 +1,16 @@
+{
+  "text": "{\"issues\":[{\"summary\":\"Cancel TBOH-418230 for Rao and check cancellation charge.\",\"intent_code\":\"cancellation\",\"explicit_request\":\"cancel_booking\",\"entities\":{\"booking_refs\":[\"TBOH-418230\"],\"traveller_names\":[\"Rao\"],\"cities\":[],\"dates\":[\"kal\"],\"amounts\":[\"18,400 rupaye\"],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 680,
+    "output_tokens": 79
+  },
+  "cost": {
+    "amount_minor": 10,
+    "currency": "INR"
+  },
+  "model": "claude-haiku-4-5-20251001",
+  "latency_ms": 0,
+  "provider": "anthropic",
+  "cached": false
+}

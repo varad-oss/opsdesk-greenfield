@@ -1,0 +1,16 @@
+{
+  "text": "{\"issues\":[{\"summary\":\"Change check-in dates for TBOH-504001.\",\"intent_code\":\"amendment_dates\",\"explicit_request\":\"change_dates\",\"entities\":{\"booking_refs\":[\"TBOH-504001\"],\"traveller_names\":[],\"cities\":[],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[\"new_dates\"],\"ambiguities\":[]}]}",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 680,
+    "output_tokens": 71
+  },
+  "cost": {
+    "amount_minor": 9,
+    "currency": "INR"
+  },
+  "model": "claude-haiku-4-5-20251001",
+  "latency_ms": 0,
+  "provider": "anthropic",
+  "cached": false
+}

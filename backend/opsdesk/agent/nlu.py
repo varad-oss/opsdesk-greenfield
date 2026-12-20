@@ -61,6 +61,20 @@ _KNOWN_CITIES: tuple[str, ...] = (
     "Istanbul",
 )
 
+_DEVANAGARI_CITY_ALIASES: dict[str, str] = {
+    "दुबई": "Dubai",
+    "फुकेत": "Phuket",
+    "सिंगापुर": "Singapore",
+    "गोवा": "Goa",
+    "मुंबई": "Mumbai",
+    "दिल्ली": "Delhi",
+    "जयपुर": "Jaipur",
+    "बेंगलुरु": "Bengaluru",
+    "बैंकॉक": "Bangkok",
+    "बाली": "Bali",
+    "मालदीव": "Maldives",
+}
+
 _NON_NAME_WORDS: frozenset[str] = frozenset(
     {
         "mr",
@@ -135,6 +149,35 @@ _NON_NAME_WORDS: frozenset[str] = frozenset(
         "london",
         "paris",
         "tokyo",
+        "bhai",
+        "sir",
+        "madam",
+        "ji",
+        "sahab",
+        "saheb",
+        "aaj",
+        "kal",
+        "parso",
+        *(w for c in _KNOWN_CITIES for w in c.lower().split()),
+        "abhi",
+        "bina",
+        "aur",
+        "lekin",
+        "kyunki",
+        "mera",
+        "hamara",
+        "unka",
+        "unko",
+        "wala",
+        "wali",
+        "nahi",
+        "kar",
+        "karna",
+        "kijiye",
+        "rupaye",
+        "hazar",
+        "hazaar",
+        "lakh",
     }
 )
 
@@ -155,14 +198,25 @@ _MONTH_DAY_RE = re.compile(
 _RELATIVE_DATE_RE = re.compile(
     r"\b(?:next\s+(?:week|month|monday|tuesday|wednesday|thursday|friday|saturday|sunday)"
     r"|in\s+\d+\s+(?:days?|hours?|weeks?)"
-    r"|tomorrow|tonight|today|yesterday)\b",
+    r"|tomorrow|tonight|today|yesterday"
+    r"|agle\s+(?:mahine|hafte)|agla\s+(?:mahina|hafta)|parso|kal|aaj)\b"
+    r"|(?<![\u0900-\u097F])(?:अगले\s+(?:महीने|हफ्ते)|परसों|कल|आज)(?![\u0900-\u097F])",
     re.IGNORECASE,
 )
 _AMOUNT_RE = re.compile(r"(?:₹|Rs\.?|INR)\s*([0-9][0-9,]*(?:\.\d{1,2})?)", re.IGNORECASE)
+_HINGLISH_AMOUNT_RE = re.compile(
+    r"\b([0-9][0-9,]*(?:\.\d{1,2})?)\s*"
+    r"(rupaye|rupees?|rs\.?|inr|hazar|hazaar|lakhs?|रुपये|रुपए|हज़ार|हजार|लाख)"
+    r"(?![A-Za-z0-9_\u0900-\u097F])",
+    re.IGNORECASE,
+)
 _HONORIFIC_NAME_RE = re.compile(
     r"\b(?:Mr\.?\s*(?:&|and)\s*Mrs\.?|Mr\.?|Mrs\.?|Ms\.?|Miss|Dr\.?)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\b"
 )
-_POSSESSIVE_NAME_RE = re.compile(r"\b(?:the\s+)?([A-Z][a-z]{2,})\s+(?:family|refund|booking|stay|hotel|cancellation)\b")
+_HINGLISH_HONORIFIC_RE = re.compile(r"\b([A-Z][a-z]{2,}(?:\s+[A-Z][a-z]{2,})?)\s+(?:[Jj]i|[Ss]ahab|[Ss]aheb)\b")
+_POSSESSIVE_NAME_RE = re.compile(
+    r"\b(?:the\s+)?([A-Z][a-z]{2,})\s+(?:family|refund|booking|stay|hotel|cancellation|ka|ke|ki)\b"
+)
 _FOR_NAME_RE = re.compile(r"\bfor\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\b")
 
 
@@ -260,9 +314,29 @@ def _parse_amount_to_money(num_text: str) -> Money | None:
 def extract_amounts(text: str) -> list[Money]:
     out: list[Money] = []
     seen: set[int] = set()
+    hinglish_matches = list(_HINGLISH_AMOUNT_RE.finditer(text))
+    hinglish_spans = [m.span() for m in hinglish_matches]
     for m in _AMOUNT_RE.finditer(text):
+        start, end = m.span()
+        # Skip base amount matches subsumed by a Hinglish unit multiplier (e.g. "₹2" in "₹2 lakh").
+        if any(start < hs_end and end > hs_start for hs_start, hs_end in hinglish_spans):
+            continue
         money = _parse_amount_to_money(m.group(1))
         if money is not None and money.amount_minor not in seen:
+            seen.add(money.amount_minor)
+            out.append(money)
+    for m in hinglish_matches:
+        base = _parse_amount_to_money(m.group(1))
+        if base is None:
+            continue
+        unit = m.group(2).lower()
+        if unit in ("hazar", "hazaar", "हज़ार", "हजार"):
+            money = Money(amount_minor=base.amount_minor * 1_000)
+        elif unit in ("lakh", "lakhs", "लाख"):
+            money = Money(amount_minor=base.amount_minor * 100_000)
+        else:
+            money = base
+        if money.amount_minor not in seen:
             seen.add(money.amount_minor)
             out.append(money)
     return out
@@ -273,6 +347,11 @@ def extract_traveller_names(text: str) -> list[str]:
     for m in _HONORIFIC_NAME_RE.finditer(text):
         candidate = m.group(1).strip()
         if candidate.lower() not in _NON_NAME_WORDS:
+            found.append((m.start(), candidate))
+    for m in _HINGLISH_HONORIFIC_RE.finditer(text):
+        candidate = m.group(1).strip()
+        parts = candidate.split()
+        if all(p.lower() not in _NON_NAME_WORDS for p in parts):
             found.append((m.start(), candidate))
     for m in _POSSESSIVE_NAME_RE.finditer(text):
         candidate = m.group(1).strip()
@@ -304,6 +383,10 @@ def extract_cities(text: str, extra_cities: list[str] | None = None) -> list[str
         m = re.search(rf"\b{re.escape(city)}\b", text, re.IGNORECASE)
         if m:
             found.append((m.start(), city))
+    for devanagari, canonical in _DEVANAGARI_CITY_ALIASES.items():
+        dm = re.search(rf"(?<![\u0900-\u097F]){re.escape(devanagari)}(?![\u0900-\u097F])", text)
+        if dm:
+            found.append((dm.start(), canonical))
     found.sort(key=lambda pair: pair[0])
     return _dedupe([city for _, city in found])
 
@@ -366,9 +449,16 @@ def _amount_matches_text(raw_amount: str, det_amounts: list[Money], text: str) -
 
 
 def _mentioned(value: str, text: str) -> bool:
-    """Every word of the value appears in the text (case-insensitive), e.g. "Rao" in "Mr & Mrs Rao"."""
+    """Every word of the value appears in the text (case-insensitive), or matches a Devanagari city alias."""
     lowered = text.lower()
-    return all(re.search(rf"\b{re.escape(word)}\b", lowered) for word in value.lower().split())
+    if all(re.search(rf"\b{re.escape(word)}\b", lowered) for word in value.lower().split()):
+        return True
+    lowered_val = value.lower()
+    return any(
+        canon.lower() == lowered_val
+        and re.search(rf"(?<![\u0900-\u097F]){re.escape(dev)}(?![\u0900-\u097F])", text) is not None
+        for dev, canon in _DEVANAGARI_CITY_ALIASES.items()
+    )
 
 
 def reconcile(text: str, raw: NluParseOutput) -> ReconciledNlu:

@@ -458,6 +458,10 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
                 state.handoff_reasons_by_issue[issue.id] = handoff_reason
             continue
 
+        # 3b. Invoice request -> booking verified; converse delivers grounded GST invoice confirmation.
+        if issue.intent_code == "invoice_request" and ref in state.bookings:
+            continue
+
         # 4. Any other planned intent (special_assistance, etc.) routes to handoff.
         if issue.id not in state.handoff_reasons_by_issue:
             label = issue.intent_code.replace("_", " ")

@@ -1,0 +1,16 @@
+{
+  "text": "{\"issues\":[{\"summary\":\"Cancel TBOH-501001 for Devika Nair in Goa.\",\"intent_code\":\"cancellation\",\"explicit_request\":\"cancel_booking\",\"entities\":{\"booking_refs\":[\"TBOH-501001\"],\"traveller_names\":[\"Devika Nair\"],\"cities\":[\"Goa\"],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 680,
+    "output_tokens": 74
+  },
+  "cost": {
+    "amount_minor": 9,
+    "currency": "INR"
+  },
+  "model": "claude-haiku-4-5-20251001",
+  "latency_ms": 0,
+  "provider": "anthropic",
+  "cached": false
+}

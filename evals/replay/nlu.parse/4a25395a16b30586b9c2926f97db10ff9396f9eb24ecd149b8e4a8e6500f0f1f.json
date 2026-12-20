@@ -1,0 +1,16 @@
+{
+  "text": "{\"issues\":[{\"summary\":\"Cancel Dubai hotel booking for Mr & Mrs Rao without charges after SkyIndus SI 421 cancellation.\",\"intent_code\":\"cancellation\",\"explicit_request\":\"cancel_booking\",\"entities\":{\"booking_refs\":[],\"traveller_names\":[\"Rao\"],\"cities\":[\"Dubai\"],\"dates\":[],\"amounts\":[],\"flights\":[\"SI 421\"]},\"missing\":[],\"ambiguities\":[]},{\"summary\":\"Check delayed Phuket refund status for the Kapoor family (9 days).\",\"intent_code\":\"refund_status\",\"explicit_request\":\"refund_chase\",\"entities\":{\"booking_refs\":[],\"traveller_names\":[\"Kapoor\"],\"cities\":[\"Phuket\"],\"dates\":[],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]},{\"summary\":\"Check whether Ms Iyer's Singapore booking next month is reconfirmed.\",\"intent_code\":\"reconfirmation\",\"explicit_request\":\"information\",\"entities\":{\"booking_refs\":[],\"traveller_names\":[\"Iyer\"],\"cities\":[\"Singapore\"],\"dates\":[\"next month\"],\"amounts\":[],\"flights\":[]},\"missing\":[],\"ambiguities\":[]}]}",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 680,
+    "output_tokens": 234
+  },
+  "cost": {
+    "amount_minor": 16,
+    "currency": "INR"
+  },
+  "model": "claude-haiku-4-5-20251001",
+  "latency_ms": 0,
+  "provider": "anthropic",
+  "cached": false
+}

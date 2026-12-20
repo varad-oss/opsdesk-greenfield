@@ -132,6 +132,40 @@ async def _settle_non_actionable_issues(state: CaseFile, hooks: NodeHooks) -> di
             parts[item.id] = ReplyPart(kind="refund_status", issue_id=item.id, ordinal=item.ordinal)
             continue
 
+        # Invoice request resolved cleanly (no hand-off).
+        if (
+            item.intent_code == "invoice_request"
+            and item.id not in state.handoff_reasons_by_issue
+            and state.booking_ref_by_issue.get(item.id) in state.bookings
+        ):
+            tid = await tickets.ensure_ticket(state, hooks, issue=item, stage="converse")
+            ref = state.booking_ref_by_issue[item.id]
+            booking = state.bookings[ref]
+            await tickets.add_note(
+                state,
+                hooks,
+                ticket_id=tid,
+                body=(
+                    f"GST tax invoice request logged for booking {ref} "
+                    f"({booking.hotel}, {booking.city}; paid {format_inr(booking.paid)}) for accounts follow-up."
+                ),
+                stage="converse",
+                key="invoice_request",
+            )
+            await tickets.update_status(
+                state,
+                hooks,
+                ticket_id=tid,
+                status="resolved",
+                stage="converse",
+                key="invoice_request",
+                reason=f"GST invoice request logged with booking details for {ref}",
+            )
+            item.status = "resolved"
+            await persistence.upsert_issue(principal, item)
+            parts[item.id] = ReplyPart(kind="invoice_request", issue_id=item.id, ordinal=item.ordinal)
+            continue
+
         # Overdue refund, unconfirmed reconfirmation, secondary cancellation, or unsupported intent -> hand off.
         reason = state.handoff_reasons_by_issue.get(item.id) or (
             f"Request ({item.intent_code.replace('_', ' ')}) requires follow-up by an operations specialist."

@@ -1,0 +1,24 @@
+id: invoice_request
+version: "1.0.0"
+intents:
+  - invoice_request
+required_facts:
+  - booking_ref
+steps:
+  - id: get_booking
+    tool: travel.get_booking
+    args:
+      booking_ref: "{booking_ref}"
+    optional: false
+    depends_on: []
+policy_rules: []
+option_generators: []
+consent:
+  required: false
+  conditions: []
+verification:
+  tool: null
+  required: false
+follow_ups: []
+handoff_when:
+  - booking_not_found

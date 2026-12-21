@@ -12,9 +12,10 @@ from opsdesk.core.errors import ProblemError, not_found
 from opsdesk.core.time import now, to_utc
 from opsdesk.core.types import SourceRef
 from opsdesk.knowledge.models import KbChunkRow, KbDocumentRow, PolicyRuleRow
+from opsdesk.knowledge.research import WEB_SEARCH
 from opsdesk.knowledge.schemas import KbDocument, KbHit, Kind, PolicyRule
 
-__all__ = ["KbDocument", "KbHit", "Kind", "PolicyRule", "get_rule", "same_rate_enabled", "search"]
+__all__ = ["WEB_SEARCH", "KbDocument", "KbHit", "Kind", "PolicyRule", "get_rule", "same_rate_enabled", "search"]
 
 
 def words(value: str) -> set[str]:

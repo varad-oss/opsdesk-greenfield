@@ -7,7 +7,7 @@ import pytest
 from PIL import Image
 
 from opsdesk.core.config import get_settings
-from opsdesk.core.errors import ProblemError
+from opsdesk.core.errors import Problem, ProblemError
 from opsdesk.core.testing import DEMO_PRINCIPALS, as_user, tool_context
 from opsdesk.documents import files
 from opsdesk.documents.extract import parse, suspected
@@ -91,7 +91,13 @@ async def test_scope_ticket_attachment_and_booking_checks(api, demo_world, froze
     raw = pdf(SAMPLES["si421_notice"])
     upload = {"file": ("../../notice.pdf", raw, "application/pdf")}
     invalid = await api.post("/documents", files={"file": ("empty.pdf", b"", "application/pdf")}, headers=agency)
-    assert invalid.status_code == 415 and invalid.json()["code"] == "unsupported_document"
+    assert invalid.status_code == 415
+    assert Problem.model_validate(invalid.json()).code == "unsupported_document"
+    contract = (await api.get("/openapi.json")).json()
+    responses = contract["paths"]["/api/v1/documents"]["post"]["responses"]
+    mime = invalid.headers["content-type"].split(";")[0]
+    assert mime == "application/problem+json"
+    assert responses["415"]["content"][mime]["schema"] == {"$ref": "#/components/schemas/Problem"}
     resp = await api.post("/documents", files=upload, headers=agency)
     assert resp.status_code == 200, resp.text
     doc = resp.json()

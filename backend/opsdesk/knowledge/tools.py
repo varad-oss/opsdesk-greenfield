@@ -47,8 +47,6 @@ async def _rule(ctx: ToolContext, data: RuleInput) -> ToolOutput[PolicyRule]:
     return ToolOutput(rule, rule.description, [source])
 
 
-# M1 currently consumes private KbSearchOutput and PolicyRuleSnapshot instances.
-# Switch both reads into TOOLS when the agent accepts the shared response models.
 KNOWLEDGE_TOOLS = [
     ToolSpec(
         name="knowledge.search",
@@ -75,4 +73,4 @@ KNOWLEDGE_TOOLS = [
         handler=guarded(READERS, _rule),
     ),
 ]
-TOOLS: list[ToolSpec] = []
+TOOLS = KNOWLEDGE_TOOLS

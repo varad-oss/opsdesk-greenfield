@@ -1,1 +1,282 @@
-[]
+[
+  {
+    "allowed_roles": [
+      "admin",
+      "agency_user",
+      "escalation_manager",
+      "ops_agent",
+      "ops_lead",
+      "supplier",
+      "system"
+    ],
+    "approval_policy": "never",
+    "description": "Find effective policy sections visible to this user.",
+    "input_schema": {
+      "$defs": {
+        "Kind": {
+          "enum": [
+            "policy",
+            "sop",
+            "supplier_terms",
+            "faq",
+            "regulation"
+          ],
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "effective_at": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Effective At"
+        },
+        "k": {
+          "default": 6,
+          "maximum": 50,
+          "minimum": 1,
+          "title": "K",
+          "type": "integer"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Kind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "query": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Query",
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "title": "SearchInput",
+      "type": "object"
+    },
+    "model_visible": true,
+    "name": "knowledge.search",
+    "output_schema": {
+      "$defs": {
+        "KbHit": {
+          "properties": {
+            "chunk_id": {
+              "title": "Chunk Id",
+              "type": "string"
+            },
+            "document_id": {
+              "title": "Document Id",
+              "type": "string"
+            },
+            "effective_from": {
+              "format": "date",
+              "title": "Effective From",
+              "type": "string"
+            },
+            "score": {
+              "title": "Score",
+              "type": "number"
+            },
+            "section": {
+              "title": "Section",
+              "type": "string"
+            },
+            "source": {
+              "$ref": "#/$defs/SourceRef"
+            },
+            "text": {
+              "title": "Text",
+              "type": "string"
+            },
+            "title": {
+              "title": "Title",
+              "type": "string"
+            },
+            "version": {
+              "title": "Version",
+              "type": "string"
+            }
+          },
+          "required": [
+            "chunk_id",
+            "document_id",
+            "title",
+            "section",
+            "text",
+            "score",
+            "version",
+            "effective_from",
+            "source"
+          ],
+          "title": "KbHit",
+          "type": "object"
+        },
+        "SourceRef": {
+          "properties": {
+            "as_of": {
+              "title": "As Of",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "opsdesk_ledger",
+                "booking_system",
+                "supplier_system",
+                "flight_status",
+                "official_advisory",
+                "policy_kb",
+                "case_history",
+                "uploaded_document",
+                "agency_statement",
+                "web"
+              ],
+              "title": "Kind",
+              "type": "string"
+            },
+            "label": {
+              "title": "Label",
+              "type": "string"
+            },
+            "ref": {
+              "title": "Ref",
+              "type": "string"
+            },
+            "url": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Url"
+            }
+          },
+          "required": [
+            "kind",
+            "ref",
+            "label",
+            "as_of"
+          ],
+          "title": "SourceRef",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "hits": {
+          "items": {
+            "$ref": "#/$defs/KbHit"
+          },
+          "title": "Hits",
+          "type": "array"
+        }
+      },
+      "required": [
+        "hits"
+      ],
+      "title": "SearchOutput",
+      "type": "object"
+    },
+    "requires_consent": false,
+    "side_effect": "read",
+    "source_kind": "policy_kb",
+    "version": 1
+  },
+  {
+    "allowed_roles": [
+      "admin",
+      "agency_user",
+      "escalation_manager",
+      "ops_agent",
+      "ops_lead",
+      "supplier",
+      "system"
+    ],
+    "approval_policy": "never",
+    "description": "Look up the current machine-readable rule by code.",
+    "input_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Code",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code"
+      ],
+      "title": "RuleInput",
+      "type": "object"
+    },
+    "model_visible": true,
+    "name": "knowledge.get_policy_rule",
+    "output_schema": {
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "effective_from": {
+          "format": "date",
+          "title": "Effective From",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "rule": {
+          "additionalProperties": true,
+          "title": "Rule",
+          "type": "object"
+        },
+        "version": {
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "code",
+        "version",
+        "effective_from",
+        "description",
+        "rule"
+      ],
+      "title": "PolicyRule",
+      "type": "object"
+    },
+    "requires_consent": false,
+    "side_effect": "read",
+    "source_kind": "policy_kb",
+    "version": 1
+  }
+]

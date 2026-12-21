@@ -8,7 +8,7 @@ from opsdesk.core.scenario import SeedContext
 from opsdesk.core.testing import DEMO_PRINCIPALS, as_user, tool_context
 from opsdesk.knowledge import public
 from opsdesk.knowledge.seed import seed as seed_knowledge
-from opsdesk.knowledge.tools import KNOWLEDGE_TOOLS
+from opsdesk.knowledge.tools import TOOLS
 from opsdesk.seed.scenarios.flagship import flagship
 
 CODE = "waiver.force_majeure.airspace"
@@ -68,7 +68,7 @@ async def test_filters_and_scope(api, world):
 
 
 async def test_tool_scope_and_rule_permissions(world):
-    search, rule = KNOWLEDGE_TOOLS
+    search, rule = TOOLS
     ctx = tool_context(DEMO_PRINCIPALS["arjun_bnr"])
     result = await search.handler(ctx, search.input_model(query="monsoon", kind="faq"))
     assert result.ok and not result.data.hits and not result.sources

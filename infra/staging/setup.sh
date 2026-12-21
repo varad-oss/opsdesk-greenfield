@@ -1,6 +1,6 @@
 #!/bin/bash
 # Prepares a fresh Ubuntu 24.04 server once: Docker, a swap file, and /opt/opsdesk/.env with new secrets.
-# Usage: sudo bash setup.sh <site address, e.g. 203.0.113.7.sslip.io>
+# Usage: sudo bash setup.sh <site address, e.g. opsdesk-tbo.duckdns.org or 203.0.113.7.sslip.io>
 set -euo pipefail
 SITE="${1:?site address}"
 apt-get update -q

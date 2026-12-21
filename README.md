@@ -11,7 +11,7 @@ connected.
 
 ## Run it
 
-A staging copy runs at **https://13.234.123.32.sslip.io**, with the demo users below. Each deploy reloads the demo world,
+A staging copy runs at **https://opsdesk-tbo.duckdns.org**, with the demo users below. Each deploy reloads the demo world,
 and the assistant uses its scripted model there. See [infra/staging](infra/staging/README.md).
 
 To run it yourself, you need Docker, [uv](https://docs.astral.sh/uv/) and Node 24 or newer.

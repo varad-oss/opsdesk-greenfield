@@ -5,7 +5,7 @@ One server runs the app, Postgres and Caddy, which serves HTTPS with a free Let'
 | | |
 |---|---|
 | Server | AWS Lightsail `opsdesk-staging-1`, Mumbai, 2 GB, fixed address `opsdesk-staging-ip` |
-| Address | `https://<fixed address>.sslip.io` |
+| Address | `https://opsdesk-tbo.duckdns.org`, a free DuckDNS name pointing at the fixed address. `https://<fixed address>.sslip.io` also works |
 | Settings and secrets | `/opt/opsdesk/.env` on the server, written once by `setup.sh`. Not in the repository |
 | Deploys | `.github/workflows/staging.yml`, on a `stable-*` tag or a manual run |
 

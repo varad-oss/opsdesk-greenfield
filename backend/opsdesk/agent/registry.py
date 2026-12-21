@@ -61,6 +61,15 @@ def load_tools(modules: Iterable[str] = MODULES) -> dict[str, ToolSpec]:
             if spec.name in tools:
                 raise ValueError(f"tool {spec.name} is registered twice")
             tools[spec.name] = spec
+        # Contract §11.2 assigns a single research tool to Knowledge.
+        if module == "knowledge":
+            from opsdesk.knowledge.public import WEB_SEARCH
+
+            if WEB_SEARCH.name != "research.web_search":
+                raise ValueError("unexpected research tool name")
+            if WEB_SEARCH.name in tools:
+                raise ValueError(f"tool {WEB_SEARCH.name} is registered twice")
+            tools[WEB_SEARCH.name] = WEB_SEARCH
     return tools
 
 

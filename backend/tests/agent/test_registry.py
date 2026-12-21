@@ -66,6 +66,44 @@ def test_registry_loads_every_module_and_follows_the_safety_rules() -> None:
         fake("transactions.execute_thing", "transact", echo, model_visible=True)
 
 
+@pytest.mark.real_m3_tools
+async def test_research_is_discovered_and_still_gated(monkeypatch: pytest.MonkeyPatch) -> None:
+    from functools import partial
+
+    import httpx
+
+    from opsdesk.agent.standins import tools_for_runtime
+    from opsdesk.core.config import get_settings
+    from opsdesk.knowledge.public import WEB_SEARCH
+
+    name = "research.web_search"
+    assert name not in load_tools(["travel"])
+    assert load_tools(["knowledge"])[name] is WEB_SEARCH
+    assert tools_for_runtime()[name] is WEB_SEARCH
+    with pytest.raises(ValueError, match="registered twice"):
+        load_tools(["knowledge", "knowledge"])
+
+    requests = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(200, json={"web": {"results": [{"url": "https://example.org/status"}]}})
+
+    monkeypatch.setattr(httpx, "AsyncClient", partial(httpx.AsyncClient, transport=httpx.MockTransport(handle)))
+    monkeypatch.setenv("OPSDESK_BRAVE_SEARCH_API_KEY", "test-only")
+    args = {"airport": "DXB", "topic": "airspace closure"}
+    monkeypatch.setattr(get_settings(), "web_research_enabled", False)
+    disabled = await call(name, arguments=args, from_model=True)
+    assert disabled.result.error is not None
+    assert disabled.result.error.code == "forbidden" and "not enabled" in disabled.result.summary
+    assert not requests
+
+    monkeypatch.setattr(get_settings(), "web_research_enabled", True)
+    enabled = await call(name, arguments=args, from_model=True)
+    assert enabled.result.ok and enabled.result.data.flagged and not enabled.result.data.verified
+    assert len(requests) == 1 and enabled.result.sources[0].kind == "web"
+
+
 def test_allowlists_never_offer_hidden_or_disallowed_tools() -> None:
     tools = {s.name: s for s in [fake("x.read_a", "read", echo), fake("x.write_b", "write", echo),
                                  fake("x.pay_c", "transact", echo)]}  # fmt: skip

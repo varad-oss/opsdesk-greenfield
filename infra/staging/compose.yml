@@ -1,0 +1,49 @@
+# The staging site: the app, its database and an HTTPS proxy on one server. See infra/staging/README.md.
+name: opsdesk-staging
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: opsdesk_owner
+      POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD:?}
+      POSTGRES_DB: opsdesk
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./db-init.sh:/docker-entrypoint-initdb.d/db-init.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U opsdesk_owner -d opsdesk"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  app:
+    image: ${OPSDESK_IMAGE:?}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      OPSDESK_DATABASE_URL: postgresql+psycopg://opsdesk_app:${APP_DB_PASSWORD}@db:5432/opsdesk
+      OPSDESK_DATABASE_ADMIN_URL: postgresql+psycopg://opsdesk_owner:${DB_OWNER_PASSWORD}@db:5432/opsdesk
+    depends_on:
+      db: { condition: service_healthy }
+    volumes:
+      - files:/app/backend/var
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+  proxy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?}
+    ports: ["${HTTP_PORT:-80}:80", "${HTTPS_PORT:-443}:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on: [app]
+volumes:
+  db-data:
+  files:
+  caddy-data:

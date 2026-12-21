@@ -1,0 +1,5 @@
+# A host name gets a free certificate from Let's Encrypt; ":80" serves plain HTTP (local checks).
+{$SITE_ADDRESS} {
+	encode gzip
+	reverse_proxy app:8000
+}

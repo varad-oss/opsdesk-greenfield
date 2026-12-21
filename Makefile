@@ -30,16 +30,16 @@ migrate: ## Apply every migration branch
 
 seed: ## Load the demo scenario
 	@$(RUN) python -m opsdesk.iam.demo_users
-	@$(RUN) python -m opsdesk.cases.demo_tickets
 	@$(RUN) python -m opsdesk.seed --scenario flagship
+	@$(RUN) python -m opsdesk.cases.demo_tickets  # after the scenario: its tickets name the scenario's bookings
 
 archive: ## Add 60,000 archived tickets, to try large exports
 	@$(RUN) python -m opsdesk.cases.demo_tickets --archive-rows 60000
 
 demo-reset: ## Reseed the demo world with T0 = now
 	@$(RUN) python -m opsdesk.iam.demo_users
-	@$(RUN) python -m opsdesk.cases.demo_tickets
 	@$(RUN) python -m opsdesk.seed --scenario flagship
+	@$(RUN) python -m opsdesk.cases.demo_tickets  # after the scenario: its tickets name the scenario's bookings
 
 test: db-up ## Run all backend tests
 	@$(RUN) pytest -q

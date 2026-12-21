@@ -4,7 +4,7 @@ import pytest
 
 from opsdesk.core import db
 
-pytest_plugins = ["opsdesk.core.testing"]
+pytest_plugins = ["opsdesk.core.fixtures"]
 
 
 @pytest.fixture

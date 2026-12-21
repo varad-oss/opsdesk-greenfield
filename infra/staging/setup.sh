@@ -21,8 +21,9 @@ OPSDESK_ENV=staging
 OPSDESK_JWT_SECRET=$(secret)
 OPSDESK_CORS_ORIGINS=https://$SITE
 OPSDESK_MODEL_PROVIDER=scripted
-# fastembed files unrelated tickets under one theme until issue 77 is fixed.
-OPSDESK_EMBEDDINGS=hash
+OPSDESK_EMBEDDINGS=fastembed
+# On the files volume, so the model is downloaded once and not after every restart.
+FASTEMBED_CACHE_PATH=/app/backend/var/fastembed
 OPSDESK_BACKGROUND_LOOPS=true
 OPSDESK_FILE_STORE_DIR=./var/files
 ENV

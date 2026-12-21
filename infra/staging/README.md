@@ -15,4 +15,4 @@ people add on staging stay; the named demo tickets are reset.
 To set up a new server: create it with Ubuntu 24.04, open ports 80 and 443, run `sudo bash setup.sh <address>`, then
 set the repository secrets `STAGING_HOST`, `STAGING_URL`, `STAGING_SSH_KEY` and `STAGING_KNOWN_HOSTS`.
 
-Staging uses `OPSDESK_EMBEDDINGS=hash` until issue 77 is fixed, and `OPSDESK_MODEL_PROVIDER=scripted`.
+Staging uses the fastembed text model and `OPSDESK_MODEL_PROVIDER=scripted`.

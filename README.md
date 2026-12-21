@@ -125,7 +125,6 @@ Run `make archive` to add 60,000 archived tickets and try it.
 | Flight status and travel advisories | Demo data |
 | Suppliers | They answer in the portal. Email recipients are recorded, but no email is sent |
 | AI model | Scripted answers written for the demo. `OPSDESK_MODEL_PROVIDER` selects a real model with your own key; full runs against one are still to be done |
-| Themes in Insights | With the default text model, unrelated tickets can land under one theme ([issue 77](https://github.com/varad-oss/opsdesk-greenfield/issues/77)) |
 | Product links in Insights | A reference only. Nothing is created in Jira |
 | Scanned documents | Read only where Tesseract is installed, as in the container image. PDFs with selectable text always work |
 

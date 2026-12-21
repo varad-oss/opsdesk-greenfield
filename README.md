@@ -11,7 +11,10 @@ connected.
 
 ## Run it
 
-You need Docker, [uv](https://docs.astral.sh/uv/) and Node 24 or newer.
+A staging copy runs at **https://13.234.123.32.sslip.io**, with the demo users below. Each deploy reloads the demo world,
+and the assistant uses its scripted model there. See [infra/staging](infra/staging/README.md).
+
+To run it yourself, you need Docker, [uv](https://docs.astral.sh/uv/) and Node 24 or newer.
 
 ```bash
 cp .env.example .env
@@ -125,7 +128,6 @@ Run `make archive` to add 60,000 archived tickets and try it.
 | Themes in Insights | With the default text model, unrelated tickets can land under one theme ([issue 77](https://github.com/varad-oss/opsdesk-greenfield/issues/77)) |
 | Product links in Insights | A reference only. Nothing is created in Jira |
 | Scanned documents | Read only where Tesseract is installed, as in the container image. PDFs with selectable text always work |
-| Not built yet | A hosted version |
 
 ## Licences
 

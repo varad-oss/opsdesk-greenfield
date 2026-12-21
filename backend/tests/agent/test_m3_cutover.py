@@ -108,6 +108,10 @@ async def test_m3_tools_are_active_by_default():
         "supply.request_waiver",
         "supply.get_waiver",
         "supply.reconfirm_booking",
+        "documents.analyze_document",
+        "documents.get_analysis",
+        "knowledge.search",
+        "knowledge.get_policy_rule",
     ):
         assert name in tools, f"Missing tool {name}"
         assert tools[name].owner == "M3"
@@ -263,12 +267,12 @@ async def test_latest_evals_endpoint_returns_real_report(api, tmp_path, monkeypa
     from opsdesk.agent.schemas import EvalSummary
     from opsdesk.core.money import Money
 
-    # 1. Empty reports directory falls back cleanly to stub.
+    # 1. Empty reports directory returns 404 not_found (never a fabricated stub).
     empty_dir = tmp_path / "empty_reports"
     monkeypatch.setattr(eval_report, "REPORTS_DIR", empty_dir)
-    stub_resp = await api.get("/agent/evals/latest", headers=auth_headers(VIKRAM))
-    assert stub_resp.status_code == 200, stub_resp.text
-    assert stub_resp.json()["run_id"] == "eval_stub"
+    missing_resp = await api.get("/agent/evals/latest", headers=auth_headers(VIKRAM))
+    assert missing_resp.status_code == 404, missing_resp.text
+    assert missing_resp.json()["code"] == "not_found"
 
     # 2. When a report file exists in REPORTS_DIR, the endpoint serves its real summary.
     written_dir = tmp_path / "reports"

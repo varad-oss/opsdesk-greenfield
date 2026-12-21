@@ -1,6 +1,7 @@
 """API contract and real-runtime behaviour tests for /api/v1/assist and /api/v1/agent."""
 
 from collections.abc import AsyncIterator
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -169,7 +170,12 @@ async def test_stream_uses_frozen_event_names_and_resumes(api: httpx.AsyncClient
     assert sse_events(staff.text)[0]["event"] == "run.started"
 
 
-async def test_runs_briefs_and_staff_endpoints(api: httpx.AsyncClient) -> None:
+async def test_runs_briefs_and_staff_endpoints(
+    api: httpx.AsyncClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from opsdesk.agent.evals import report as eval_report
+
+    monkeypatch.setattr(eval_report, "REPORTS_DIR", tmp_path / "no_eval_reports")
     session_id, run_id = await start_cancel(api)
     runs = (await api.get(f"/agent/runs?session_id={session_id}", headers=h("anita"))).json()["items"]
     assert [r["id"] for r in runs] == [run_id] and runs[0]["status"] == "waiting_user"
@@ -197,7 +203,8 @@ async def test_runs_briefs_and_staff_endpoints(api: httpx.AsyncClient) -> None:
 
     copilot = await api.post(f"/agent/tickets/{ticket_id}/copilot", json={"ask": "summarize"}, headers=h("anita"))
     assert copilot.status_code == 200 and copilot.json()["run_id"].startswith("run_")
-    assert (await api.get("/agent/evals/latest", headers=h("vikram"))).json()["hard_violations"] == {}
+    evals_missing = await api.get("/agent/evals/latest", headers=h("vikram"))
+    assert evals_missing.status_code == 404 and evals_missing.json()["code"] == "not_found"
     assert (await api.get("/agent/evals/latest", headers=h("priya_mns"))).status_code == 403
     plan = await api.get("/agent/disruptions/dsr_dxb/plan", headers=h("vikram"))
     assert plan.status_code == 200 and plan.json()["items"][0]["booking_ref"] == "TBOH-418230"

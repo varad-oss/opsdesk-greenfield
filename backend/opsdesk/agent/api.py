@@ -321,17 +321,6 @@ async def disruption_plan(principal: Leads, disruption_id: str) -> BulkPlan:
 @router.get("/agent/evals/latest")
 async def latest_evals(_: Staff) -> EvalSummary:
     report = eval_report.latest()
-    if report is not None:
-        return report.summary
-    return EvalSummary(
-        run_id="eval_stub",
-        mode="scripted",
-        scenarios=1,
-        pass_rate=1.0,
-        hard_violations={},
-        issue_f1=1.0,
-        avg_cost_per_resolved=Money(amount_minor=412),
-        latency_p50_s=21.0,
-        latency_p95_s=48.0,
-        created_at=now(),
-    )
+    if report is None:
+        raise not_found("eval report")
+    return report.summary

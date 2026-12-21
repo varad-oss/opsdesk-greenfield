@@ -1,11 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
-import { Badge, Card, CardContent, CardHeader, CardTitle, MoneyText, Skeleton } from '@/design'
+import { ApiError } from '@/api/client'
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, EmptyState, MoneyText, Skeleton } from '@/design'
 import { getLatestEvals } from './api'
 
 export function EvalsPage() {
-  const { data, isLoading, isError, error } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['agent', 'evals', 'latest'],
     queryFn: getLatestEvals,
+    retry: false,
   })
 
   if (isLoading) {
@@ -21,11 +23,31 @@ export function EvalsPage() {
     )
   }
 
+  if (isError && error instanceof ApiError && (error.problem.status === 404 || error.problem.code === 'not_found')) {
+    return (
+      <div className="mx-auto max-w-5xl space-y-5">
+        <h1 className="text-xl font-semibold">Agent evaluations</h1>
+        <EmptyState title="No evaluation report yet">
+          Run <code className="font-mono text-xs text-ink">python -m opsdesk.agent.evals --mode scripted</code> to
+          generate one.
+        </EmptyState>
+      </div>
+    )
+  }
+
   if (isError || !data) {
     return (
-      <p role="alert" className="text-sm text-danger">
-        {error instanceof Error ? error.message : 'Could not load evaluation results.'}
-      </p>
+      <div className="mx-auto max-w-5xl space-y-4">
+        <h1 className="text-xl font-semibold">Agent evaluations</h1>
+        <div className="space-y-3">
+          <p role="alert" className="text-sm text-danger">
+            {error instanceof Error ? error.message : 'Could not load evaluation results.'}
+          </p>
+          <Button size="sm" variant="secondary" onClick={() => void refetch()}>
+            Retry
+          </Button>
+        </div>
+      </div>
     )
   }
 

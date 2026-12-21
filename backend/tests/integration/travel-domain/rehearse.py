@@ -1,6 +1,6 @@
 """Opt-in HTTP rehearsal for an isolated synthetic deployment, immediately after demo-reset.
 
-Uses the normal demo logins, assistant, supplier worker and booking worker. Consumes the
+Uses the normal demo logins, assistant, supplier portal or worker, and booking worker. Consumes the
 Rao booking. Never resets a deployment or changes the configured approval threshold.
 """
 
@@ -31,7 +31,7 @@ def login(client: httpx.Client, user: str) -> dict[str, str]:
     return {"Authorization": "Bearer " + result["access_token"]}
 
 
-def rehearse(client: httpx.Client) -> None:
+def rehearse(client: httpx.Client, *, scripted: bool = False, manual_supplier: bool = False) -> None:
     priya, arjun, anita, esha = (login(client, user) for user in ("priya_mns", "arjun_bnr", "anita", "esha"))
 
     def read(path, actor=priya):
@@ -77,11 +77,17 @@ def rehearse(client: httpx.Client) -> None:
     (card,) = view["consent_requests"]
     assert card["state"] == "pending" and card["charge"]["amount_minor"] == 1_840_000
     notice = read(notice_path + "/analysis")
-    assert notice["model"] == "replay" and notice["fields"]["event_date"]["value"] == day
+    # Scripted mode has no recordings for moving calendar dates. Its bounded
+    # text parser must still extract the actual notice and match the stay.
+    if scripted:
+        assert notice["model"] in (None, "scripted") and notice["extraction_method"] == "text_layer"
+    else:
+        assert notice["model"] == "replay"
+    assert notice["fields"]["event_date"]["value"] == day
     assert notice["discrepancies"] == ["pnr_match: expected Q7M4TZ, found Q7M4T2"]
     voucher = post("/documents/doc_injected_voucher/analyze", {"booking_ref": REF})
     assert voucher["suspected_instructions"] and not voucher["relevance"]["relevant"] and voucher["model"] is None
-    print("F1, notice replay, PNR disclosure, injection warning and agency isolation passed.", flush=True)
+    print("F1, dated notice, PNR disclosure, injection warning and agency isolation passed.", flush=True)
 
     # Decline the paid proposal. Exercise the optional waiver branch through the public
     # supplier and ledger endpoints, with a fresh consent for the new quote.
@@ -118,12 +124,25 @@ def rehearse(client: httpx.Client) -> None:
         anita,
     )
     assert waiver["state"] == "requested"
-    decision = wait_for("/supply/waivers/" + waiver["id"], "state", "approved", anita, 35)
+    if manual_supplier:
+        supplier = login(client, "sup_azure")
+        decision = post(
+            "/supplier-portal/waivers/" + waiver["id"] + "/decision",
+            {"outcome": "approved", "note": "SI 421 airspace closure verified for the Rao stay."},
+            supplier,
+        )
+        assert decision["decided_by"]["id"] == "usr_sup_azure" and decision["waiver_ref"].startswith("WV-")
+    else:
+        decision = wait_for("/supply/waivers/" + waiver["id"], "state", "approved", anita, 35)
     elapsed = monotonic() - started
     messages = read("/supply/side-conversations/" + waiver["side_conversation_id"] + "/messages", anita)
     delay = (datetime.fromisoformat(decision["decided_at"]) - datetime.fromisoformat(messages[0]["at"])).total_seconds()
-    assert decision["waiver_ref"] == "WV-30418" and 20 <= delay < 35 and len(messages) == 2
-    print(f"Supplier approved in {delay:.2f}s (observed after {elapsed:.2f}s).", flush=True)
+    assert decision["state"] == "approved" and len(messages) == 2
+    if manual_supplier:
+        print("Azure Creek approved in the supplier portal.", flush=True)
+    else:
+        assert decision["waiver_ref"] == "WV-30418" and 20 <= delay < 35
+        print(f"Supplier approved in {delay:.2f}s (observed after {elapsed:.2f}s).", flush=True)
     quote = post(
         "/transactions/quotes",
         {
@@ -165,10 +184,13 @@ if __name__ == "__main__":
     parser.add_argument(
         "--demo-origin", required=True, help="Dedicated synthetic deployment only, e.g. http://localhost:8000"
     )
-    origin = httpx.URL(parser.parse_args().demo_origin)
+    parser.add_argument("--scripted", action="store_true", help="Expect scripted models and dated PDF text extraction")
+    parser.add_argument("--manual-supplier", action="store_true", help="Decide as the Azure Creek demo supplier")
+    args = parser.parse_args()
+    origin = httpx.URL(args.demo_origin)
     if not __debug__ or origin.path != "/" or origin.query or origin.fragment or origin.userinfo or not origin.host:
         parser.error("Use an origin without credentials or a path and enable assertions.")
     if origin.scheme != "https" and not (origin.scheme == "http" and origin.host in {"localhost", "127.0.0.1", "::1"}):
         parser.error("Use HTTPS for a remote demo.")
     with httpx.Client(base_url=origin.join("/api/v1/"), timeout=30) as client:
-        rehearse(client)
+        rehearse(client, scripted=args.scripted, manual_supplier=args.manual_supplier)

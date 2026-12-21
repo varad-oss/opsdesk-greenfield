@@ -36,7 +36,17 @@ The quote expires after 30 minutes. Refresh the demo for a new request. If the c
 
 Use a dedicated synthetic demo database. The rehearsal creates tickets, declines a paid cancellation, approves a new zero-charge quote and cancels TBOH-418230. It never calls the reset endpoint itself. The browser test in `e2e/agent` accepts the paid quote for the same booking, so run that variant after its own reset.
 
-### Prepare once
+### Shared staging
+
+The shared deployment uses the scripted model and the manual Azure Creek portal. Use the authenticated admin reset in the first section before each pass. The API and CLI both call the same flagship loader with reset enabled. Once the reset returns the expected counts, run this command from `backend` in a coordinated demo window.
+
+```sh
+uv run python tests/integration/travel-domain/rehearse.py --demo-origin https://opsdesk-tbo.duckdns.org --scripted --manual-supplier
+```
+
+This path checks the actual PDF text when the moving date has no scripted recording and submits the waiver decision as the synthetic hotel user. It does not measure the automatic worker delay. Run journeys A–E and the document upload on the deployed frontend for each pass. Restore the demo scenario when finished.
+
+### Prepare a separate replay deployment
 
 1. Configure the API, workers and reset command with the same migrated database, file store and replay directory. Use `OPSDESK_ENV=staging` or `demo`, a private JWT secret, `OPSDESK_MODEL_PROVIDER=replay`, background workers enabled, `OPSDESK_SUPPLIER_AUTORESPONDER=auto`, the default 20-second delay and the default INR 50,000 approval threshold. Leave live model credentials and endpoints unset.
 2. Copy the contents of `evals/replay/` into a dedicated writable `OPSDESK_MODEL_REPLAY_DIR` before resetting. Use an absolute path shared by the processes. The reset adds dated synthetic responses for classification and extraction of the SI 421 notice. It refuses to modify the committed recordings. The injected voucher is flagged before any model call.

@@ -47,7 +47,7 @@ def snapshot(b: Booking, terms: PolicyTerms | None, item_id: str | None = None) 
 
 
 async def _bootstrap(session: AsyncSession) -> bool:
-    """make seed calls cases.demo_tickets before the first travel seed. Its data is synthetic.
+    """Support isolated dev and test fixtures that create tickets before seeding travel.
     The global flight feed marks the committed scenario even for an agency with zero bookings."""
     if get_settings().env not in ("test", "dev"):
         return False

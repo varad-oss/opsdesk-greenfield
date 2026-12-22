@@ -183,9 +183,10 @@ function Details({ ticket, names }: { ticket: Ticket; names: ReturnType<typeof u
     {
       label: 'Raised',
       value: (
-        <>
-          <RaisedVia via={ticket.created_via} /> <span className="tabular-nums">{formatTime(ticket.created_at)}</span>
-        </>
+        <span className="inline-flex flex-wrap items-center gap-x-1.5">
+          <span className="tabular-nums">{formatTime(ticket.created_at)}</span>
+          <span className="text-muted">via</span> <RaisedVia via={ticket.created_via} />
+        </span>
       ),
     },
   ]

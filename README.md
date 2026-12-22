@@ -113,20 +113,16 @@ Agencies are kept apart twice: the code filters by agency, and Postgres row-leve
 
 ```mermaid
 flowchart LR
-  A["Agency portal<br/>tickets and assistant"] --> API
-  O["Operations console"] --> API
-  S["Supplier portal"] --> API
-  subgraph API["API · FastAPI, one process"]
-    direction TB
-    C["Tickets · routing<br/>deadlines · insights · exports"]
-    G["Assistant · LangGraph<br/>understand → find bookings → plan<br/>→ investigate → reason → ask"]
-    L["Operations ledger<br/>quote → consent → approval<br/>→ execute → read back"]
-    R["Event relay and jobs"]
-  end
-  G --> L
+  W["Web app · React<br/>agency, operations<br/>and supplier portals"] -->|REST| T["Tickets · routing<br/>deadlines · insights"]
+  W -->|messages| G["Assistant · LangGraph<br/>understand → plan<br/>→ investigate → ask"]
+  G -->|quote| L["Operations ledger<br/>consent → approval<br/>→ execute → read back"]
+  W -->|approve| L
   L --> B[("Booking provider<br/>(simulated)")]
-  API --> DB[("Postgres 17 + pgvector<br/>row-level security")]
-  R -->|live events| A & O & S
+  T --> DB[("Postgres 17 + pgvector<br/>row-level security")]
+  G --> DB
+  L --> DB
+  DB -->|outbox| R["Event relay<br/>and jobs"]
+  R -->|live events| W
 ```
 
 - **One backend, separate modules.** A module calls another only through its `public.py`, and CI checks the imports.

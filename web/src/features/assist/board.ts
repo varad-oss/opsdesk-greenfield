@@ -536,12 +536,14 @@ export function boardReducer(
         options: [...otherOptions, ...sortedIncoming],
       }
     }
-    case 'consent.requested':
-      return {
-        ...state,
-        appliedEventKeys,
-        consentRequests: upsertById(state.consentRequests, normalizeConsent(event.data)),
-      }
+    case 'consent.requested': {
+      // A decision made with the Approve or Decline button emits no stream event, so on reload the
+      // replayed request is older than the decision already loaded. A decided consent never reopens.
+      const next = normalizeConsent(event.data)
+      const known = state.consentRequests.find((c) => c.id === next.id)
+      if (known && known.state !== 'pending' && next.state === 'pending') return { ...state, appliedEventKeys }
+      return { ...state, appliedEventKeys, consentRequests: upsertById(state.consentRequests, next) }
+    }
     case 'operation.updated':
       return {
         ...state,

@@ -105,6 +105,20 @@ Test and CI fixes along the way:
 - The homepage product images in `web/public/home/` were re-captured from the new UI: ticket workspace, at-risk queue, assistant investigation, consent card and supplier thread.
 - [05 Visual QA](05_SECOND_PASS_VISUAL_QA.md) has the scores and what still looks wrong.
 
+## After phase 8: an approved change no longer reopens on reload
+
+Approved by the user on 22 Dec ("Fix it here") as a logic change in M1's `features/assist/**`.
+
+**Symptom.** The agency approves a change with the button, and it runs and is verified. After a reload, the consent card offers Approve and Decline again, the issue says "Waiting for you", and the header badge agrees. The API returns the consent as `approved`, the operation as `verified` and the issue as `resolved`.
+
+**Cause.** A fresh stream connection replays every event from the start, and a decision made with the button emits no event. The replayed `consent.requested` (pending) and `issue.identified` (awaiting the user) overwrote the loaded view. The replayed `run.completed` already asked for the session again to correct this. But the answer was identical, so TanStack Query kept the same `data` object, and the effect that applies it never ran.
+
+**Fix.**
+- `AssistantPage.tsx` applies the authoritative refetch from the refetch's own result, not from a `data` change.
+- `board.ts`: a replayed request no longer reopens a consent that is already decided.
+
+**Tests.** Two new tests, in `board.test.ts` and `AssistantPage.test.tsx`. Both fail without the fix and pass with it. Checked in the browser by reloading an approved conversation twice. The full Playwright suite (49 tests) passes on a fresh seed.
+
 ## Checks at the end
 
 - `npx tsc -b`: clean. `npx vitest run`: 29 files, 161 tests passed. `npm run lint` (ESLint plus the token check): clean.
@@ -119,4 +133,3 @@ Test and CI fixes along the way:
 | A `make reset-demo` target | Puts the public demo back into a curated state before judging | M2 |
 | The simulated supplier should issue short references (`CNX-48213`) instead of embedding a ULID | A 31-character reference is hard to read aloud or quote to a hotel. The crawl allows it only because it is the supplier's own reference | M3 |
 | The approvals reason "Charge or refund meets the approval threshold." should name the amount and the limit | A manager has to work out why this one needed them | M3 |
-| Fix: a consent approved by button shows as pending again after a reload | `features/assist/board.ts` applies the replayed `consent.requested` event over the session view, so the card shows Approve and Decline for a change that already went through. The API returns `approved`. This is logic, not presentation, so it was left for M1 or for the user's go-ahead | M1 |

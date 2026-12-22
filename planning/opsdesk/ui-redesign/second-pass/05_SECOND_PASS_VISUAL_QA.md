@@ -13,7 +13,7 @@ The "before" scores come from [01](01_CRITICAL_VISUAL_AUDIT.md). Both columns ar
 | Queues | 5 | 7 | The title is the row and the time-left chip leads. Search and filters from the plan were not added |
 | Ticket workspace | 4 | 7 | Header facts, one primary action, tabs instead of stacked boxes. The rail is still five separate cards, and the `⋯` menu from the plan is not in use |
 | Assistant list | 2 | 7 | Human titles and words for status. It is a short list with a lot of empty page around it |
-| Assistant conversation | 3 | 6 | Plain stepper, numbered issues, readable consent card, no raw IDs. Two things still hurt: the assistant's first reply is one long paragraph, and after a reload an approved change shows as needing approval (a logic bug in M1's board state, see below) |
+| Assistant conversation | 3 | 7 | Plain stepper, numbered issues, readable consent card, no raw IDs, and the decided state survives a reload. The assistant's first reply is still one long paragraph |
 | Approvals | 4 | 6 | Agency name, words, local times. Still a single generic card; "Refresh" floats under the description |
 | Disruptions | 5 | 5 | Only the heading and badge tones changed. The narrow alert list and the triangle disclosures remain |
 | Bookings | 6 | 6 | Labels and a real header on the booking page. Otherwise unchanged |
@@ -40,12 +40,14 @@ Limits of the crawl:
 
 ## Still wrong
 
-1. **An approved change shows as pending after a reload** (assistant conversation). The API returns the consent as `approved` and the operation as `verified`, yet the card offers Approve and Decline again, and the issue says "Waiting for you". Cause: `features/assist/board.ts` lets the replayed `consent.requested` event overwrite the session view. This is M1's logic, so it was not changed under the presentation-only permission.
-2. **The assistant's reply is a wall of text.** It is the model's own message; splitting it per issue would mean changing what the agent writes.
-3. **Ticket workspace rail:** the escalation, details, agent brief, copilot and documents are five stacked cards, where the plan called for one panel.
-4. **Disruptions** was barely touched.
-5. **Supplier thread** has no booking or guest context. The data exists in the ticket but not in the supplier's view, which may be deliberate for privacy, so it was left alone.
-6. **Homepage hero crop.** At 1440 the crop shows more sidebar than ticket.
+Fixed since the first version of this report: after a reload, an approved change no longer shows as pending (see [04](04_SECOND_PASS_IMPLEMENTATION_LOG.md), *After phase 8*).
+
+
+1. **The assistant's reply is a wall of text.** It is the model's own message; splitting it per issue would mean changing what the agent writes.
+2. **Ticket workspace rail:** the escalation, details, agent brief, copilot and documents are five stacked cards, where the plan called for one panel.
+3. **Disruptions** was barely touched.
+4. **Supplier thread** has no booking or guest context. The data exists in the ticket but not in the supplier's view, which may be deliberate for privacy, so it was left alone.
+5. **Homepage hero crop.** At 1440 the crop shows more sidebar than ticket.
 
 ## Before and after
 

@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { AlertTriangle, ArrowLeft, Paperclip, RotateCcw, Send, Ticket } from 'lucide-react'
-import { type KeyboardEvent, useCallback, useEffect, useReducer, useRef, useState } from 'react'
+import { type KeyboardEvent, useCallback, useEffect, useReducer, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, cn, humanizeText, Skeleton, Textarea } from '@/design'
 import { getAssistSession, sendAssistMessage } from './api'
@@ -51,7 +51,6 @@ export function AssistantPage() {
   const [draft, setDraft] = useState('')
   const [lastAttemptedMessage, setLastAttemptedMessage] = useState<string | null>(null)
   const [state, dispatch] = useReducer(pageReducer, undefined, () => initialBoardState())
-  const pendingAuthoritativeRef = useRef(false)
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['assist', 'session', sessionId],
@@ -60,15 +59,17 @@ export function AssistantPage() {
   })
 
   useEffect(() => {
-    if (!data) return
-    const authoritative = pendingAuthoritativeRef.current
-    pendingAuthoritativeRef.current = false
-    dispatch({ type: 'hydrate', view: data, authoritative })
+    if (data) dispatch({ type: 'hydrate', view: data, authoritative: false })
   }, [data])
 
+  // After a run ends or the stream reconnects, the server's view replaces what the stream rebuilt.
+  // Applied from the refetch itself: when the view has not changed, the query keeps the same `data`
+  // object and the effect above would not run, leaving a replayed history (a pending consent, an
+  // issue still waiting) on screen.
   const triggerAuthoritativeRefetch = useCallback(() => {
-    pendingAuthoritativeRef.current = true
-    void refetch()
+    void refetch().then((result) => {
+      if (result.data) dispatch({ type: 'hydrate', view: result.data, authoritative: true })
+    })
   }, [refetch])
 
   const handleStreamEvent = useCallback(

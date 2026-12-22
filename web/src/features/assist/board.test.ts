@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { F1_ISSUES, F1_OPERATION, F1_SESSION, F1_STREAM_EVENTS } from '@/api/fixtures/agent/f1'
+import { F1_CONSENT_REQUEST, F1_ISSUES, F1_OPERATION, F1_SESSION, F1_STREAM_EVENTS } from '@/api/fixtures/agent/f1'
 import {
   boardReducer,
   extractClarificationCandidates,
@@ -128,4 +128,17 @@ test('outcomeForIssue uses Completed and verified for non-cancellation verified 
   })
 
   expect(outcomeForIssue(state, F1_ISSUES[0])?.label).toBe('Completed and verified')
+})
+
+test('a replayed consent request never undoes a decision already recorded', () => {
+  // On reload the stream replays from the start, but a decision made with the Approve button emits no event.
+  const decided = { ...initialBoardState(), consentRequests: [{ ...F1_CONSENT_REQUEST, state: 'approved' as const }] }
+  const replayed = boardReducer(decided, { event: 'consent.requested', data: F1_CONSENT_REQUEST })
+  expect(replayed.consentRequests).toHaveLength(1)
+  expect(replayed.consentRequests[0].state).toBe('approved')
+
+  // A genuinely new request for the same consent is still applied while it is pending.
+  const pending = boardReducer(initialBoardState(), { event: 'consent.requested', data: F1_CONSENT_REQUEST })
+  const declined = boardReducer(pending, { event: 'consent.requested', data: { ...F1_CONSENT_REQUEST, state: 'declined' } })
+  expect(declined.consentRequests[0].state).toBe('declined')
 })

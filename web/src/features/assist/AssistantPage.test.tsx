@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { expect, test } from 'vitest'
-import { F1_SESSION } from '@/api/fixtures/agent/f1'
+import { F1_CONSENT_REQUEST, F1_ISSUES, F1_OPERATION, F1_SESSION } from '@/api/fixtures/agent/f1'
 import { server } from '@/mocks/server'
 import { AssistantPage } from './AssistantPage'
 import type { AssistSessionView } from './types'
@@ -324,4 +324,45 @@ test('refetches session and sends Last-Event-ID when SSE stream reconnects', asy
   })
   expect(lastEventIds[0]).toBeNull()
   expect(lastEventIds[1]).toBe('7')
+})
+
+test('after a reload, an approved change stays approved although the stream replays the request', async () => {
+  // The server's current state: the agency approved by button, the change ran and was verified.
+  const view: AssistSessionView = {
+    session: { ...F1_SESSION, id: 'ses_done', status: 'active', ticket_ids: [] },
+    messages: [],
+    issues: [{ ...F1_ISSUES[0], session_id: 'ses_done', status: 'resolved' }],
+    findings: [],
+    options: [],
+    consent_requests: [{ ...F1_CONSENT_REQUEST, state: 'approved' }],
+    operations: [{ ...F1_OPERATION, state: 'verified' }],
+    documents: [],
+    handoffs: [],
+  }
+  const event = (id: number, name: string, data: unknown) => [`id: ${id}`, `event: ${name}`, `data: ${JSON.stringify(data)}`, '']
+  let viewReads = 0
+  server.use(
+    http.get('*/api/v1/assist/sessions/ses_done', () => {
+      viewReads += 1
+      return HttpResponse.json(view)
+    }),
+    // A fresh connection replays the whole history, older than the view above.
+    http.get('*/api/v1/assist/sessions/ses_done/stream', () =>
+      sseResponse([
+        ...event(1, 'issue.identified', { ...F1_ISSUES[0], session_id: 'ses_done', status: 'awaiting_user' }),
+        ...event(2, 'consent.requested', F1_CONSENT_REQUEST),
+        ...event(3, 'run.waiting', { run_id: 'run_demo_f1', waiting_for: 'user', detail: 'consent' }),
+        ...event(4, 'operation.updated', { ...F1_OPERATION, state: 'verified' }),
+        ...event(5, 'run.completed', { run_id: 'run_demo_f1', status: 'completed', cost: { amount_minor: 0, currency: 'INR' } }),
+      ]),
+    ),
+  )
+
+  renderPage('ses_done')
+
+  // The replayed run.completed asks for the session again; wait until that answer has been applied.
+  await waitFor(() => expect(viewReads).toBeGreaterThanOrEqual(2))
+  expect((await screen.findAllByText('Resolved')).length).toBeGreaterThan(0)
+  expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
+  expect(screen.queryByText('Waiting for you')).not.toBeInTheDocument()
 })

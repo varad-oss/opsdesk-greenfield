@@ -5,6 +5,7 @@ import { routes as assistRoutes } from '@/features/assist'
 import { routes as opsRoutes } from '@/features/ops'
 import { routes as travelRoutes } from '@/features/travel'
 import { useAuth } from './auth'
+import { HomePage } from './home/HomePage'
 import { AgencyLayout, OpsLayout, RequireRole, SectionHome, SupplierLayout } from './layouts'
 import { LoginPage } from './LoginPage'
 import { type AppRoute, homeSection, type Section, STAFF } from './routes'
@@ -15,9 +16,10 @@ const SECTIONS: { section: Section; roles: Role[]; Layout: typeof OpsLayout }[] 
   { section: 'supplier', roles: ['supplier'], Layout: SupplierLayout },
 ]
 
+/** Signed-in users go to their own section; everyone else sees the public homepage. */
 function Home() {
   const { principal } = useAuth()
-  return <Navigate to={principal ? `/${homeSection(principal.role)}` : '/login'} replace />
+  return principal ? <Navigate to={`/${homeSection(principal.role)}`} replace /> : <HomePage />
 }
 
 const NotFound = () => (

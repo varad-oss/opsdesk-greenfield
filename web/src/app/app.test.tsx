@@ -40,7 +40,7 @@ test('a role sees only its own navigation and cannot open other screens', async 
 })
 
 test('agency users land in the agency portal and can sign out', async () => {
-  const user = open('/')
+  const user = open('/login')
   await user.click(await screen.findByRole('button', { name: /Priya/ }))
   expect(await screen.findByRole('heading', { name: 'Agency tickets page' })).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Sign out' }))

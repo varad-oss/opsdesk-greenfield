@@ -1,11 +1,13 @@
 import { expect, test } from '@playwright/test'
 import { API_URL } from '../ports'
 
-test('the API is healthy and the login page lists every demo user', async ({ page, request }) => {
+test('the API is healthy, and Sign in on the homepage leads to every demo user', async ({ page, request }) => {
   const health = await request.get(`${API_URL}/api/v1/health`)
   expect(await health.json()).toMatchObject({ status: 'ok', db: 'ok' })
 
   await page.goto('/')
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Travel operations, resolved')
+  await page.getByRole('banner').getByRole('link', { name: 'Sign in' }).click()
   await expect(page).toHaveURL(/\/login$/)
   await expect(page.getByRole('region', { name: 'Demo users' }).getByRole('button')).toHaveCount(14)
 })

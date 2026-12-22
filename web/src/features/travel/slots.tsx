@@ -4,7 +4,7 @@ import { useState, useSyncExternalStore } from 'react'
 import { api } from '@/api/client'
 import type { components } from '@/api/generated/documents'
 import { getSession, onSessionChange } from '@/api/session'
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Input, Skeleton } from '@/design'
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, FileDrop, Skeleton } from '@/design'
 
 type Analysis = components['schemas']['DocumentAnalysis']
 type Slot = { ticketId?: string; sessionId?: string }
@@ -174,12 +174,11 @@ function Attachments({ slot, scope }: { slot: Slot; scope: string }) {
   if (list.isPending) return <Skeleton className="h-16" />
   return <>
     {ticketId && <div className="space-y-2">
-      <label className="block text-xs text-muted">PDF, PNG or JPEG · up to 10 MB
-        <Input key={version} type="file" aria-label="Choose evidence" accept="application/pdf,image/png,image/jpeg"
-          disabled={upload.isPending} onChange={e => { upload.reset(); setFile(e.target.files?.[0]) }} />
-      </label>
-      {tooLarge && <p role="alert">Choose a file up to 10 MB.</p>}
-      {upload.error && <p role="alert">{upload.error.message}</p>}
+      <FileDrop key={version} label="Choose evidence" hint="PDF, PNG or JPEG, up to 10 MB"
+        accept="application/pdf,image/png,image/jpeg" disabled={upload.isPending} file={file ?? null}
+        onFile={chosen => { upload.reset(); setFile(chosen ?? undefined) }} />
+      {tooLarge && <p role="alert" className="text-sm text-danger">Choose a file up to 10 MB.</p>}
+      {upload.error && <p role="alert" className="text-sm text-danger">{upload.error.message}</p>}
       <Button size="sm" variant="secondary" disabled={!file || tooLarge || upload.isPending}
         onClick={() => file && upload.mutate(file)}><Paperclip aria-hidden />Attach to ticket</Button>
       <p className="text-xs text-muted">Adds an attachment to the ticket history.</p>

@@ -26,7 +26,7 @@ export function EvalsPage() {
   if (isError && error instanceof ApiError && (error.problem.status === 404 || error.problem.code === 'not_found')) {
     return (
       <div className="max-w-[75rem] space-y-5">
-        <h1 className="text-xl font-semibold">Agent evaluations</h1>
+        <h1 className="text-xl font-[650] tracking-tight sm:text-2xl">Agent evaluations</h1>
         <EmptyState title="No evaluation report yet">
           Run <code className="font-mono text-xs text-ink">python -m opsdesk.agent.evals --mode scripted</code> to
           generate one.
@@ -38,7 +38,7 @@ export function EvalsPage() {
   if (isError || !data) {
     return (
       <div className="max-w-[75rem] space-y-4">
-        <h1 className="text-xl font-semibold">Agent evaluations</h1>
+        <h1 className="text-xl font-[650] tracking-tight sm:text-2xl">Agent evaluations</h1>
         <div className="space-y-3">
           <p role="alert" className="text-sm text-danger">
             {error instanceof Error ? error.message : 'Could not load evaluation results.'}
@@ -58,7 +58,7 @@ export function EvalsPage() {
     <div className="max-w-[75rem] space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-xl font-semibold">Agent evaluations</h1>
+          <h1 className="text-xl font-[650] tracking-tight sm:text-2xl">Agent evaluations</h1>
           <p className="text-sm text-muted">
             Latest run <span className="font-mono">{data.run_id}</span> · {data.mode} mode ·{' '}
             {new Date(data.created_at).toLocaleString('en-IN')}

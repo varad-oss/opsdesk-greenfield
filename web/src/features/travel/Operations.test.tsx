@@ -176,7 +176,7 @@ test('submits only on confirmation, retries with the same key and verifies the s
   op = { ...op, state: 'confirmed', external_ref: 'EXT-1', refund_ref: 'REF-1' }
   await user.click(await button('Refresh operations'))
   await user.click(await button('Verify receipt'))
-  expect(await screen.findByText('verified')).toBeVisible()
+  expect(await screen.findByText('Verified')).toBeVisible()
   expect(screen.getByText(/REF-1/)).toBeVisible()
 })
 
@@ -246,7 +246,7 @@ test('a decline requires renewed attestation and withdraws without executing', a
   expect(await button('Record decline and withdraw')).toBeDisabled()
   await user.click(screen.getByRole('checkbox'))
   await user.click(await button('Record decline and withdraw'))
-  expect(await screen.findByText('withdrawn')).toBeVisible()
+  expect(await screen.findByText('Withdrawn')).toBeVisible()
   expect(body).toEqual({ quote_hash: quote.quote_hash, decision: 'declined', channel: 'ops_console', conditions: [] })
   expect(screen.queryByText('Execute')).toBeNull()
 })

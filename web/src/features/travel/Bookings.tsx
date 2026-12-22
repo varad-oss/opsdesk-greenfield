@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, CalendarDays, ChevronRight, Search, Users } from 'lucide-react'
+import { CalendarDays, ChevronRight, Search, Users } from 'lucide-react'
 import { useState, useSyncExternalStore } from 'react'
 import { Link, useParams } from 'react-router'
 import { api } from '@/api/client'
 import type { components } from '@/api/generated/travel'
 import { getSession, onSessionChange } from '@/api/session'
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Input, MoneyText, Skeleton, SourceChip } from '@/design'
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, EmptyState, EntityRef, Input, MoneyText, PageHeader, Skeleton, SourceChip } from '@/design'
 import { BookingAlert } from './Alerts'
 import { PolicyLookup } from './PolicyLookup'
 import { useClock } from './ledger'
@@ -143,7 +143,7 @@ export function Bookings() {
   })
   return (
     <div className="max-w-[75rem] space-y-5">
-      <h1 className="text-xl font-semibold">Bookings</h1>
+      <h1 className="text-xl font-[650] tracking-tight sm:text-2xl">Bookings</h1>
       <form className="flex gap-2" role="search" onSubmit={event => {
         event.preventDefault()
         setCursors([])
@@ -187,7 +187,8 @@ export function BookingPage() {
   const { bookingRef } = useParams()
   return (
     <div className="max-w-[47.5rem] space-y-4">
-      <Link to="/agency/bookings" className="inline-flex items-center gap-2 text-sm text-accent"><ArrowLeft className="size-4" />Bookings</Link>
+      <PageHeader back={{ to: '/agency/bookings', label: 'Bookings' }} title="Booking details"
+        meta={bookingRef && <EntityRef>{bookingRef}</EntityRef>} className="mb-2" />
       {bookingRef && <BookingContextCard bookingRef={bookingRef} />}
     </div>
   )

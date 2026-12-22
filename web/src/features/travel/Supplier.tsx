@@ -41,7 +41,7 @@ export function SupplierInbox() {
   return <div className="max-w-[75rem] space-y-5">
     <div className="flex items-center gap-3">
       <span className="rounded-lg bg-accent-soft p-3 text-accent-strong"><Inbox size={22} /></span>
-      <div><h1 className="text-2xl font-semibold">Supplier inbox</h1>
+      <div><h1 className="text-xl font-[650] tracking-tight sm:text-2xl">Supplier inbox</h1>
         <p className="text-sm text-muted">{data ? data.filter(t => t.status === 'awaiting_reply').length + ' awaiting your reply' : 'Reservation requests'}</p>
       </div>
     </div>
@@ -152,13 +152,14 @@ function Conversation({ thread, supplier = false }: { thread: Thread; supplier?:
       e.preventDefault()
       reply.mutate(crypto.randomUUID())
     }}>
-      {supplier && <Select aria-label="Reply type" value={outcome} onChange={e => setOutcome(e.target.value)}>
-        <option value="">Message</option><option value="confirmed">Reservation confirmed</option>
+      {supplier && <label className="block text-sm font-medium">What is your answer?
+        <Select aria-label="Reply type" className="mt-1" value={outcome} onChange={e => setOutcome(e.target.value)}>
+        <option value="">Just a message</option><option value="confirmed">Reservation confirmed</option>
         <option value="alternative_offered">Alternative offered</option><option value="need_info">More information needed</option>
-      </Select>}
+      </Select></label>}
       <Textarea aria-label="Reply" required maxLength={4000} value={body} placeholder="Reply to the listed recipients"
         onChange={e => setBody(e.target.value)} />
-      {reply.error && <p role="alert">{reply.error.message}</p>}
+      {reply.error && <p role="alert" className="text-sm text-danger">{reply.error.message}</p>}
       <Button type="submit" disabled={!body.trim() || reply.isPending}><Send />Send reply</Button>
     </form>}
   </div>
@@ -171,7 +172,7 @@ export function SupplierThread() {
   return <div className="max-w-[47.5rem] space-y-4">
     <Link className="inline-flex items-center gap-2 text-sm text-accent-strong" to="/supplier/inbox"><ArrowLeft size={16} />Inbox</Link>
     {isPending ? <Skeleton className="h-40" /> : error || !thread ? <p role="alert">{error?.message ?? 'Conversation unavailable.'}</p> :
-      <Card><CardHeader><h1 className="text-xl font-semibold">{thread.subject}</h1><Status thread={thread} /></CardHeader>
+      <Card><CardHeader><h1 className="text-xl font-[650] tracking-tight sm:text-2xl">{thread.subject}</h1><Status thread={thread} /></CardHeader>
         <CardContent><Conversation key={thread.id} thread={thread} supplier /></CardContent></Card>}
   </div>
 }

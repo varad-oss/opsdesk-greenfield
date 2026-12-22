@@ -82,7 +82,7 @@ export function DisruptionsPage() {
   return <div className="max-w-[75rem] space-y-5">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 className="text-xl font-semibold">Disruptions</h1>
+        <h1 className="text-xl font-[650] tracking-tight sm:text-2xl">Disruptions</h1>
         <p className="text-sm text-muted">Active airport alerts · Updates every minute</p>
       </div>
       <Button variant="secondary" disabled={query.isFetching} onClick={() => void query.refetch()}>

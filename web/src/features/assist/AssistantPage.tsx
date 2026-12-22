@@ -189,7 +189,7 @@ export function AssistantPage() {
           >
             <ArrowLeft aria-hidden className="size-4" /> Conversations
           </Link>
-          <h1 className="text-xl font-[650] tracking-tight">
+          <h1 className="text-xl font-[650] tracking-tight sm:text-2xl">
             {startedAt ? `Conversation of ${startedAt}` : 'Conversation'}
           </h1>
         </div>

@@ -32,7 +32,7 @@ function AgencyTicket({ ticket }: { ticket: Ticket }) {
   return (
     <div className="max-w-[75rem] space-y-5">
       <header className="space-y-2">
-        <h1 className="text-xl font-semibold break-words">{ticket.title}</h1>
+        <h1 className="text-xl font-[650] tracking-tight break-words sm:text-2xl">{ticket.title}</h1>
         <div className="flex items-center gap-2 text-sm">
           <span className="text-muted tabular-nums">{ticket.ticket_number}</span>
           <StatusPill status={ticket.status} />

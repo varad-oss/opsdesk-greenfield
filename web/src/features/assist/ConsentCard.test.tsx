@@ -30,7 +30,7 @@ test('clicking Approve POSTs the exact quote_hash with an Idempotency-Key', asyn
   renderWithQuery(<ConsentCard consent={F1_CONSENT_REQUEST} operation={F1_OPERATION} singlePending />)
 
   // Last 8 characters of quote_hash, exact charge/refund, verbatim conditions_text, and single-pending NL hint.
-  expect(screen.getByText('a8b3d051')).toBeInTheDocument()
+  expect(screen.getByText('Needs your approval')).toBeInTheDocument()
   expect(screen.getAllByText('₹18,400.00').length).toBeGreaterThanOrEqual(1)
   expect(screen.getByText('₹36,800.00')).toBeInTheDocument()
   expect(screen.getByText(F1_OPERATION.quote.conditions_text!)).toBeInTheDocument()

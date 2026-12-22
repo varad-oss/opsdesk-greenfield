@@ -37,22 +37,25 @@ export function Button({ className, variant, size, asChild, disabledReason, type
   const button = <button type={type} className={cn(styles({ variant, size }), className)} {...props} />
   if (!props.disabled || !disabledReason) return button
   // A disabled button gets no pointer or focus events, so the tooltip hangs on a focusable wrapper.
+  // Its own provider lets it work outside the app's providers too, as in component tests.
   return (
-    <TooltipPrimitive.Root>
-      <TooltipPrimitive.Trigger asChild>
-        <span tabIndex={0} className="inline-flex rounded-md">
-          {button}
-        </span>
-      </TooltipPrimitive.Trigger>
-      <TooltipPrimitive.Portal>
-        <TooltipPrimitive.Content
-          sideOffset={6}
-          className="z-50 max-w-xs rounded-md bg-ink px-2 py-1 text-xs text-white shadow-overlay"
-        >
-          {disabledReason}
-        </TooltipPrimitive.Content>
-      </TooltipPrimitive.Portal>
-    </TooltipPrimitive.Root>
+    <TooltipPrimitive.Provider delayDuration={200}>
+      <TooltipPrimitive.Root>
+        <TooltipPrimitive.Trigger asChild>
+          <span tabIndex={0} className="inline-flex rounded-md">
+            {button}
+          </span>
+        </TooltipPrimitive.Trigger>
+        <TooltipPrimitive.Portal>
+          <TooltipPrimitive.Content
+            sideOffset={6}
+            className="z-50 max-w-xs rounded-md bg-ink px-2 py-1 text-xs text-white shadow-overlay"
+          >
+            {disabledReason}
+          </TooltipPrimitive.Content>
+        </TooltipPrimitive.Portal>
+      </TooltipPrimitive.Root>
+    </TooltipPrimitive.Provider>
   )
 }
 

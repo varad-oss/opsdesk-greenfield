@@ -105,7 +105,7 @@ test('clarifying question shows candidate booking quick-reply buttons while keep
   const user = userEvent.setup()
   renderPage('ses_clarify')
 
-  expect(await screen.findByText('Waiting for you')).toBeInTheDocument()
+  expect((await screen.findAllByText('Waiting for you')).length).toBeGreaterThan(0)
   const messageBox = screen.getByLabelText('Message')
   expect(messageBox).toBeEnabled()
 

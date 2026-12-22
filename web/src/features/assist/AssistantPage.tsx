@@ -2,7 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { AlertTriangle, ArrowLeft, Paperclip, RotateCcw, Send, Ticket } from 'lucide-react'
 import { type KeyboardEvent, useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, cn, Skeleton, Textarea } from '@/design'
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, cn, humanizeText, Skeleton, Textarea } from '@/design'
 import { getAssistSession, sendAssistMessage } from './api'
 import {
   boardReducer,
@@ -10,7 +10,7 @@ import {
   extractClarificationCandidates,
   hydrateBoardState,
   initialBoardState,
-  STAGE_LABEL,
+  STAGE_PLAIN,
 } from './board'
 import { InvestigationBoard } from './InvestigationBoard'
 import type { AgentMessage, AssistSessionView, ConsentRequest } from './types'
@@ -168,6 +168,9 @@ export function AssistantPage() {
     )
   }
 
+  const startedAt = data?.session.created_at
+    ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(new Date(data.session.created_at))
+    : null
   if (isError) {
     return (
       <p role="alert" className="text-sm text-danger">
@@ -186,29 +189,29 @@ export function AssistantPage() {
           >
             <ArrowLeft aria-hidden className="size-4" /> Conversations
           </Link>
-          <h1 className="text-xl font-semibold">Session {sessionId}</h1>
+          <h1 className="text-xl font-[650] tracking-tight">
+            {startedAt ? `Conversation of ${startedAt}` : 'Conversation'}
+          </h1>
         </div>
 
         <div className="flex flex-wrap items-center gap-2" role="status" aria-live="polite">
           {isRunActive && (
-            <Badge tone="accent">
-              {state.stage ? `Working · ${STAGE_LABEL[state.stage]}…` : 'Working…'}
+            <Badge tone="info">
+              {state.stage ? `Working · ${STAGE_PLAIN[state.stage]}…` : 'Working…'}
             </Badge>
           )}
-          {isWaitingUser && <Badge tone="warn">Waiting for you</Badge>}
+          {isWaitingUser && <Badge tone="warning">Waiting for you</Badge>}
           {isWaitingExternal && (
-            <Badge tone="warn">
+            <Badge tone="warning">
               {state.waiting?.waiting_for === 'approval' ? 'Waiting for approval' : 'Waiting for supplier'}
             </Badge>
           )}
           {isHandedOff && (
-            <Badge tone="warn">
-              <span className="inline-flex items-center gap-1">
-                <Ticket aria-hidden className="size-3" />
-                {handoffTicketIds.length > 0
-                  ? `Handed off · ${handoffTicketIds.join(', ')}`
-                  : 'Handed off'}
-              </span>
+            <Badge tone="warning">
+              <Ticket aria-hidden />
+              {handoffTicketIds.length > 1
+                ? `${handoffTicketIds.length} tickets raised for operations`
+                : 'Handed off to operations'}
             </Badge>
           )}
           {isRunFailed && <Badge tone="danger">Failed</Badge>}
@@ -218,7 +221,7 @@ export function AssistantPage() {
       {isRunFailed && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger bg-danger/10 px-4 py-3 text-sm text-danger"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger-line bg-danger-soft px-4 py-3 text-sm text-danger"
         >
           <div className="flex items-center gap-2">
             <AlertTriangle aria-hidden className="size-4 shrink-0" />
@@ -237,12 +240,14 @@ export function AssistantPage() {
       )}
 
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
-        {/* Left pane: conversation */}
-        <Card className="flex min-h-[34rem] flex-col">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
+        {/* Left pane: conversation, kept in view while the board scrolls */}
+        <Card className="flex min-h-[28rem] flex-col lg:sticky lg:top-20 lg:h-[calc(100dvh-7rem)]">
           <CardHeader className="border-b border-line pb-3">
             <CardTitle>Conversation</CardTitle>
-            <span className="text-xs text-muted">{state.messages.length} messages</span>
+            <span className="text-xs text-muted tabular-nums">
+              {state.messages.length} {state.messages.length === 1 ? 'message' : 'messages'}
+            </span>
           </CardHeader>
 
           <CardContent
@@ -264,11 +269,11 @@ export function AssistantPage() {
                     <div
                       className={cn(
                         'max-w-[85%] rounded-lg px-3.5 py-2.5 text-sm whitespace-pre-wrap',
-                        isUser ? 'bg-accent text-white' : 'border border-line bg-canvas text-ink',
+                        isUser ? 'bg-navy text-on-navy' : 'border border-line bg-canvas text-ink',
                       )}
                     >
-                      <p>{msg.content}</p>
-                      <p className={cn('mt-1 text-xs', isUser ? 'text-white/80' : 'text-muted')}>
+                      <p>{isUser ? msg.content : humanizeText(msg.content)}</p>
+                      <p className={cn('mt-1 text-xs', isUser ? 'text-on-navy-muted' : 'text-muted')}>
                         {new Date(msg.created_at).toLocaleTimeString('en-IN', {
                           hour: '2-digit',
                           minute: '2-digit',
@@ -316,10 +321,15 @@ export function AssistantPage() {
               className="min-h-20"
             />
             <div className="mt-2 flex items-center justify-between gap-2">
-              <Button variant="secondary" size="sm" disabled title="Attachments coming soon">
+              <Button variant="secondary" size="sm" disabled disabledReason="Attachments are not available in the assistant yet">
                 <Paperclip aria-hidden /> Attach
               </Button>
-              <Button size="sm" onClick={handleSend} disabled={isRunActive || !draft.trim()}>
+              <Button
+                size="sm"
+                onClick={handleSend}
+                disabled={isRunActive || !draft.trim()}
+                disabledReason={isRunActive ? 'The assistant is still working' : 'Write a message first'}
+              >
                 <Send aria-hidden /> Send
               </Button>
             </div>

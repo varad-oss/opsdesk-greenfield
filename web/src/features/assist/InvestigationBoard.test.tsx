@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import { expect, test } from 'vitest'
 import {
   F1_CONSENT_REQUEST,
@@ -13,7 +14,11 @@ function renderWithQuery(ui: React.ReactElement) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
-  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>)
+  return render(
+    <MemoryRouter>
+      <QueryClientProvider client={client}>{ui}</QueryClientProvider>
+    </MemoryRouter>,
+  )
 }
 
 test('groups F1 issues in ordinal order with findings, options, requested badge, and per-issue outcomes', () => {
@@ -27,20 +32,22 @@ test('groups F1 issues in ordinal order with findings, options, requested badge,
 
   // Issue #1: cancellation with requested option marked and consent card shown.
   const card1 = issueCards[0] as HTMLElement
-  expect(within(card1).getByText('cancel_booking')).toBeInTheDocument()
+  expect(within(card1).getByText('Cancel booking')).toBeInTheDocument()
   expect(within(card1).getAllByText('TBOH-418230').length).toBeGreaterThanOrEqual(1)
   expect(within(card1).getByText('You asked for this')).toBeInTheDocument()
+  fireEvent.click(within(card1).getByRole('button', { name: /What the assistant found/ }))
   expect(within(card1).getByText('Booking system · TBOH-418230')).toBeInTheDocument()
 
   // Issue #2: refund handed off with ticket ID.
   const card2 = issueCards[1] as HTMLElement
-  expect(within(card2).getByText('refund_status')).toBeInTheDocument()
+  expect(within(card2).getByText('Refund status')).toBeInTheDocument()
   expect(within(card2).getByText('TBOH-415907')).toBeInTheDocument()
-  expect(within(card2).getByText(/Handed off · tkt_demo_f1/)).toBeInTheDocument()
+  expect(within(card2).getByText('A ticket was raised for TBO operations')).toBeInTheDocument()
+  expect(within(card2).getByRole('link', { name: 'Open the ticket' })).toHaveAttribute('href', '/agency/tickets/tkt_demo_f1')
 
   // Issue #3: reconfirmed with hotel confirmation number.
   const card3 = issueCards[2] as HTMLElement
-  expect(within(card3).getByText('reconfirmation')).toBeInTheDocument()
+  expect(within(card3).getByText('Reconfirmation')).toBeInTheDocument()
   expect(within(card3).getByText('TBOH-421664')).toBeInTheDocument()
   expect(within(card3).getByText(/Reconfirmed · HL-55102/)).toBeInTheDocument()
 })
@@ -94,9 +101,11 @@ test('operation progress shows Completed only at verified and renders error on f
     },
   })
   rerender(
-    <QueryClientProvider client={new QueryClient()}>
+    <MemoryRouter>
+      <QueryClientProvider client={new QueryClient()}>
       <InvestigationBoard state={verified} onConsentUpdated={() => {}} />
-    </QueryClientProvider>,
+      </QueryClientProvider>
+    </MemoryRouter>,
   )
   expect(screen.getByText('Completed')).toBeInTheDocument()
   expect(screen.getByText('Cancelled and verified')).toBeInTheDocument()
@@ -113,9 +122,11 @@ test('operation progress shows Completed only at verified and renders error on f
     },
   })
   rerender(
-    <QueryClientProvider client={new QueryClient()}>
+    <MemoryRouter>
+      <QueryClientProvider client={new QueryClient()}>
       <InvestigationBoard state={failed} onConsentUpdated={() => {}} />
-    </QueryClientProvider>,
+      </QueryClientProvider>
+    </MemoryRouter>,
   )
   expect(screen.getByRole('alert')).toHaveTextContent('Supplier gateway timed out.')
 
@@ -131,9 +142,11 @@ test('operation progress shows Completed only at verified and renders error on f
     },
   })
   rerender(
-    <QueryClientProvider client={new QueryClient()}>
+    <MemoryRouter>
+      <QueryClientProvider client={new QueryClient()}>
       <InvestigationBoard state={recovered} onConsentUpdated={() => {}} />
-    </QueryClientProvider>,
+      </QueryClientProvider>
+    </MemoryRouter>,
   )
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   expect(screen.getByText('Completed')).toBeInTheDocument()

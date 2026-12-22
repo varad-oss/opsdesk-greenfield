@@ -139,4 +139,10 @@ export function humanizeText(text: string): string {
       POLICY[key] ? POLICY[key] : match,
     )
     .replace(/\b([a-z]+_[a-z_]+)\b/g, (match, key: string) => WORDS[key]?.toLowerCase() ?? match)
+    .replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (match, year: string, month: string, day: string) => {
+      const at = new Date(Date.UTC(+year, +month - 1, +day))
+      return Number.isNaN(at.getTime()) ? match : `${+day} ${MONTHS[at.getUTCMonth()]} ${year}`
+    })
 }
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']

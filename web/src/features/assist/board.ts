@@ -33,6 +33,21 @@ export const STAGES: Stage[] = [
   'done',
 ]
 
+/** The stages in words an agency understands, for the progress stepper. */
+export const STAGE_PLAIN: Record<Stage, string> = {
+  understand: 'Reading your request',
+  resolve_context: 'Finding your bookings',
+  plan: 'Planning the checks',
+  investigate: 'Checking bookings and suppliers',
+  analyse_documents: 'Reading your documents',
+  reason: 'Weighing the options',
+  converse: 'Explaining the options',
+  execute: 'Making the change',
+  verify: 'Confirming the change',
+  handoff: 'Passing to operations',
+  done: 'Done',
+}
+
 export const STAGE_LABEL: Record<Stage, string> = {
   understand: 'Understand',
   resolve_context: 'Context',
@@ -220,7 +235,7 @@ export function outcomeForIssue(state: BoardState, issue: CaseIssue): IssueOutco
     const ticketId = issue.ticket_id ?? brief?.ticket_id
     return {
       kind: 'handed_off',
-      label: ticketId ? `Handed off · ${ticketId}` : 'Handed off',
+      label: 'A ticket was raised for TBO operations',
       detail: brief?.current_state,
       ticketId: ticketId ?? undefined,
       tone: 'warn',

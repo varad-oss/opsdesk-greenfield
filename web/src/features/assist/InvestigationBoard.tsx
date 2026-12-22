@@ -1,5 +1,22 @@
-import { AlertCircle, CheckCircle2, Clock, Layers, Ticket } from 'lucide-react'
-import { Badge, Card, CardContent, CardHeader, CardTitle, cn, EmptyState, MoneyText } from '@/design'
+import { AlertCircle, CheckCircle2, Clock, Sparkles, Ticket } from 'lucide-react'
+import { Link } from 'react-router'
+import {
+  Badge,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  cn,
+  Disclosure,
+  EmptyState,
+  EntityRef,
+  humanizeText,
+  labelFor,
+  MoneyText,
+  Panel,
+  type StepState,
+  Stepper,
+} from '@/design'
 import {
   type BoardState,
   formatOperationError,
@@ -7,7 +24,7 @@ import {
   operationsForIssue,
   operationStatusMeta,
   outcomeForIssue,
-  STAGE_LABEL,
+  STAGE_PLAIN,
   STAGES,
 } from './board'
 import { ConsentCard } from './ConsentCard'
@@ -43,12 +60,12 @@ function OperationProgressCard({ operation }: { operation: Operation }) {
     <Card data-operation-state={operation.state}>
       <CardHeader className="pb-2">
         <div className="flex flex-wrap items-center gap-2">
-          <CardTitle>
-            {operation.type.replaceAll('_', ' ')} · {operation.booking_ref}
+          <CardTitle className="flex items-center gap-2">
+            {labelFor(operation.type)} <EntityRef copy={false}>{operation.booking_ref}</EntityRef>
           </CardTitle>
           <Badge tone={meta.tone}>{meta.label}</Badge>
         </div>
-        <span className="text-xs text-muted">Attempts: {operation.attempts ?? 0}</span>
+        {(operation.attempts ?? 0) > 1 && <span className="text-xs text-muted">Tried {operation.attempts} times</span>}
       </CardHeader>
       <CardContent className="space-y-3 pt-2">
         <ol
@@ -96,9 +113,9 @@ function OperationProgressCard({ operation }: { operation: Operation }) {
             Refund: <MoneyText value={operation.quote.breakdown.refund} className="font-medium text-ink" />
           </span>
           {operation.refund_ref && (
-            <Badge tone="accent">Refund initiated ({operation.refund_ref})</Badge>
+            <Badge tone="success">Refund started · {operation.refund_ref}</Badge>
           )}
-          {operation.external_ref && <span>Supplier ref: {operation.external_ref}</span>}
+          {operation.external_ref && <span>Supplier reference {operation.external_ref}</span>}
         </div>
       </CardContent>
     </Card>
@@ -115,89 +132,67 @@ export function InvestigationBoard({ state, onConsentUpdated }: Props) {
     orderedIssues.map((issue) => handoffForIssue(state, issue)?.id).filter((id): id is string => Boolean(id)),
   )
   const unlinkedHandoffs = state.handoffs.filter((h) => !linkedHandoffIds.has(h.id))
+  const sources = [
+    ...new Map(
+      state.steps.flatMap((step) => step.sources ?? []).map((src) => [`${src.kind}-${src.ref}`, src] as const),
+    ).values(),
+  ]
 
   return (
     <section aria-label="Investigation board" className="flex flex-col gap-4">
-      {/* Stage indicator */}
-      <Card>
-        <CardContent className="py-3">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-muted">Agent stage</span>
-            {state.stage && <Badge tone="accent">{STAGE_LABEL[state.stage]}</Badge>}
-          </div>
-          <ol className="flex flex-wrap gap-1.5" aria-label="Investigation stages">
-            {STAGES.map((stage, idx) => {
-              const isCurrent = state.stage === stage
-              const isDone = stageIndex > idx || state.stage === 'done'
-              return (
-                <li
-                  key={stage}
-                  aria-current={isCurrent ? 'step' : undefined}
-                  className={cn(
-                    'rounded px-2 py-0.5 text-xs font-medium',
-                    isCurrent
-                      ? 'bg-accent text-white'
-                      : isDone
-                        ? 'bg-success-soft text-success'
-                        : 'bg-sunken text-muted',
-                  )}
-                >
-                  {STAGE_LABEL[stage]}
-                </li>
-              )
-            })}
-          </ol>
-        </CardContent>
-      </Card>
+      {/* Progress, in plain words */}
+      {state.stage && (
+        <Panel className="px-4 py-3">
+          <Stepper label="Progress" steps={progressSteps(state.stage, stageIndex, Boolean(state.waiting))} />
+        </Panel>
+      )}
 
       {/* Waiting state */}
       {state.waiting && (
         <div
           role="status"
-          className="flex items-start gap-2.5 rounded-lg border border-warning bg-warning-soft px-3.5 py-2.5 text-sm text-warning"
+          className="flex items-start gap-2.5 rounded-lg border border-warning-line bg-warning-soft px-4 py-3 text-sm"
         >
-          <Clock aria-hidden className="mt-0.5 size-4 shrink-0" />
+          <Clock aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
           <div>
-            <p className="font-semibold">
+            <p className="font-semibold text-warning">
               {state.waiting.waiting_for === 'supplier'
-                ? 'Waiting for supplier…'
+                ? 'Waiting for the supplier'
                 : state.waiting.waiting_for === 'approval'
-                  ? 'Waiting for approval…'
-                  : 'Waiting for you…'}
+                  ? 'Waiting for a TBO manager'
+                  : 'Your decision is needed'}
             </p>
-            <p className="text-xs text-ink">{state.waiting.detail}</p>
+            <p className="text-ink">
+              {state.waiting.waiting_for === 'supplier'
+                ? 'We asked the supplier. This page updates when they reply.'
+                : state.waiting.waiting_for === 'approval'
+                  ? 'The charge needs a manager’s approval before it goes ahead.'
+                  : 'Review the change below, then approve or decline it.'}
+            </p>
           </div>
         </div>
       )}
 
-      {/* Steps source strip */}
-      {state.steps.length > 0 && (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle>Checks completed ({state.steps.length})</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-1.5 pt-1">
-            {state.steps.flatMap((step) => {
-              const sources = step.sources ?? []
-              return sources.length > 0
-                ? sources.map((src, idx) => (
-                    <SourceBadge key={`${step.id}-${src.ref}-${idx}`} source={src} />
-                  ))
-                : [
-                    <Badge key={step.id} tone={step.status === 'error' ? 'danger' : 'neutral'}>
-                      {step.name}
-                    </Badge>,
-                  ]
-            })}
-          </CardContent>
-        </Card>
+      {/* What the assistant checked: distinct sources only; tool names stay in the staff trace */}
+      {sources.length > 0 && (
+        <Panel className="px-4 py-3">
+          <Disclosure title="Sources checked" count={sources.length}>
+            <div className="flex flex-wrap gap-1.5">
+              {sources.map((src) => (
+                <SourceBadge key={`${src.kind}-${src.ref}`} source={src} />
+              ))}
+            </div>
+          </Disclosure>
+        </Panel>
       )}
 
       {/* Grouped issues in ordinal order */}
       {orderedIssues.length === 0 ? (
-        <EmptyState title="Investigation board">
-          Identified issues, verified evidence, resolution options, and consent cards will appear here live.
-        </EmptyState>
+        <Panel>
+          <EmptyState icon={Sparkles} title="Nothing to show yet">
+            Each problem you describe gets its own card here, with what the assistant found and what it suggests.
+          </EmptyState>
+        </Panel>
       ) : (
         <div className="space-y-3" aria-label="Identified issues">
           {orderedIssues.map((issue) => {
@@ -217,27 +212,33 @@ export function InvestigationBoard({ state, onConsentUpdated }: Props) {
 
             return (
               <Card key={issue.id} data-issue-ordinal={issue.ordinal}>
-                <CardHeader className="pb-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Layers aria-hidden className="size-4 text-accent" />
-                    <CardTitle>
-                      #{issue.ordinal} · {issue.summary}
+                <CardHeader className="flex-col items-start gap-2 pb-2">
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    <span
+                      aria-hidden
+                      className="grid size-6 shrink-0 place-items-center rounded-full bg-sunken text-xs font-semibold text-muted tabular-nums"
+                    >
+                      {issue.ordinal}
+                    </span>
+                    <CardTitle className="pt-0.5 text-base">
+                      <span className="sr-only">Issue {issue.ordinal}: </span>
+                      {issue.summary}
                     </CardTitle>
                   </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Badge tone="accent">{issue.intent_code}</Badge>
+                  <div className="flex flex-wrap items-center gap-1.5 pl-8">
+                    <Badge tone="neutral">{labelFor(issue.intent_code)}</Badge>
                     <Badge
                       tone={
                         issue.status === 'resolved'
-                          ? 'ok'
+                          ? 'success'
                           : issue.status === 'awaiting_user' ||
                               issue.status === 'awaiting_external' ||
                               issue.status === 'handed_off'
-                            ? 'warn'
+                            ? 'warning'
                             : 'neutral'
                       }
                     >
-                      {issue.status}
+                      {labelFor(issue.status)}
                     </Badge>
                   </div>
                 </CardHeader>
@@ -246,34 +247,29 @@ export function InvestigationBoard({ state, onConsentUpdated }: Props) {
                   {/* Resolved booking & references */}
                   {(resolvedBookings.length > 0 || (issue.entities?.references?.length ?? 0) > 0) && (
                     <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                      <span className="text-muted">Booking:</span>
+                      <span className="text-muted">{resolvedBookings.length > 1 ? 'Bookings' : 'Booking'}</span>
                       {resolvedBookings.map((ref) => (
-                        <Badge key={ref} tone="neutral">
-                          {ref}
-                        </Badge>
+                        <EntityRef key={ref}>{ref}</EntityRef>
                       ))}
                       {(issue.entities?.references ?? []).map((ref) => (
-                        <Badge key={ref} tone="neutral">
-                          {ref}
-                        </Badge>
+                        <EntityRef key={ref}>{ref}</EntityRef>
                       ))}
                     </div>
                   )}
 
                   {/* Missing / ambiguities */}
                   {((issue.missing?.length ?? 0) > 0 || (issue.ambiguities?.length ?? 0) > 0) && (
-                    <div className="rounded-md bg-warning-soft p-2.5 text-xs text-warning">
-                      {(issue.missing?.length ?? 0) > 0 && <p>Missing: {(issue.missing ?? []).join(', ')}</p>}
+                    <div className="rounded-md border border-warning-line bg-warning-soft px-3 py-2 text-sm text-ink">
+                      {(issue.missing?.length ?? 0) > 0 && <p>Still needed: {(issue.missing ?? []).join(', ')}</p>}
                       {(issue.ambiguities?.length ?? 0) > 0 && (
-                        <p>Ambiguities: {(issue.ambiguities ?? []).join(', ')}</p>
+                        <p>Not clear yet: {(issue.ambiguities ?? []).join(', ')}</p>
                       )}
                     </div>
                   )}
 
                   {/* Findings with authority-coloured source chips */}
                   {issueFindings.length > 0 && (
-                    <div className="space-y-2">
-                      <p className="text-xs font-medium text-muted">Evidence & checks</p>
+                    <Disclosure title="What the assistant found" count={issueFindings.length}>
                       <ul className="space-y-1.5">
                         {issueFindings.map((finding) => (
                           <li
@@ -282,28 +278,28 @@ export function InvestigationBoard({ state, onConsentUpdated }: Props) {
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <SourceBadge source={finding.source} />
-                              <span className="text-muted">
-                                Confidence {Math.round(finding.confidence * 100)}%
+                              <span className="text-muted tabular-nums">
+                                {Math.round(finding.confidence * 100)}% sure
                               </span>
                             </div>
-                            <p className="text-ink">{finding.claim}</p>
+                            <p className="text-sm text-ink">{humanizeText(finding.claim)}</p>
                           </li>
                         ))}
                       </ul>
-                    </div>
+                    </Disclosure>
                   )}
 
                   {/* Options */}
                   {issueOptions.length > 0 && (
                     <div className="space-y-2">
-                      <p className="text-xs font-medium text-muted">Options</p>
+                      <p className="text-sm font-medium">What you can do</p>
                       <ol className="space-y-2">
                         {issueOptions.map((opt) => (
                           <li
                             key={opt.id}
                             className={cn(
-                              'rounded-md border p-2.5 text-xs',
-                              opt.is_requested_action ? 'border-accent bg-accent-soft/30' : 'border-line bg-surface',
+                              'rounded-md border px-3 py-2.5 text-sm',
+                              opt.is_requested_action ? 'border-accent/60 bg-accent-soft/40' : 'border-line bg-surface',
                             )}
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -311,14 +307,14 @@ export function InvestigationBoard({ state, onConsentUpdated }: Props) {
                                 <span className="font-semibold text-ink">
                                   {opt.rank}. {opt.title}
                                 </span>
-                                {opt.is_requested_action && <Badge tone="accent">You asked for this</Badge>}
-                                {opt.is_retention_offer && <Badge tone="ok">Alternative</Badge>}
+                                {opt.is_requested_action && <Badge tone="info">You asked for this</Badge>}
+                                {opt.is_retention_offer && <Badge tone="neutral">Alternative</Badge>}
                               </div>
                               {opt.charge && (
                                 <MoneyText value={opt.charge} className="font-semibold text-ink" />
                               )}
                             </div>
-                            <p className="mt-1 text-muted">{opt.explanation}</p>
+                            <p className="mt-1 text-muted">{humanizeText(opt.explanation)}</p>
                             {(opt.constraints?.length ?? 0) > 0 && (
                               <p className="mt-1 text-xs text-muted">{(opt.constraints ?? []).join(' · ')}</p>
                             )}
@@ -348,12 +344,12 @@ export function InvestigationBoard({ state, onConsentUpdated }: Props) {
                     <div
                       data-issue-outcome={outcome.kind}
                       className={cn(
-                        'flex items-start gap-2 rounded-md border px-3 py-2 text-xs',
+                        'flex items-start gap-2 rounded-md border px-3 py-2.5 text-sm',
                         outcome.tone === 'ok'
-                          ? 'border-success/40 bg-success-soft text-success'
+                          ? 'border-success-line bg-success-soft text-success'
                           : outcome.tone === 'danger'
-                            ? 'border-danger/50 bg-danger/10 text-danger'
-                            : 'border-warning/50 bg-warning-soft text-warning',
+                            ? 'border-danger-line bg-danger-soft text-danger'
+                            : 'border-warning-line bg-warning-soft text-warning',
                       )}
                     >
                       {outcome.kind === 'handed_off' ? (
@@ -365,7 +361,15 @@ export function InvestigationBoard({ state, onConsentUpdated }: Props) {
                       )}
                       <div>
                         <p className="font-semibold">{outcome.label}</p>
-                        {outcome.detail && <p className="mt-0.5 text-ink">{outcome.detail}</p>}
+                        {outcome.detail && <p className="mt-0.5 text-ink">{humanizeText(outcome.detail)}</p>}
+                        {outcome.kind === 'handed_off' && outcome.ticketId && (
+                          <Link
+                            to={`/agency/tickets/${outcome.ticketId}`}
+                            className="mt-1 inline-block font-medium text-accent hover:underline"
+                          >
+                            Open the ticket
+                          </Link>
+                        )}
                       </div>
                     </div>
                   )}
@@ -379,15 +383,19 @@ export function InvestigationBoard({ state, onConsentUpdated }: Props) {
       {/* Unlinked hand-offs (e.g. when NLU failed before identifying issues) */}
       {unlinkedHandoffs.length > 0 && (
         <div className="space-y-2">
-          <h3 className="text-xs font-semibold tracking-wide text-muted uppercase">Handed off to operations</h3>
+          <h3 className="text-sm font-semibold">Handed off to operations</h3>
           {unlinkedHandoffs.map((brief) => (
-            <Card key={brief.id} className="border-warning/60">
+            <Card key={brief.id} className="border-warning-line">
               <CardHeader className="pb-2">
                 <div className="flex items-center gap-2">
                   <Ticket aria-hidden className="size-4 text-warning" />
-                  <CardTitle>Handed off · {brief.ticket_id}</CardTitle>
+                  <CardTitle>
+                    <Link to={`/agency/tickets/${brief.ticket_id}`} className="hover:text-accent hover:underline">
+                      Open the ticket
+                    </Link>
+                  </CardTitle>
                 </div>
-                <Badge tone="warn">handed_off</Badge>
+                <Badge tone="warning">{labelFor('handed_off')}</Badge>
               </CardHeader>
               <CardContent className="pt-1 text-xs text-ink">
                 <p>{brief.current_state}</p>
@@ -400,7 +408,7 @@ export function InvestigationBoard({ state, onConsentUpdated }: Props) {
       {/* Operations progress */}
       {state.operations.length > 0 && (
         <div className="space-y-2">
-          <h3 className="text-xs font-semibold tracking-wide text-muted uppercase">Operation progress</h3>
+          <h3 className="text-sm font-semibold">Changes in progress</h3>
           {state.operations.map((op) => (
             <OperationProgressCard key={op.id} operation={op} />
           ))}
@@ -408,4 +416,15 @@ export function InvestigationBoard({ state, onConsentUpdated }: Props) {
       )}
     </section>
   )
+}
+
+/** The run's stages as stepper steps; while the run waits, its current stage reads as waiting. */
+function progressSteps(stage: NonNullable<BoardState['stage']>, index: number, waiting: boolean) {
+  const shown = STAGES.filter((s) => (s !== 'done' && s !== 'analyse_documents') || s === stage)
+  return shown.map((s) => {
+    const at = STAGES.indexOf(s)
+    const state: StepState =
+      stage === 'done' || at < index ? 'done' : at === index ? (waiting ? 'waiting' : 'current') : 'upcoming'
+    return { label: s === 'converse' && waiting ? 'Waiting for your decision' : STAGE_PLAIN[s], state }
+  })
 }

@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { AlertTriangle, CheckCircle2, Clock, ShieldAlert, XCircle } from 'lucide-react'
 import { ApiError } from '@/api/client'
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, cn, MoneyText } from '@/design'
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, cn, humanizeText, labelFor, MoneyText, policyLabel } from '@/design'
 import { submitConsent } from './api'
 import type { ConsentRequest, Money, Operation } from './types'
 
@@ -21,6 +21,16 @@ const OP_LABELS: Record<string, string> = {
   apply_waiver: 'Apply waiver',
   issue_credit: 'Issue credit',
 }
+
+const STATE_LABEL: Record<ConsentRequest['state'], string> = {
+  pending: 'Needs your approval',
+  approved: 'Approved',
+  declined: 'Declined',
+  superseded: 'Replaced',
+  expired: 'Expired',
+}
+
+const VALID_UNTIL = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
 function isMoney(value: unknown): value is Money {
   return (
@@ -64,7 +74,7 @@ export function ConsentCard({ consent, operation, singlePending = false, onUpdat
               ? 'border-success/60 bg-surface'
               : consent.state === 'declined'
                 ? 'border-line bg-surface'
-                : 'border-warning bg-surface',
+                : 'border-2 border-warning-line bg-surface shadow-raised',
       )}
     >
       <CardHeader className="pb-2">
@@ -72,7 +82,7 @@ export function ConsentCard({ consent, operation, singlePending = false, onUpdat
           <ShieldAlert
             aria-hidden
             className={cn(
-              'size-4',
+              'size-4 shrink-0',
               consent.state === 'approved'
                 ? 'text-success'
                 : isExpired || consent.state === 'declined'
@@ -80,20 +90,20 @@ export function ConsentCard({ consent, operation, singlePending = false, onUpdat
                   : 'text-warning',
             )}
           />
-          <CardTitle className={cn(isSuperseded && 'line-through text-muted')}>
-            Consent required · {opLabel}
+          <CardTitle className={cn('text-base', isSuperseded && 'line-through text-muted')}>
+            {consent.state === 'pending' ? `Approve this change: ${opLabel.toLowerCase()}` : opLabel}
           </CardTitle>
         </div>
         <Badge
           tone={
             consent.state === 'approved'
-              ? 'ok'
+              ? 'success'
               : consent.state === 'pending' || isSuperseded
-                ? 'warn'
+                ? 'warning'
                 : 'danger'
           }
         >
-          {consent.state}
+          {STATE_LABEL[consent.state] ?? labelFor(consent.state)}
         </Badge>
       </CardHeader>
 
@@ -111,7 +121,7 @@ export function ConsentCard({ consent, operation, singlePending = false, onUpdat
         {isExpired && (
           <div
             role="alert"
-            className="flex items-center gap-2 rounded-md border border-danger bg-danger/10 px-3 py-2 text-xs font-medium text-danger"
+            className="flex items-center gap-2 rounded-md border border-danger-line bg-danger-soft px-3 py-2 text-xs font-medium text-danger"
           >
             <Clock aria-hidden className="size-4 shrink-0" />
             <span>This quote has expired. Ask for an updated quote to proceed.</span>
@@ -124,7 +134,7 @@ export function ConsentCard({ consent, operation, singlePending = false, onUpdat
             className="flex items-center gap-2 rounded-md bg-success-soft px-3 py-1.5 text-xs font-medium text-success"
           >
             <CheckCircle2 aria-hidden className="size-4 shrink-0" />
-            <span>Consent approved for quote {shortHash}.</span>
+            <span title={`Quote ${shortHash}`}>Approved. The change goes ahead at the quoted amount.</span>
           </div>
         )}
 
@@ -139,12 +149,12 @@ export function ConsentCard({ consent, operation, singlePending = false, onUpdat
         )}
 
         <p className={cn('text-sm text-ink', isSuperseded && 'line-through text-muted')}>
-          {consent.summary_text}
+          {humanizeText(consent.summary_text)}
         </p>
 
         <dl
           className={cn(
-            'grid grid-cols-2 gap-x-4 gap-y-2 rounded-md bg-sunken p-3 text-xs sm:grid-cols-3',
+            'grid grid-cols-2 gap-x-4 gap-y-3 rounded-md bg-sunken p-3 text-sm sm:grid-cols-3',
             isSuperseded && 'line-through text-muted',
           )}
         >
@@ -157,13 +167,9 @@ export function ConsentCard({ consent, operation, singlePending = false, onUpdat
           {quote && (
             <>
               <div>
-                <dt className="text-muted">Items</dt>
-                <dd className="font-medium text-ink">{quote.item_ids.join(', ') || '—'}</dd>
-              </div>
-              <div>
-                <dt className="text-muted">Policy tier</dt>
-                <dd className="font-medium text-ink">
-                  {quote.policy_tier_label} ({quote.policy_version})
+                <dt className="text-muted">Cancellation tier</dt>
+                <dd className="font-medium text-ink" title={`Policy ${quote.policy_version}`}>
+                  {quote.policy_tier_label}
                 </dd>
               </div>
             </>
@@ -177,7 +183,7 @@ export function ConsentCard({ consent, operation, singlePending = false, onUpdat
           {quote && (
             <>
               <div>
-                <dt className="text-muted">Refund initiated on approval</dt>
+                <dt className="text-muted">Refund on approval</dt>
                 <dd className="font-semibold text-success">
                   <MoneyText value={quote.breakdown.refund} />
                 </dd>
@@ -190,14 +196,10 @@ export function ConsentCard({ consent, operation, singlePending = false, onUpdat
               </div>
               <div>
                 <dt className="text-muted">Quote valid until</dt>
-                <dd className="font-medium text-ink">{new Date(quote.valid_until).toLocaleString('en-IN')}</dd>
+                <dd className="font-medium text-ink tabular-nums">{VALID_UNTIL.format(new Date(quote.valid_until))}</dd>
               </div>
             </>
           )}
-          <div>
-            <dt className="text-muted">Quote hash</dt>
-            <dd className="font-mono font-medium text-ink">{shortHash}</dd>
-          </div>
         </dl>
 
         {quote?.conditions_text && (
@@ -213,11 +215,11 @@ export function ConsentCard({ consent, operation, singlePending = false, onUpdat
             <ul className="mt-1 list-disc space-y-0.5 pl-4 text-ink">
               {(consent.conditions_offered ?? []).map((cond, idx) => (
                 <li key={`${cond.type}-${idx}`}>
-                  <span className="font-medium">{cond.type.replaceAll('_', ' ')}:</span>{' '}
+                  <span className="font-medium">{labelFor(cond.type)}:</span>{' '}
                   {isMoney(cond.value) ? (
                     <MoneyText value={cond.value} />
                   ) : cond.value ? (
-                    String(cond.value)
+                    policyLabel(String(cond.value))
                   ) : (
                     'Required'
                   )}
@@ -242,7 +244,6 @@ export function ConsentCard({ consent, operation, singlePending = false, onUpdat
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant="primary"
-                size="sm"
                 disabled={mutation.isPending}
                 onClick={() => mutation.mutate('approved')}
               >
@@ -250,7 +251,6 @@ export function ConsentCard({ consent, operation, singlePending = false, onUpdat
               </Button>
               <Button
                 variant="secondary"
-                size="sm"
                 disabled={mutation.isPending}
                 onClick={() => mutation.mutate('declined')}
               >

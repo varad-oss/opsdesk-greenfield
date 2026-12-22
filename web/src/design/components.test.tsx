@@ -15,6 +15,7 @@ test('codes from the API become words, and unknown ones fall back to sentence ca
 test('system sentences lose their raw codes', () => {
   expect(humanizeText('Refund RF-77120 is pending_supplier (9 days)')).toBe('Refund RF-77120 is waiting on supplier (9 days)')
   expect(humanizeText('Policy rule refund.sla.days (kb_v1) says 7')).toBe('Policy rule Refund time limit says 7')
+  expect(humanizeText('Moves check-in to 2026-12-25 (3 nights)')).toBe('Moves check-in to 25 Dec 2026 (3 nights)')
 })
 
 test('a reference is shown with a copy button named after it', () => {

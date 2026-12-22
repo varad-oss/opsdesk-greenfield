@@ -22,7 +22,7 @@ function Review({ request, userId, now }: { request: Approval; userId: string; n
     <CardContent className="space-y-4 text-sm">
       <p>{request.reason}</p>
       <OperationDetails op={op} expired={expired} />
-      {involved && <p className="text-warn">Another manager must approve. You opened this operation or recorded consent.</p>}
+      {involved && <p className="text-warning">Another manager must approve. You opened this operation or recorded consent.</p>}
       {expired ? <p>Request a fresh quote on the ticket.</p> :
         <fieldset className="space-y-3" disabled={save.isPending || save.isSuccess}>
           {!choice ? <div className="flex flex-wrap gap-2">

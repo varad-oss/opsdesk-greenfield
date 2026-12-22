@@ -52,7 +52,7 @@ function OperationProgressCard({ operation }: { operation: Operation }) {
       </CardHeader>
       <CardContent className="space-y-3 pt-2">
         <ol
-          className="grid grid-cols-5 gap-1.5 text-center text-[11px]"
+          className="grid grid-cols-5 gap-1.5 text-center text-xs"
           aria-label={`Progress for ${operation.booking_ref}`}
         >
           {OP_PROGRESS_STEPS.map((step, index) => {
@@ -67,7 +67,7 @@ function OperationProgressCard({ operation }: { operation: Operation }) {
                   current
                     ? 'bg-accent text-white'
                     : reached
-                      ? 'bg-ok-soft text-ok'
+                      ? 'bg-success-soft text-success'
                       : 'bg-sunken text-muted',
                 )}
               >
@@ -138,7 +138,7 @@ export function InvestigationBoard({ state, onConsentUpdated }: Props) {
                     isCurrent
                       ? 'bg-accent text-white'
                       : isDone
-                        ? 'bg-ok-soft text-ok'
+                        ? 'bg-success-soft text-success'
                         : 'bg-sunken text-muted',
                   )}
                 >
@@ -154,7 +154,7 @@ export function InvestigationBoard({ state, onConsentUpdated }: Props) {
       {state.waiting && (
         <div
           role="status"
-          className="flex items-start gap-2.5 rounded-lg border border-warn bg-warn-soft px-3.5 py-2.5 text-sm text-warn"
+          className="flex items-start gap-2.5 rounded-lg border border-warning bg-warning-soft px-3.5 py-2.5 text-sm text-warning"
         >
           <Clock aria-hidden className="mt-0.5 size-4 shrink-0" />
           <div>
@@ -262,7 +262,7 @@ export function InvestigationBoard({ state, onConsentUpdated }: Props) {
 
                   {/* Missing / ambiguities */}
                   {((issue.missing?.length ?? 0) > 0 || (issue.ambiguities?.length ?? 0) > 0) && (
-                    <div className="rounded-md bg-warn-soft p-2.5 text-xs text-warn">
+                    <div className="rounded-md bg-warning-soft p-2.5 text-xs text-warning">
                       {(issue.missing?.length ?? 0) > 0 && <p>Missing: {(issue.missing ?? []).join(', ')}</p>}
                       {(issue.ambiguities?.length ?? 0) > 0 && (
                         <p>Ambiguities: {(issue.ambiguities ?? []).join(', ')}</p>
@@ -320,7 +320,7 @@ export function InvestigationBoard({ state, onConsentUpdated }: Props) {
                             </div>
                             <p className="mt-1 text-muted">{opt.explanation}</p>
                             {(opt.constraints?.length ?? 0) > 0 && (
-                              <p className="mt-1 text-[11px] text-muted">{(opt.constraints ?? []).join(' · ')}</p>
+                              <p className="mt-1 text-xs text-muted">{(opt.constraints ?? []).join(' · ')}</p>
                             )}
                           </li>
                         ))}
@@ -350,10 +350,10 @@ export function InvestigationBoard({ state, onConsentUpdated }: Props) {
                       className={cn(
                         'flex items-start gap-2 rounded-md border px-3 py-2 text-xs',
                         outcome.tone === 'ok'
-                          ? 'border-ok/40 bg-ok-soft text-ok'
+                          ? 'border-success/40 bg-success-soft text-success'
                           : outcome.tone === 'danger'
                             ? 'border-danger/50 bg-danger/10 text-danger'
-                            : 'border-warn/50 bg-warn-soft text-warn',
+                            : 'border-warning/50 bg-warning-soft text-warning',
                       )}
                     >
                       {outcome.kind === 'handed_off' ? (
@@ -381,10 +381,10 @@ export function InvestigationBoard({ state, onConsentUpdated }: Props) {
         <div className="space-y-2">
           <h3 className="text-xs font-semibold tracking-wide text-muted uppercase">Handed off to operations</h3>
           {unlinkedHandoffs.map((brief) => (
-            <Card key={brief.id} className="border-warn/60">
+            <Card key={brief.id} className="border-warning/60">
               <CardHeader className="pb-2">
                 <div className="flex items-center gap-2">
-                  <Ticket aria-hidden className="size-4 text-warn" />
+                  <Ticket aria-hidden className="size-4 text-warning" />
                   <CardTitle>Handed off · {brief.ticket_id}</CardTitle>
                 </div>
                 <Badge tone="warn">handed_off</Badge>

@@ -164,7 +164,7 @@ export function AgentBriefPanel({ ticketId }: { ticketId: string }) {
         {(data.unresolved?.length ?? 0) > 0 && (
           <div>
             <p className="text-xs font-medium text-muted">Unresolved</p>
-            <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs text-warn">
+            <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs text-warning">
               {(data.unresolved ?? []).map((item) => (
                 <li key={item}>{item}</li>
               ))}
@@ -303,7 +303,7 @@ export function AgentTracePanel({ ticketId, runId }: { ticketId?: string; runId?
               const guardrailRowClass = isGuardrail
                 ? step.status === 'error'
                   ? 'bg-danger/10'
-                  : 'bg-warn/10'
+                  : 'bg-warning/10'
                 : undefined
               return (
                 <TableRow
@@ -665,7 +665,7 @@ export function BulkPlanPanel({ disruptionId }: { disruptionId: string }) {
                 </div>
                 <p className="mt-1 text-muted">{item.recommended_option.explanation}</p>
                 {(item.recommended_option.constraints?.length ?? 0) > 0 && (
-                  <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-warn">
+                  <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-warning">
                     {(item.recommended_option.constraints ?? []).map((constraint) => (
                       <li key={constraint}>{constraint}</li>
                     ))}

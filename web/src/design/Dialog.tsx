@@ -17,11 +17,11 @@ export function DialogContent({ title, description, children, className }: Props
       <Primitive.Content
         {...(description ? {} : { 'aria-describedby': undefined })}
         className={cn(
-          'fixed top-1/2 left-1/2 z-50 max-h-[85vh] w-[min(32rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg border border-line bg-surface p-5 shadow-xl',
+          'fixed top-1/2 left-1/2 z-50 max-h-[85vh] w-[min(32rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-line bg-surface p-6 shadow-overlay',
           className,
         )}
       >
-        <Primitive.Title className="pr-8 font-semibold">{title}</Primitive.Title>
+        <Primitive.Title className="pr-8 text-xl font-semibold">{title}</Primitive.Title>
         {description && <Primitive.Description className="mt-1 text-sm text-muted">{description}</Primitive.Description>}
         <div className="mt-4">{children}</div>
         <Primitive.Close className="absolute top-4 right-4 rounded p-1 text-muted hover:bg-sunken" aria-label="Close">

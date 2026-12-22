@@ -74,7 +74,7 @@ export function LoginPage() {
         </Link>
         <div className="mt-8 flex items-center gap-2.5 lg:mt-auto">
           <LogoMark className="size-8" />
-          <span className="text-lg font-semibold tracking-tight">OpsDesk</span>
+          <span className="text-xl font-semibold tracking-tight">OpsDesk</span>
         </div>
         <p className="mt-4 max-w-sm text-2xl leading-snug font-semibold tracking-tight text-balance">
           One desk for every booking problem, from the agency’s first message to the supplier’s reply.

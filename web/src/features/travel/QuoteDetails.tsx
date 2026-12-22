@@ -18,9 +18,9 @@ export function QuoteDetails({ quote, expired }: { quote: Quote; expired: boolea
           <dd className="break-words font-semibold"><MoneyText value={amount} /></dd></div>)}
     </dl>
     <p>{quote.policy_tier_label} · {quote.policy_version}</p>
-    {waiver_applied && <p className="font-medium text-ok">Waiver applied · {waiver_applied}</p>}
+    {waiver_applied && <p className="font-medium text-success">Waiver applied · {waiver_applied}</p>}
     {quote.conditions_text && <p className="whitespace-pre-wrap">{quote.conditions_text}</p>}
-    <p className={expired ? 'text-warn' : 'text-muted'}>{expired ? 'Quote expired' : 'Valid until'}{' '}
+    <p className={expired ? 'text-warning' : 'text-muted'}>{expired ? 'Quote expired' : 'Valid until'}{' '}
       <time dateTime={quote.valid_until}>{format.format(new Date(quote.valid_until))} UTC</time>
     </p>
   </section>

@@ -51,7 +51,7 @@ export function StayOptions({ bookingRef }: { bookingRef: string }) {
               return <li className="space-y-2 p-3" key={offer.source.ref}>
                 <p className="font-medium">{offer.description}</p>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  {difference.amount_minor === 0 ? <strong className="text-ok">Same price</strong> :
+                  {difference.amount_minor === 0 ? <strong className="text-success">Same price</strong> :
                     <span>{difference.amount_minor < 0 ? 'Lower price' : 'Higher price'} · <MoneyText
                       value={difference} className="font-semibold" /></span>}
                   <SourceChip source={offer.source} />

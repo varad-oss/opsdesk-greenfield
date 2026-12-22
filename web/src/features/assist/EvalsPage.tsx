@@ -89,7 +89,7 @@ export function EvalsPage() {
             <p
               className={
                 totalViolations === 0
-                  ? 'text-3xl font-semibold tabular-nums text-ok'
+                  ? 'text-3xl font-semibold tabular-nums text-success'
                   : 'text-3xl font-semibold tabular-nums text-danger'
               }
             >
@@ -124,7 +124,7 @@ export function EvalsPage() {
           </CardHeader>
           <CardContent className="pt-1">
             <p className="text-3xl font-semibold tabular-nums text-ink">
-              {data.latency_p50_s}s <span className="text-lg font-normal text-muted">/ {data.latency_p95_s}s</span>
+              {data.latency_p50_s}s <span className="text-xl font-normal text-muted">/ {data.latency_p95_s}s</span>
             </p>
           </CardContent>
         </Card>

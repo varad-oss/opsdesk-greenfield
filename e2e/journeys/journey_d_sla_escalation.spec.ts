@@ -9,7 +9,7 @@ test('a ticket close to its deadline is escalated, accepted and returned', async
   const rahul = await signIn(browser, 'Rahul')
   await rahul.getByRole('link', { name: 'At risk' }).click()
   const atRisk = rahul.getByRole('row').filter({ hasText: title })
-  await expect(atRisk).toContainText(/At risk|Breached/)
+  await expect(atRisk).toContainText(/At risk|Past due/)
   await atRisk.getByRole('link').click()
   await expect(rahul.getByText('set by the free cancellation deadline')).toBeVisible()
 

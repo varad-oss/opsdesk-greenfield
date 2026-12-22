@@ -47,7 +47,7 @@ export function Conversation({ ticket, requester, reply, note }: Props) {
           </Composer>
         </TabsContent>
         <TabsContent value="note" className="pt-3">
-          <Composer draft={note} label="Internal note" action="Add note" className="bg-warn-soft">
+          <Composer draft={note} label="Internal note" action="Add note" className="bg-warning-soft">
             Only the operations team sees this.
           </Composer>
         </TabsContent>
@@ -58,7 +58,7 @@ export function Conversation({ ticket, requester, reply, note }: Props) {
 
 function Entry({ author, at, body, internal }: { author: string; at: string; body: string; internal?: boolean }) {
   return (
-    <li className={cn('rounded-lg border border-line bg-surface p-4 text-sm', internal && 'bg-warn-soft')}>
+    <li className={cn('rounded-lg border border-line bg-surface p-4 text-sm', internal && 'bg-warning-soft')}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium">{author}</span>
         {internal && <Badge tone="warn">Internal note</Badge>}

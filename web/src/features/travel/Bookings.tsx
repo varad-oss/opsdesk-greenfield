@@ -94,7 +94,7 @@ export function BookingContextCard({ bookingRef }: { bookingRef: string }) {
         {data.items.map(item => (
           <div key={item.id} className="space-y-1">
             <div className="flex flex-wrap justify-between gap-2">
-              <h3 className="text-lg font-semibold">{item.hotel?.name ?? item.flight?.number ?? item.type}</h3>
+              <h3 className="text-xl font-semibold">{item.hotel?.name ?? item.flight?.number ?? item.type}</h3>
               <MoneyText value={item.price} className="font-medium" />
             </div>
             {item.hotel && <>

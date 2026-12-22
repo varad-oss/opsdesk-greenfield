@@ -48,7 +48,7 @@ export function DocumentAnalysisView({ analysis }: { analysis: Analysis }) {
     {analysis.authenticity_signals.length > 0 && <>
       <h4 className="font-semibold">Review signals</h4>
       {analysis.authenticity_signals.map(signal => <p key={signal.signal}
-        className={signal.severity === 'warn' ? 'text-warn' : 'text-muted'}>{signal.detail}</p>)}
+        className={signal.severity === 'warn' ? 'text-warning' : 'text-muted'}>{signal.detail}</p>)}
     </>}
   </section>
 }

@@ -15,7 +15,7 @@ const secondaryOnNavy =
 
 function Wordmark({ className, tone = 'navy' }: { className?: string; tone?: 'navy' | 'light' }) {
   return (
-    <span className={cn('inline-flex items-center gap-2 text-[1.05rem] font-semibold tracking-tight', className)}>
+    <span className={cn('inline-flex items-center gap-2 text-base font-semibold tracking-tight', className)}>
       <LogoMark tone={tone} className="size-6" />
       OpsDesk
     </span>
@@ -143,7 +143,7 @@ function Hero() {
           <h1 id="hero-title" className="text-4xl/[1.1] font-semibold tracking-tight text-balance sm:text-5xl/[1.08]">
             Travel operations, resolved&nbsp;— not just ticketed.
           </h1>
-          <p className="mt-5 max-w-2xl text-lg/8 text-on-navy-muted">
+          <p className="mt-5 max-w-2xl text-xl/8 text-on-navy-muted">
             OpsDesk is a booking-centred operations desk for TBO. Agencies raise booking problems, operations teams triage
             them against deadlines, hotels reply in their own portal, and an AI assistant investigates and proposes fixes
             that only go ahead once people consent and approve.

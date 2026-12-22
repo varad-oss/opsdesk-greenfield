@@ -21,12 +21,27 @@ export function Table({ className, stack, ...props }: ComponentProps<'table'> & 
 
 export function TableHead({ className, ...props }: ComponentProps<'th'>) {
   return (
-    <th scope="col" className={cn('border-b border-line px-3 py-2 text-xs font-medium text-muted', className)} {...props} />
+    <th
+      scope="col"
+      className={cn(
+        'sticky top-0 z-[1] h-9 border-b border-line bg-sunken px-3 text-xs font-medium whitespace-nowrap text-muted first:rounded-tl-lg last:rounded-tr-lg',
+        className,
+      )}
+      {...props}
+    />
   )
 }
 
 export function TableRow({ className, ...props }: ComponentProps<'tr'>) {
-  return <tr className={cn('border-b border-line last:border-0 [tbody_&]:hover:bg-sunken', className)} {...props} />
+  return (
+    <tr
+      className={cn(
+        'border-b border-line transition-colors duration-150 last:border-0 [tbody_&]:hover:bg-sunken/70 [tbody_&]:has-[a:focus-visible]:bg-accent-soft/50',
+        className,
+      )}
+      {...props}
+    />
+  )
 }
 
 type CellProps = ComponentProps<'td'> & {
@@ -41,10 +56,11 @@ export function TableCell({ className, label, lead, ...props }: CellProps) {
     <td
       data-label={label}
       className={cn(
-        'px-3 py-2.5 align-top',
+        'h-12 px-3 py-2.5 align-middle',
         label &&
           'max-md:before:block max-md:before:text-xs max-md:before:text-muted max-md:before:content-[attr(data-label)]',
         lead && 'max-md:order-first max-md:basis-full',
+        'max-md:h-auto',
         className,
       )}
       {...props}

@@ -186,7 +186,7 @@ export function AssistantPage() {
           >
             <ArrowLeft aria-hidden className="size-4" /> Conversations
           </Link>
-          <h1 className="text-lg font-semibold">Session {sessionId}</h1>
+          <h1 className="text-xl font-semibold">Session {sessionId}</h1>
         </div>
 
         <div className="flex flex-wrap items-center gap-2" role="status" aria-live="polite">
@@ -268,7 +268,7 @@ export function AssistantPage() {
                       )}
                     >
                       <p>{msg.content}</p>
-                      <p className={cn('mt-1 text-[11px]', isUser ? 'text-white/80' : 'text-muted')}>
+                      <p className={cn('mt-1 text-xs', isUser ? 'text-white/80' : 'text-muted')}>
                         {new Date(msg.created_at).toLocaleTimeString('en-IN', {
                           hour: '2-digit',
                           minute: '2-digit',

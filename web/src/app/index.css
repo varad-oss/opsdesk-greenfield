@@ -1,44 +1,95 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/inter';
+@import '@fontsource-variable/jetbrains-mono';
 
 /* Design tokens. Feature code uses these names, never raw palette colours. */
 @theme {
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
 
-  --color-canvas: oklch(0.975 0.004 200);
+  /* One type scale (px at the 16px root). Nothing in the app renders below 12px.
+     xs caption · meta table meta · sm UI body · base reading · xl section · 2xl page · 3xl–5xl marketing */
+  --text-*: initial;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-meta: 0.8125rem;
+  --text-meta--line-height: 1.125rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 2rem;
+  --text-3xl: 2rem;
+  --text-3xl--line-height: 2.5rem;
+  --text-4xl: 2.5rem;
+  --text-4xl--line-height: 3rem;
+  --text-5xl: 3.5rem;
+  --text-5xl--line-height: 3.875rem;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+
+  --shadow-raised: 0 1px 2px oklch(0.263 0.045 251 / 0.06), 0 1px 1px oklch(0.263 0.045 251 / 0.04);
+  --shadow-overlay: 0 8px 24px oklch(0.263 0.045 251 / 0.12), 0 2px 6px oklch(0.263 0.045 251 / 0.08);
+
+  /* Surfaces and text */
+  --color-canvas: oklch(0.972 0.003 229);
   --color-surface: oklch(1 0 0);
-  --color-sunken: oklch(0.955 0.006 200);
-  --color-line: oklch(0.895 0.008 200);
-  --color-ink: oklch(0.24 0.025 210);
-  --color-muted: oklch(0.48 0.02 210);
+  --color-sunken: oklch(0.953 0.004 236);
+  --color-line: oklch(0.916 0.008 242);
+  --color-line-strong: oklch(0.668 0.024 250);
+  --color-ink: oklch(0.238 0.027 247);
+  --color-muted: oklch(0.49 0.025 246);
 
-  --color-accent: oklch(0.43 0.075 197);
-  --color-accent-strong: oklch(0.36 0.065 197);
-  --color-accent-soft: oklch(0.945 0.025 197);
+  /* Action. Never used to show a state. */
+  --color-accent: oklch(0.439 0.07 196);
+  --color-accent-strong: oklch(0.376 0.06 197);
+  --color-accent-soft: oklch(0.95 0.012 197);
 
-  --color-ok: oklch(0.45 0.1 155);
-  --color-ok-soft: oklch(0.95 0.035 155);
-  --color-warn: oklch(0.47 0.1 65);
-  --color-warn-soft: oklch(0.955 0.05 85);
-  --color-danger: oklch(0.49 0.17 27);
-  --color-danger-soft: oklch(0.955 0.025 27);
+  /* States: text and icons, tint, border, solid fill (white text on solid). */
+  --color-danger: oklch(0.5 0.182 30);
+  --color-danger-soft: oklch(0.972 0.012 24);
+  --color-danger-line: oklch(0.89 0.056 22);
+  --color-warning: oklch(0.462 0.134 41);
+  --color-warning-soft: oklch(0.985 0.02 92);
+  --color-warning-line: oklch(0.911 0.111 90);
+  --color-warning-solid: oklch(0.539 0.156 43);
+  --color-success: oklch(0.499 0.117 157);
+  --color-success-soft: oklch(0.979 0.022 160);
+  --color-success-line: oklch(0.896 0.089 158);
+  --color-info: oklch(0.509 0.195 261);
+  --color-info-soft: oklch(0.974 0.013 241);
+  --color-info-line: oklch(0.878 0.065 242);
+  --color-neutral: oklch(0.442 0.035 258);
+  --color-neutral-soft: oklch(0.966 0.005 258);
+  --color-neutral-line: oklch(0.872 0.012 260);
+  /* Internal notes only */
+  --color-note: oklch(0.98 0.025 89);
+  --color-note-line: oklch(0.892 0.102 90);
 
   /* Structure: the app sidebar and the public site's dark bands. */
-  --color-navy: oklch(0.255 0.04 245);
-  --color-navy-strong: oklch(0.205 0.035 245);
-  --color-navy-raised: oklch(0.315 0.042 245);
-  --color-navy-line: oklch(0.37 0.035 245);
-  --color-on-navy: oklch(0.965 0.008 245);
-  --color-on-navy-muted: oklch(0.78 0.022 245);
-  --color-accent-on-navy: oklch(0.8 0.09 190);
+  --color-navy: oklch(0.263 0.045 251);
+  --color-navy-strong: oklch(0.221 0.036 250);
+  --color-navy-raised: oklch(0.313 0.049 249);
+  --color-navy-line: oklch(0.37 0.05 248);
+  --color-on-navy: oklch(0.959 0.007 248);
+  --color-on-navy-muted: oklch(0.77 0.024 248);
+  --color-accent-on-navy: oklch(0.812 0.082 192);
 }
 
 @layer base {
   html {
     background: var(--color-canvas);
     color: var(--color-ink);
-    font-size: 15px;
     -webkit-font-smoothing: antialiased;
+  }
+  body {
+    font-variant-numeric: tabular-nums;
   }
   :focus-visible {
     outline: 2px solid var(--color-accent);

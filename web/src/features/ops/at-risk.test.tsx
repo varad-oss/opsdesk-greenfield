@@ -12,10 +12,10 @@ test('At risk shows late and nearly late tickets with their owner, and nothing e
   await user.click(await screen.findByRole('link', { name: 'At risk' }))
   expect(await screen.findByRole('heading', { level: 1, name: 'At risk' })).toBeInTheDocument()
   const late = (await screen.findByRole('link', { name: /overbooked for tonight/ })).closest('tr')!
-  expect(within(late).getByText(/Breached/)).toBeInTheDocument()
+  expect(within(late).getByText(/Past due/)).toBeInTheDocument()
   expect(await within(late).findByText('Anita')).toBeInTheDocument()
   for (const row of within(screen.getByRole('table')).getAllByRole('row').slice(1)) {
-    expect(row).toHaveTextContent(/At risk|Breached/)
+    expect(row).toHaveTextContent(/At risk|Past due/)
   }
 })
 

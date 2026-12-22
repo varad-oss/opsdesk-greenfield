@@ -171,7 +171,7 @@ export function SupplierThread() {
   return <div className="mx-auto max-w-3xl space-y-4">
     <Link className="inline-flex items-center gap-2 text-sm text-accent-strong" to="/supplier/inbox"><ArrowLeft size={16} />Inbox</Link>
     {isPending ? <Skeleton className="h-40" /> : error || !thread ? <p role="alert">{error?.message ?? 'Conversation unavailable.'}</p> :
-      <Card><CardHeader><h1 className="text-lg font-semibold">{thread.subject}</h1><Status thread={thread} /></CardHeader>
+      <Card><CardHeader><h1 className="text-xl font-semibold">{thread.subject}</h1><Status thread={thread} /></CardHeader>
         <CardContent><Conversation key={thread.id} thread={thread} supplier /></CardContent></Card>}
   </div>
 }

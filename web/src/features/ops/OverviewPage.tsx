@@ -46,7 +46,7 @@ function Deadlines() {
           <Tile label="Past due" tone={data.breached > 0 ? 'text-danger' : undefined} to="/ops/at-risk">
             {data.breached}
           </Tile>
-          <Tile label="At risk" tone={data.at_risk > 0 ? 'text-warn' : undefined} to="/ops/at-risk">
+          <Tile label="At risk" tone={data.at_risk > 0 ? 'text-warning' : undefined} to="/ops/at-risk">
             {data.at_risk}
           </Tile>
           <Tile label="On time">{data.ok}</Tile>

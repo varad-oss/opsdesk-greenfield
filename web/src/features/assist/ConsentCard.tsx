@@ -61,10 +61,10 @@ export function ConsentCard({ consent, operation, singlePending = false, onUpdat
           : isExpired
             ? 'border-danger/60 bg-surface'
             : consent.state === 'approved'
-              ? 'border-ok/60 bg-surface'
+              ? 'border-success/60 bg-surface'
               : consent.state === 'declined'
                 ? 'border-line bg-surface'
-                : 'border-warn bg-surface',
+                : 'border-warning bg-surface',
       )}
     >
       <CardHeader className="pb-2">
@@ -74,10 +74,10 @@ export function ConsentCard({ consent, operation, singlePending = false, onUpdat
             className={cn(
               'size-4',
               consent.state === 'approved'
-                ? 'text-ok'
+                ? 'text-success'
                 : isExpired || consent.state === 'declined'
                   ? 'text-danger'
-                  : 'text-warn',
+                  : 'text-warning',
             )}
           />
           <CardTitle className={cn(isSuperseded && 'line-through text-muted')}>
@@ -101,7 +101,7 @@ export function ConsentCard({ consent, operation, singlePending = false, onUpdat
         {isSuperseded && (
           <div
             role="alert"
-            className="flex items-center gap-2 rounded-md border border-warn bg-warn-soft px-3 py-2 text-xs font-medium text-warn"
+            className="flex items-center gap-2 rounded-md border border-warning bg-warning-soft px-3 py-2 text-xs font-medium text-warning"
           >
             <AlertTriangle aria-hidden className="size-4 shrink-0" />
             <span>Replaced by a new quote. The quote changed — please review again.</span>
@@ -121,7 +121,7 @@ export function ConsentCard({ consent, operation, singlePending = false, onUpdat
         {consent.state === 'approved' && (
           <div
             role="status"
-            className="flex items-center gap-2 rounded-md bg-ok-soft px-3 py-1.5 text-xs font-medium text-ok"
+            className="flex items-center gap-2 rounded-md bg-success-soft px-3 py-1.5 text-xs font-medium text-success"
           >
             <CheckCircle2 aria-hidden className="size-4 shrink-0" />
             <span>Consent approved for quote {shortHash}.</span>
@@ -178,7 +178,7 @@ export function ConsentCard({ consent, operation, singlePending = false, onUpdat
             <>
               <div>
                 <dt className="text-muted">Refund initiated on approval</dt>
-                <dd className="font-semibold text-ok">
+                <dd className="font-semibold text-success">
                   <MoneyText value={quote.breakdown.refund} />
                 </dd>
               </div>
@@ -258,7 +258,7 @@ export function ConsentCard({ consent, operation, singlePending = false, onUpdat
               </Button>
             </div>
             {singlePending && (
-              <p className="text-[11px] text-muted">
+              <p className="text-xs text-muted">
                 You can also reply &ldquo;yes&rdquo; in chat to approve this quote, or &ldquo;no&rdquo; to decline.
               </p>
             )}

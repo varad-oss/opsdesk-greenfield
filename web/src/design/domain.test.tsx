@@ -17,7 +17,7 @@ test('the SLA chip says how long is left or overdue', () => {
   const { rerender } = render(<SlaChip state="at_risk" minutesRemaining={95} />)
   expect(screen.getByText('At risk, 1h 35m left')).toBeInTheDocument()
   rerender(<SlaChip state="breached" minutesRemaining={-20} />)
-  expect(screen.getByText('Breached by 20m')).toBeInTheDocument()
+  expect(screen.getByText('Past due 20m')).toBeInTheDocument()
 })
 
 test('a source link is only rendered for web addresses', () => {

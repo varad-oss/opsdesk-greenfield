@@ -85,7 +85,7 @@ const AVATAR_TINTS = ['bg-info-soft text-info', 'bg-success-soft text-success', 
 /** Initials on a tint picked from the name, so the same person always looks the same. */
 export function Avatar({ name, size = 'md', className }: { name: string; size?: 'sm' | 'md'; className?: string }) {
   const words = name.trim().split(/\s+/)
-  const initials = (words.length > 1 ? words[0][0] + words[words.length - 1][0] : name.slice(0, 2)).toUpperCase()
+  const initials = (words.length > 1 ? words[0][0] + words[words.length - 1][0] : name.slice(0, 1)).toUpperCase()
   const tint = AVATAR_TINTS[[...name].reduce((sum, c) => sum + c.charCodeAt(0), 0) % AVATAR_TINTS.length]
   return (
     <span

@@ -19,7 +19,7 @@ test('triage shows unassigned tickets, and marks the ones the assistant raised',
   open('/ops/triage')
   const fromAssistant = await row(/delayed Phuket refund/)
   expect(within(fromAssistant).getByText('Assistant')).toBeInTheDocument()
-  expect(await within(fromAssistant).findByText('Monsoon Trails')).toBeInTheDocument()
+  expect(await within(fromAssistant).findByText(/Monsoon Trails/)).toBeInTheDocument()
   expect(await within(fromAssistant).findByText('Refund status')).toBeInTheDocument()
 
   const urgent = await row(/Airspace closure/)
@@ -97,10 +97,14 @@ test('the ticket page shows who, what and by when, with the deadline in hotel ti
 })
 
 test('the ticket page has every slot, and leaves out the booking when there is none', async () => {
-  open('/ops/tickets/tkt_11015')
+  const user = open('/ops/tickets/tkt_11015')
   expect(await screen.findByText('2 linked tickets')).toBeInTheDocument()
-  for (const slot of ['Booking', 'Side conversations', 'Operations', 'Documents', 'Copilot']) {
+  for (const slot of ['Booking', 'Documents', 'Copilot']) {
     expect(screen.getByRole('heading', { name: slot })).toBeInTheDocument()
+  }
+  for (const tab of ['Side conversations', 'Operations']) {
+    await user.click(screen.getByRole('tab', { name: tab }))
+    expect(await screen.findByRole('heading', { name: tab })).toBeInTheDocument()
   }
   expect(await screen.findByText('No agent brief for this ticket')).toBeInTheDocument()
 })

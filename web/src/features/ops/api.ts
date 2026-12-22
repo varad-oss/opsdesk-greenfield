@@ -422,3 +422,15 @@ export const useExportTickets = () =>
       return link.download
     },
   })
+
+/** How many charges wait for a manager. Only approvers can read the list, so others get nothing. */
+export const usePendingApprovals = (enabled: boolean) =>
+  useQuery({
+    queryKey: ['ops', 'approvals-waiting'],
+    enabled,
+    queryFn: async () => {
+      const page = (await api.GET('/api/v1/transactions/approvals', { params: { query: { limit: 50 } } })).data!
+      return { count: page.items.length, more: Boolean(page.next_cursor) }
+    },
+    ...live,
+  })

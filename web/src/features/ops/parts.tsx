@@ -1,22 +1,20 @@
 import type { ReactNode } from 'react'
-import { Badge, Button, type Tone } from '@/design'
+import { CircleAlert } from 'lucide-react'
+import { Badge, Button, Empty } from '@/design'
 import type { Ticket } from './api'
 import { formatHotelTime, hasPassed } from './format'
 
-const PRIORITY: Record<Ticket['priority'], Tone> = { p1: 'danger', p2: 'warn', p3: 'neutral', p4: 'neutral' }
+/** The design-system badge: P1 is loud, P3 and P4 stay plain. */
+export { PriorityBadge } from '@/design'
 
-export const PriorityBadge = ({ priority }: { priority: Ticket['priority'] }) => (
-  <Badge tone={PRIORITY[priority]}>{priority.toUpperCase()}</Badge>
-)
-
-const SOURCE: Record<Ticket['created_via'], string> = { assistant: 'Assistant', portal: 'Portal', ops: 'Ops', system: 'System' }
+const SOURCE: Record<Ticket['created_via'], string> = { assistant: 'Assistant', portal: 'Portal', ops: 'Operations', system: 'System' }
 
 /** Tickets the assistant raised stand out: they come with its findings. */
 export const RaisedVia = ({ via }: { via: Ticket['created_via'] }) =>
-  via === 'assistant' ? <Badge tone="accent">{SOURCE[via]}</Badge> : <span>{SOURCE[via]}</span>
+  via === 'assistant' ? <Badge tone="info">{SOURCE[via]}</Badge> : <span>{SOURCE[via]}</span>
 
 export function FreeCancellation({ ticket }: { ticket: Ticket }) {
-  if (!ticket.lcd_at) return <span className="text-muted">None recorded</span>
+  if (!ticket.lcd_at) return <Empty label="No free-cancellation deadline recorded" />
   const ended = hasPassed(ticket.lcd_at)
   const at = formatHotelTime(ticket.lcd_at, ticket.hotel_timezone)
   return <span className={ended ? 'text-muted' : undefined}>{ended ? `Ended ${at}` : `Until ${at}`}</span>
@@ -24,8 +22,9 @@ export function FreeCancellation({ ticket }: { ticket: Ticket }) {
 
 export function LoadError({ error, retry }: { error: Error; retry: () => void }) {
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-surface p-4">
-      <p role="alert" className="text-sm text-danger">
+    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-danger-line bg-danger-soft px-4 py-3">
+      <CircleAlert aria-hidden className="size-4 text-danger" />
+      <p role="alert" className="flex-1 text-sm text-ink">
         {error.message}
       </p>
       <Button variant="secondary" size="sm" onClick={retry}>

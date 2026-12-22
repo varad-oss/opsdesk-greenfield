@@ -7,6 +7,8 @@ type Props = {
   title: string
   description?: string
   noteLabel: string
+  /** The opening button's look: primary when this is the screen's main action. */
+  variant?: 'primary' | 'secondary'
   save: {
     mutate: (note: string | undefined, options: { onSuccess: () => void }) => void
     isPending: boolean
@@ -15,7 +17,7 @@ type Props = {
 }
 
 /** Asks for confirmation, and for an optional note that is kept in the history. */
-export function NoteDialog({ label, title, description, noteLabel, save }: Props) {
+export function NoteDialog({ label, title, description, noteLabel, variant = 'secondary', save }: Props) {
   const [open, setOpen] = useState(false)
   const [note, setNote] = useState('')
   const id = useId()
@@ -23,7 +25,7 @@ export function NoteDialog({ label, title, description, noteLabel, save }: Props
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="secondary" size="sm">
+        <Button variant={variant} size="sm">
           {label}
         </Button>
       </DialogTrigger>

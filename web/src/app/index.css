@@ -88,9 +88,6 @@
     color: var(--color-ink);
     -webkit-font-smoothing: antialiased;
   }
-  body {
-    font-variant-numeric: tabular-nums;
-  }
   :focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;

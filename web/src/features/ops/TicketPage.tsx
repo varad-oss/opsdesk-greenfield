@@ -1,15 +1,17 @@
 import { Link, useParams } from 'react-router'
 import { ApiError } from '@/api/client'
+import { Link2 } from 'lucide-react'
 import {
   Badge,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
+  DescriptionList,
+  Empty,
   EmptyState,
+  EntityRef,
+  PageContainer,
+  Panel,
   Skeleton,
   SlaChip,
-  StatusPill,
+  StatusBadge,
   Tabs,
   TabsContent,
   TabsList,
@@ -26,7 +28,7 @@ import { formatHotelTime, formatTime, REGION } from './format'
 import { History } from './History'
 import { formatMatch } from './IntentPicker'
 import { LinkedTickets } from './LinkedTickets'
-import { Fact, FreeCancellation, LoadError, PriorityBadge, RaisedVia } from './parts'
+import { FreeCancellation, LoadError, PriorityBadge, RaisedVia } from './parts'
 import { GivenRating } from './Rating'
 import { TicketActions } from './TicketActions'
 
@@ -37,11 +39,18 @@ export function TicketPage() {
 
   if (ticket.error instanceof ApiError && ticket.error.problem.status === 404) {
     return (
-      <EmptyState title="Ticket not found">
-        <Link to="/ops/triage" className="text-accent underline">
-          Go to Triage
-        </Link>
-      </EmptyState>
+      <Panel>
+        <EmptyState
+          title="Ticket not found"
+          action={
+            <Link to="/ops/triage" className="text-sm text-accent hover:underline">
+              Go to Triage
+            </Link>
+          }
+        >
+          It may have been merged into another ticket, or the link is wrong.
+        </EmptyState>
+      </Panel>
     )
   }
   if (ticket.data) return <Workspace key={ticketId} ticket={ticket.data} />
@@ -56,30 +65,34 @@ function Workspace({ ticket }: { ticket: Ticket }) {
   const note = useDraft(ticket.id, 'internal')
 
   return (
-    <div className="space-y-5">
+    <PageContainer className="space-y-6">
       <Header ticket={ticket} />
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="space-y-5">
-          <Tabs defaultValue="conversation">
-            <TabsList aria-label="Ticket">
-              <TabsTrigger value="conversation">Conversation</TabsTrigger>
-              <TabsTrigger value="history">History</TabsTrigger>
-              <TabsTrigger value="trace">Agent trace</TabsTrigger>
-            </TabsList>
-            <TabsContent value="conversation" className="pt-4">
-              <Conversation ticket={ticket} requester={names.user(ticket.requester_id)} reply={reply} note={note} />
-            </TabsContent>
-            <TabsContent value="history" className="pt-4">
-              <History ticketId={ticket.id} userName={names.user} />
-            </TabsContent>
-            <TabsContent value="trace" className="pt-4">
-              <AgentTracePanel ticketId={ticket.id} />
-            </TabsContent>
-          </Tabs>
-          <OperationsPanel ticketId={ticket.id} bookingRef={ticket.booking_ref ?? undefined} />
-          <SideConversationsPanel ticketId={ticket.id} />
-        </div>
-        <div className="space-y-4">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <Tabs defaultValue="conversation" className="min-w-0">
+          <TabsList aria-label="Ticket">
+            <TabsTrigger value="conversation">Conversation</TabsTrigger>
+            <TabsTrigger value="operations">Operations</TabsTrigger>
+            <TabsTrigger value="side">Side conversations</TabsTrigger>
+            <TabsTrigger value="history">History</TabsTrigger>
+            <TabsTrigger value="trace">Agent trace</TabsTrigger>
+          </TabsList>
+          <TabsContent value="conversation" className="pt-5">
+            <Conversation ticket={ticket} requester={names.user(ticket.requester_id)} reply={reply} note={note} />
+          </TabsContent>
+          <TabsContent value="operations" className="pt-5">
+            <OperationsPanel ticketId={ticket.id} bookingRef={ticket.booking_ref ?? undefined} />
+          </TabsContent>
+          <TabsContent value="side" className="pt-5">
+            <SideConversationsPanel ticketId={ticket.id} />
+          </TabsContent>
+          <TabsContent value="history" className="pt-5">
+            <History ticketId={ticket.id} userName={names.user} />
+          </TabsContent>
+          <TabsContent value="trace" className="pt-5">
+            <AgentTracePanel ticketId={ticket.id} />
+          </TabsContent>
+        </Tabs>
+        <aside aria-label="About this ticket" className="space-y-4">
           {ticket.status === 'escalated' && ticket.escalation && (
             <EscalationNotice ticket={ticket} escalation={ticket.escalation} />
           )}
@@ -90,32 +103,33 @@ function Workspace({ ticket }: { ticket: Ticket }) {
           <AgentBriefPanel ticketId={ticket.id} />
           <CopilotActions ticketId={ticket.id} />
           <DocumentList ticketId={ticket.id} />
-        </div>
+        </aside>
       </div>
-    </div>
+    </PageContainer>
   )
 }
 
 function Header({ ticket }: { ticket: Ticket }) {
   const routing = useRoutingReason(ticket.id)
   return (
-    <header className="flex flex-wrap items-start justify-between gap-4">
-      <div className="min-w-0 space-y-2">
-        <h1 className="text-xl font-semibold break-words">{ticket.title}</h1>
+    <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+      <div className="min-w-0 max-w-3xl space-y-2">
+        <EntityRef>{ticket.ticket_number}</EntityRef>
+        <h1 className="text-xl font-[650] tracking-tight break-words sm:text-2xl">{ticket.title}</h1>
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="text-muted tabular-nums">{ticket.ticket_number}</span>
-          <StatusPill status={ticket.status} />
-          <PriorityBadge priority={ticket.priority} />
           <SlaChip state={ticket.sla.state} minutesRemaining={ticket.sla.minutes_remaining} />
+          <StatusBadge status={ticket.status} />
+          <PriorityBadge priority={ticket.priority} />
           {ticket.linked_count > 0 && (
             <Badge>
+              <Link2 aria-hidden />
               {ticket.linked_count} linked {ticket.linked_count === 1 ? 'ticket' : 'tickets'}
             </Badge>
           )}
         </div>
         {routing.data && (
-          <p className="text-sm text-muted">
-            Routed to: <span className="text-ink">{routing.data}</span>
+          <p className="text-meta text-muted">
+            Routed to <span className="text-ink">{routing.data}</span>
           </p>
         )}
       </div>
@@ -132,50 +146,57 @@ const DUE_REASON: Record<Ticket['sla']['due_reason'], string> = {
 
 function Details({ ticket, names }: { ticket: Ticket; names: ReturnType<typeof useNames> }) {
   const { sla } = ticket
-  return (
-    <Card aria-labelledby="ticket-details">
-      <CardHeader>
-        <CardTitle id="ticket-details">Details</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2">
-          <Fact label="Assigned to">
-            {ticket.assignee_id ? names.user(ticket.assignee_id) : <span className="text-muted">Nobody yet</span>}
-          </Fact>
-          <Fact label="Agency">{names.agency(ticket.agency_id)}</Fact>
-          <Fact label="Requester">{names.user(ticket.requester_id)}</Fact>
-          <Fact label="Request">
-            {ticket.intent_code ? names.intent(ticket.intent_code) : 'Not set'}
-            {ticket.intent_source === 'suggested' && (
-              <span className="block text-xs text-muted">
-                Suggested{ticket.intent_confidence != null && `, ${formatMatch(ticket.intent_confidence)}`}
-              </span>
-            )}
-            {ticket.intent_source === 'agent' && <span className="block text-xs text-muted">Set by the assistant</span>}
-            <span className="block">
-              <ChangeIntent ticket={ticket} />
+  const items = [
+    {
+      label: 'Assigned to',
+      value: ticket.assignee_id ? names.user(ticket.assignee_id) : <span className="text-muted">Nobody yet</span>,
+    },
+    { label: 'Agency', value: names.agency(ticket.agency_id) },
+    { label: 'Requester', value: names.user(ticket.requester_id) },
+    {
+      label: 'Request',
+      value: (
+        <>
+          {ticket.intent_code ? names.intent(ticket.intent_code) : <Empty label="Request type not set" />}
+          {ticket.intent_source === 'suggested' && (
+            <span className="block text-xs text-muted">
+              Suggested{ticket.intent_confidence != null && `, ${formatMatch(ticket.intent_confidence)}`}
             </span>
-          </Fact>
-          {ticket.region && <Fact label="Region">{REGION[ticket.region]}</Fact>}
-          {ticket.booking_ref && <Fact label="Booking">{ticket.booking_ref}</Fact>}
-          {ticket.check_in_at && (
-            <Fact label="Check-in">{formatHotelTime(ticket.check_in_at, ticket.hotel_timezone)}</Fact>
           )}
-          <Fact label="Free cancellation">
-            <FreeCancellation ticket={ticket} />
-          </Fact>
-          {sla.first_response_due_at && <Fact label="First reply due">{formatTime(sla.first_response_due_at)}</Fact>}
-          {sla.resolution_due_at && (
-            <Fact label="Resolution due">
-              {formatTime(sla.resolution_due_at)}
-              <span className="block text-xs text-muted">{DUE_REASON[sla.due_reason]}</span>
-            </Fact>
-          )}
-          <Fact label="Raised">
-            <RaisedVia via={ticket.created_via} /> {formatTime(ticket.created_at)}
-          </Fact>
-        </dl>
-      </CardContent>
-    </Card>
+          {ticket.intent_source === 'agent' && <span className="block text-xs text-muted">Set by the assistant</span>}
+          <span className="block">
+            <ChangeIntent ticket={ticket} />
+          </span>
+        </>
+      ),
+    },
+    ...(ticket.region ? [{ label: 'Region', value: REGION[ticket.region] }] : []),
+    ...(ticket.booking_ref ? [{ label: 'Booking', value: <EntityRef>{ticket.booking_ref}</EntityRef> }] : []),
+    ...(ticket.check_in_at
+      ? [{ label: 'Check-in', value: formatHotelTime(ticket.check_in_at, ticket.hotel_timezone) }]
+      : []),
+    { label: 'Free cancellation', value: <FreeCancellation ticket={ticket} /> },
+    ...(sla.first_response_due_at ? [{ label: 'First reply due', value: formatTime(sla.first_response_due_at) }] : []),
+    ...(sla.resolution_due_at
+      ? [{ label: 'Resolution due', value: formatTime(sla.resolution_due_at), hint: DUE_REASON[sla.due_reason] }]
+      : []),
+    {
+      label: 'Raised',
+      value: (
+        <>
+          <RaisedVia via={ticket.created_via} /> <span className="tabular-nums">{formatTime(ticket.created_at)}</span>
+        </>
+      ),
+    },
+  ]
+  return (
+    <section aria-labelledby="ticket-details">
+      <Panel className="px-4 py-4">
+        <h2 id="ticket-details" className="mb-3 text-sm font-semibold">
+          Details
+        </h2>
+        <DescriptionList items={items} />
+      </Panel>
+    </section>
   )
 }

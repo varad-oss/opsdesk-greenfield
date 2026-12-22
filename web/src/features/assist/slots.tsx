@@ -50,7 +50,7 @@ export function AgentBriefPanel({ ticketId }: { ticketId: string }) {
 
   if (isError) {
     if (error instanceof ApiError && error.problem.status === 404) {
-      return <EmptyState title="No agent brief for this ticket" />
+      return <Card className="px-4 py-3"><EmptyState size="compact" icon={Sparkles} title="No agent brief for this ticket">The assistant writes one when it hands a case to operations.</EmptyState></Card>
     }
     return (
       <Card>
@@ -63,7 +63,7 @@ export function AgentBriefPanel({ ticketId }: { ticketId: string }) {
     )
   }
 
-  if (!data) return <EmptyState title="No agent brief for this ticket" />
+  if (!data) return <Card className="px-4 py-3"><EmptyState size="compact" icon={Sparkles} title="No agent brief for this ticket">The assistant writes one when it hands a case to operations.</EmptyState></Card>
 
   return (
     <Card>
@@ -209,7 +209,7 @@ export function AgentTracePanel({ ticketId, runId }: { ticketId?: string; runId?
   })
 
   if (!runId && !ticketId) {
-    return <EmptyState title="No agent run linked yet" />
+    return <EmptyState icon={Sparkles} title="No agent run linked yet">The assistant has not worked on this ticket.</EmptyState>
   }
 
   if (runsQuery.isLoading || detailQuery.isLoading) {
@@ -239,7 +239,7 @@ export function AgentTracePanel({ ticketId, runId }: { ticketId?: string; runId?
   }
 
   if (!effectiveRunId) {
-    return <EmptyState title="No agent run linked yet" />
+    return <EmptyState icon={Sparkles} title="No agent run linked yet">The assistant has not worked on this ticket.</EmptyState>
   }
 
   if (detailQuery.isError || !detailQuery.data) {

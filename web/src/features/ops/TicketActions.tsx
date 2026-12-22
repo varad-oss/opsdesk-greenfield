@@ -37,11 +37,12 @@ export function TicketActions({ ticket }: { ticket: Ticket }) {
   const escalated = ticket.status === 'escalated'
   const busy = assign.isPending || status.isPending
   const error = status.error ?? assign.error
+  const takeIt = Boolean(me && !ticket.assignee_id && !finished && !escalated)
 
   return (
     <div className="space-y-2">
       <div role="group" aria-label="Ticket actions" className="flex flex-wrap gap-2">
-        {me && !ticket.assignee_id && !finished && !escalated && (
+        {takeIt && me && (
           <Button size="sm" disabled={busy} onClick={() => assign.mutate(me)}>
             Assign to me
           </Button>
@@ -51,7 +52,7 @@ export function TicketActions({ ticket }: { ticket: Ticket }) {
         {escalated && ticket.escalation && <EscalationActions ticket={ticket} escalation={ticket.escalation} />}
         {ACTIONS[ticket.status].map((action) =>
           action.confirm ? (
-            <ConfirmStatus key={action.to} ticket={ticket} action={action} />
+            <ConfirmStatus key={action.to} ticket={ticket} action={action} primary={!takeIt && action.to !== 'closed'} />
           ) : (
             <Button
               key={action.to}
@@ -74,7 +75,8 @@ export function TicketActions({ ticket }: { ticket: Ticket }) {
   )
 }
 
-function ConfirmStatus({ ticket, action }: { ticket: Ticket; action: Action }) {
+/** One button per screen is primary: "Assign to me" while nobody has the ticket, then "Resolve". */
+function ConfirmStatus({ ticket, action, primary }: { ticket: Ticket; action: Action; primary: boolean }) {
   const { mutate, isPending, error } = useSetStatus(ticket.id)
   return (
     <NoteDialog
@@ -82,6 +84,7 @@ function ConfirmStatus({ ticket, action }: { ticket: Ticket; action: Action }) {
       title={`${action.label.split(' ')[0]} ${ticket.ticket_number}`}
       description={action.confirm}
       noteLabel="Reason (optional)"
+      variant={primary ? 'primary' : 'secondary'}
       save={{ mutate: (reason, options) => mutate({ to: action.to, reason }, options), isPending, error }}
     />
   )

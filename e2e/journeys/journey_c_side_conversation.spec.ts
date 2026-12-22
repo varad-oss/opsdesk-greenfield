@@ -22,6 +22,7 @@ test('a hotel conversation keeps its recipients when the ticket changes hands', 
 
   const anita = await signIn(browser, 'Anita')
   await anita.goto(ticketPath)
+  await anita.getByRole('tab', { name: 'Side conversations' }).click()
   await anita.getByRole('button', { name: 'New conversation' }).click()
   await anita.getByLabel('Subject').fill(thread)
   await anita.getByRole('combobox', { name: 'Supplier', exact: true }).selectOption('sup_lotus_bay')
@@ -39,6 +40,7 @@ test('a hotel conversation keeps its recipients when the ticket changes hands', 
 
   const mei = await signIn(browser, 'Mei')
   await mei.goto(ticketPath)
+  await mei.getByRole('tab', { name: 'Side conversations' }).click()
   await mei.getByRole('button', { name: thread }).click()
   await expect(mei.getByText(/^Recipients · /)).toHaveText(before)
   await expect(mei.getByText(question)).toBeVisible()

@@ -23,8 +23,8 @@ make dev
 ```
 
 Open http://localhost:5173 and choose a demo user. The API documentation is at http://localhost:8000/api/v1/docs.
-No model key is needed. The first suggestion downloads a small open text model from Hugging Face; set
-`OPSDESK_EMBEDDINGS=hash` to work offline with simpler matching.
+No model key is needed. The first seed (`make dev`) downloads a small open text model from Hugging Face; set
+`OPSDESK_EMBEDDINGS=hash` in `.env` beforehand to work offline with simpler matching.
 
 `make help` lists every command, and `make demo-reset` reloads the demo data. People who work on the project run
 `scripts/setup-machine.sh <workstream>` instead of the first two lines. It also needs `gh` and `jq`.
@@ -91,6 +91,7 @@ flowchart LR
 | `backend/opsdesk/<module>/` | One package per module, each with a README naming its owner |
 | `backend/opsdesk/core/` | Shared types: errors, money, time, tenancy, events, agent tools |
 | `web/src/features/` | `ops`, `assist` and `travel` screens |
+| `evals/` | 45 assistant test scenarios and 85 replay recordings. CI runs `python -m opsdesk.agent.evals --mode scripted` |
 | `contracts/` | Generated API, event and tool snapshots, and notes on contract changes |
 | `planning/opsdesk/` | Product plan and the [engineering contract](planning/opsdesk/parallel-development/01_SHARED_ENGINEERING_CONTRACTS.md) |
 
@@ -124,9 +125,11 @@ Run `make archive` to add 60,000 archived tickets and try it.
 | Bookings, payments, refunds | A simulated provider with a few demo bookings. It supports hotel cancellations and one kind of date change |
 | Flight status and travel advisories | Demo data |
 | Suppliers | They answer in the portal. Email recipients are recorded, but no email is sent |
-| AI model | Scripted answers written for the demo. `OPSDESK_MODEL_PROVIDER` selects a real model with your own key; full runs against one are still to be done |
+| AI model | Scripted answers written for the demo. To use a real model, set `OPSDESK_MODEL_PROVIDER` (`anthropic` or `openai_compat`), your key and the model ids in `OPSDESK_MODEL_FAST`, `OPSDESK_MODEL_SMART` and `OPSDESK_MODEL_VISION`. Full runs against one are still to be done |
+| Replay recordings | `evals/replay/` is made from the scripted answers, not recorded from a real model |
+| Web research | Off by default. It needs `OPSDESK_WEB_RESEARCH_ENABLED=true` and your own Brave Search key in `OPSDESK_BRAVE_SEARCH_API_KEY` |
 | Product links in Insights | A reference only. Nothing is created in Jira |
-| Scanned documents | Read only where Tesseract is installed, as in the container image. PDFs with selectable text always work |
+| Scanned documents | Read only where Tesseract is installed, as in the container image. Unlocked PDFs up to 10 MiB and 12 pages can be read directly when they contain usable text. Scans require Tesseract |
 
 ## Licences
 

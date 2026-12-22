@@ -1,0 +1,186 @@
+# 03 Second-pass design system
+
+This document evolves the first-pass system ([../03_DESIGN_SYSTEM.md](../03_DESIGN_SYSTEM.md)) rather than replacing it. Navy for structure, teal for action and Inter Variable all stay. The changes are to scale, hierarchy, surfaces and the way state is signalled.
+
+## Principles
+
+1. **Time is the headline.** In an ops desk the first question is always "what is late, and what is about to be". Time left gets the strongest typographic treatment on every screen that lists work. This is the one bold idea; see *Deadline board* below.
+2. **One container per region.** Group with spacing, hairlines and tints, not nested borders. A bordered box inside a bordered box is a defect.
+3. **Status is exceptional.** Show a coloured state only when it changes what someone does. "Open" on every row is noise. Past due on one row is signal.
+4. **People-readable, always.** No raw IDs, enums or timestamps on screen. Every code has a label, every reference is the human one, and every empty value is a muted em dash.
+5. **One primary action per area.** The rest are quieter. Destructive actions look destructive.
+6. **Same frame, every page.** Same container widths, header structure, control heights and type steps.
+
+## Colour
+
+Tokens stay in `web/src/app/index.css` under `@theme`. Components never use raw hex or oklch values; a grep check enforces it. Values are given here in hex for review and are written as oklch in the CSS.
+
+### Structure and surfaces
+
+| Token | Hex | Use |
+|---|---|---|
+| `canvas` | `#F4F6F7` | App background |
+| `surface` | `#FFFFFF` | The one container per region |
+| `sunken` | `#EDF0F2` | Wells: code, inline summaries, table header, hover |
+| `line` | `#DFE4E8` | Hairlines and dividers |
+| `line-strong` | `#8A96A3` | Input borders and control outlines (3.0:1 on white) |
+| `ink` | `#14202B` | Text |
+| `muted` | `#55626E` | Secondary text |
+| `navy` | `#13263A` | Sidebar, dark marketing bands |
+| `navy-strong` | `#0D1C2B` | Hero, footer |
+| `on-navy` / `on-navy-muted` | `#EEF2F6` / `#A9B6C3` | Text on navy |
+
+### Action
+
+| Token | Hex | Use |
+|---|---|---|
+| `accent` | `#0F5E5F` | Primary buttons, links, focus ring, selected nav. **Never used for status.** |
+| `accent-strong` | `#0B4B4C` | Hover and pressed |
+| `accent-soft` | `#E6F1F1` | Selected rows and selected options |
+| `accent-on-navy` | `#7FD3CF` | Active nav marker and logo on navy |
+
+### Semantic states
+
+Each state has `fg` (text and icons), `bg` (tint), `border` and `solid` (filled marker, with white text).
+
+| State | fg | bg | border | solid | Use |
+|---|---|---|---|---|---|
+| `danger` | `#B42318` | `#FEF3F2` | `#FECDCA` | `#B42318` | Past due, P1, failed, destructive |
+| `warning` | `#93370D` | `#FFFAEB` | `#FEDF89` | `#B54708` | At risk, P2, needs consent, waiting |
+| `success` | `#067647` | `#ECFDF3` | `#ABEFC6` | `#067647` | Resolved, confirmed, verified |
+| `info` | `#175CD3` | `#EFF8FF` | `#B2DDFF` | `#175CD3` | New, in progress, handed off |
+| `neutral` | `#475467` | `#F2F4F7` | `#D0D5DD` | `#667085` | Pending, paused, closed, P3 |
+| `note` | ink | `#FFF8E6` | `#F5D98B` | — | Internal notes only |
+
+The "Open" status moves from teal to `info`, so action and status no longer share a hue.
+
+### Contrast (computed, WCAG 2.x)
+
+| Pair | Ratio | Needs |
+|---|---|---|
+| ink / canvas | 15.24 | 4.5 |
+| muted / canvas, surface, sunken | 5.77 / 6.25 / 5.46 | 4.5 |
+| white / accent | 7.54 | 4.5 |
+| accent-strong / accent-soft | 8.57 | 4.5 |
+| danger fg / bg; white / danger solid | 6.05 / 6.57 | 4.5 |
+| warning fg / bg; white / warning solid | 7.21 / 5.43 | 4.5 |
+| success fg / bg; white / success solid | 5.40 / 5.69 | 4.5 |
+| info fg / bg | 5.57 | 4.5 |
+| neutral fg / bg | 6.98 | 4.5 |
+| on-navy / navy; on-navy-muted / navy | 13.67 / 7.44 | 4.5 |
+| line-strong / surface (control outline) | 3.01 | 3.0 |
+| disabled text `#6B7682` / sunken | 4.04 | exempt, kept above 3 |
+
+## Type
+
+The root goes back to **16 px**. One explicit scale, defined as tokens so the rest of Tailwind's sizes are not used by accident:
+
+| Token | Size / line height | Weight | Use |
+|---|---|---|---|
+| `caption` | 12 / 16 | 500 | Table column headers, tiny meta. Sentence case. The floor: nothing renders smaller. |
+| `meta` | 13 / 18 | 400–500 | Secondary line in rows: reference, agency, time |
+| `body` | 14 / 20 | 400 | **App default.** Controls, table cells, rails |
+| `reading` | 16 / 24 | 400 | Chat messages, ticket conversation, descriptions, marketing body |
+| `title-sm` | 16 / 24 | 600 | Region titles inside a page (Details, Needs attention) |
+| `title` | 20 / 28 | 600 | Section titles, dialog titles |
+| `page` | 24 / 32 | 650 | Page H1, the same on every app page |
+| `display-sm` / `display` / `display-lg` | 32 / 40 / 56 | 650–700, −0.02 em | Marketing only |
+
+- **Weights:** 400, 500, 600 and 650. Inter Variable supports the 650 step, which gives H1s more weight than section titles without going to bold.
+- **Numbers:** `tabular-nums` on every count, time, countdown, amount and reference.
+- **Mono:** JetBrains Mono, through `@fontsource-variable/jetbrains-mono` (about 30 KB woff2, a free open-source font). It is used **only** inside `EntityRef` for booking and ticket references. It is never used for labels or headings.
+- **Money:** amounts are right-aligned in tables. Paise and cents can be set at 0.85 em, as Mercury does, but only in the large summary figures, not in table cells.
+
+## Space, size and shape
+
+- **Spacing** is a 4 px scale: 4, 8, 12, 16, 20, 24, 32, 40, 48, 64. Regions inside a page are 32 apart and items inside a region 12–16 apart. No one-off margins.
+- **Control heights:** small 32, default 36, large 44 for marketing and sign-in CTAs. Touch targets on phones are at least 40 (hit area).
+- **Radii:** 6 for inputs, buttons and chips; 10 for containers; 14 for dialogs and marketing media; `full` for avatars and the status dot.
+- **Icons** are lucide at 16 px in controls and rows and 20 px in region titles and empty states. No icon without a job.
+- **Elevation:** none on in-page containers. `shadow-overlay` (0 8 24 / 12 % navy) for menus, popovers, dialogs and the floating marketing panels. `shadow-raised` (0 1 2 / 6 %) only for the consent card and the sticky composer.
+- **Motion:** 150 ms ease-out for hover and focus, 200 ms for disclosure and panel collapse. `prefers-reduced-motion` is already respected globally. No entrance animations in the app.
+
+## Layout
+
+### App shell
+
+- Sidebar: 240 px navy, collapsible to 64 px. Items are 14 px in 36 px rows, with group labels at 12 px `on-navy-muted` in sentence case. Counts on Triage and At risk.
+- Top bar: 56 px. Breadcrumb at 14 px, presence as a dot plus a menu, notifications, then the user.
+- Content padding: 24 px from `md` up, 16 px on phones.
+
+### PageContainer
+
+| Size | Max width | Pages |
+|---|---|---|
+| `full` | none (fluid, 24 px gutters) | Queues, Browse, Insights, Approvals, Disruptions, ticket workspace, assistant session |
+| `wide` | 1200 px | Overview, booking detail, agency tickets, supplier inbox |
+| `narrow` | 760 px | Exports, sign-in form, agency new ticket, supplier thread, assistant list |
+
+Containers are left-aligned to the content edge, not centred in the canvas. Centring is what made the page jump sideways between screens.
+
+### PageHeader
+
+Optional back link, then H1 (`page` step) with inline meta chips, then a one-sentence description in `body` muted. Actions sit on the right: one primary, with the rest secondary or in an overflow menu. Bottom margin 24.
+
+### Marketing grid
+
+12 columns, 1200 px max, 24 px gutters. Hero copy spans columns 1–5 and the product composition 6–12. Section padding is 96 px on desktop and 64 px on phones.
+
+## Data formatting
+
+| Thing | Rule | Component |
+|---|---|---|
+| Enums: status, request type, stage, policy key, operation state | Always shown through a label map. An unknown key falls back to sentence-case words (`refund_status` becomes "Refund status") and logs a dev warning. | `labelFor(kind, key)` in `@/design/labels` |
+| Ticket, booking, refund and quote references | The human reference only (`OD-11040`, `TBOH-418230`, "Quote e02983f7"), mono, with copy on click. ULIDs never render. | `EntityRef` |
+| Session titles | The first about 60 characters of the first agency message. Fallback: "Request from 22 Dec, 2:17 am". | M1's list, via `EntityRef kind="session"` |
+| Empty values | A muted em dash with an `aria-label` and tooltip ("Not recorded") | `Empty` |
+| Times | Relative within 24 h ("12 min ago", "in 3 h"), absolute in a tooltip. Absolute beyond 24 h ("21 Dec, 14:02"). | existing `formatTime` |
+| SLA countdown | `2h 14m left`, `Past due 25h 46m`, in tabular figures and a fixed-width cell, live each minute | `SlaChip` / `Countdown` |
+| Money | Always through `MoneyText`, never formatted in a feature | existing |
+
+## Components
+
+What changes in `web/src/design/`. The rule: add a component only when at least two screens need it. Variants stay small (no prop soup).
+
+| Component | Change |
+|---|---|
+| `Button` | Sizes 32/36/44. Variants primary, secondary, ghost, danger and link. Disabled is neutral (`sunken` bg, `muted` text, no opacity trick) and accepts `disabledReason`, shown in a tooltip. |
+| `Badge` | Becomes the neutral base for `StatusBadge`, `PriorityBadge` and `SlaChip`. Removed from places where it decorates (per-row "Open"). |
+| `StatusBadge` | Icon plus label in the state colours. The ticket, operation, booking and session states are all mapped. |
+| `PriorityBadge` | P1: `danger.solid` with an alert icon. P2: `warning` outline. P3: neutral text, no fill. |
+| `SlaChip` / `Countdown` | Breached: solid danger with a clock icon. At risk: warning tint. On track: plain muted text, not a chip. |
+| `EntityRef` | New. Mono reference with a copy button. Kinds: ticket, booking, refund, quote, session. |
+| `Empty` | New. A muted em dash with an accessible label. |
+| `EmptyState` | Rebuilt with `icon`, `title`, `description`, `action` and two sizes: `compact`, a one-line row for rails, and `regular`. No dashed borders. |
+| `PageContainer` | New: full, wide and narrow. |
+| `PageHeader` | Adds `back` and `meta`. The type steps move to the new scale. |
+| `Section` | New. A titled region without a border (title-sm, optional action link, then content). Replaces most `Card` use inside pages. |
+| `Panel` | The renamed `Card`: the one bordered container per region, with dividers between its sections. |
+| `DescriptionList` | New. A GOV.UK-style summary list: label 13 px muted, value 14 px, optional inline action. |
+| `Select` | New, on Radix Select: styled trigger, check marks and keyboard support. Replaces native selects in M2 screens. Offered to M1 and M3. |
+| `Menu` | New, on Radix DropdownMenu, for `⋯` overflow actions and the presence menu. |
+| `FileDrop` | New. A drop zone with type and size hints, a selected-file row and progress. |
+| `Avatar` | New. Initials on a tint derived from the name. Used for owners, message authors and demo users. |
+| `Stepper` | New. Done / current / upcoming / failed, horizontal or vertical, collapsible summary. Built for M1's agent stages. |
+| `Disclosure` | New. A titled expandable region with a count, for evidence lists, technical details and the bulk plan. |
+| `Tabs` | Gains a count badge per tab. Unchanged otherwise. |
+| `Table` | 48 px rows, sticky header on a `sunken` tint, 12 px header text, whole-row link support, hover tint, focus ring on the row. |
+
+## Signature: the deadline board
+
+Departure boards are how travel already shows time pressure, and it's the one place OpsDesk gets visual personality.
+
+- **Where:** the Overview strip, the first column of every queue, the ticket header, the at-risk rows on the homepage composition.
+- **How:** the countdown sits in a fixed-width, right-aligned cell in tabular figures. A past-due row gets a 3 px solid danger bar at its left edge and a solid danger chip. At risk gets a warning tint, and on track is plain muted text. On the overview, the strip is one proportional bar of the unfinished tickets by state, with labelled segments that link to their queues.
+- **Not:** no flip animation, LED fonts or yellow-on-black pastiche. The reference is the information design of a departure board, not its look.
+
+## Anti-patterns to remove (checked in review)
+
+- A bordered container nested inside another bordered container.
+- Status badges on every row when the state is the normal one.
+- Dashed boxes for empty states.
+- Raw `<select>` or `<input type="file">` in M2 screens.
+- `text-[11px]`, `text-xs` for anything but captions, or any font size outside the scale.
+- `opacity-50` as the disabled style.
+- Raw hex or oklch values in a component.
+- Centred `max-w-*` page columns instead of `PageContainer`.

@@ -65,7 +65,7 @@ function TicketTable({ tickets, label, owner }: { tickets: Ticket[]; label: stri
   const names = useNames()
   return (
     <Card>
-      <Table aria-label={label}>
+      <Table aria-label={label} stack>
         <thead>
           <tr>
             {(owner ? [...COLUMNS, 'Assigned to'] : COLUMNS).map((column) => (
@@ -78,10 +78,10 @@ function TicketTable({ tickets, label, owner }: { tickets: Ticket[]; label: stri
         <tbody>
           {tickets.map((ticket) => (
             <TableRow key={ticket.id}>
-              <TableCell>
+              <TableCell label="Time left">
                 <SlaChip state={ticket.sla.state} minutesRemaining={ticket.sla.minutes_remaining} />
               </TableCell>
-              <TableCell className="min-w-64">
+              <TableCell lead className="min-w-64">
                 <Link to={`/ops/tickets/${ticket.id}`} className="font-medium hover:text-accent hover:underline">
                   {ticket.title}
                 </Link>
@@ -90,22 +90,22 @@ function TicketTable({ tickets, label, owner }: { tickets: Ticket[]; label: stri
                   {ticket.booking_ref && <span className="ml-3">{ticket.booking_ref}</span>}
                 </p>
               </TableCell>
-              <TableCell>
+              <TableCell label="Priority">
                 <PriorityBadge priority={ticket.priority} />
               </TableCell>
-              <TableCell>
+              <TableCell label="Status">
                 <StatusPill status={ticket.status} />
               </TableCell>
-              <TableCell>{ticket.intent_code ? names.intent(ticket.intent_code) : 'Not set'}</TableCell>
-              <TableCell>{names.agency(ticket.agency_id)}</TableCell>
-              <TableCell>
+              <TableCell label="Request">{ticket.intent_code ? names.intent(ticket.intent_code) : 'Not set'}</TableCell>
+              <TableCell label="Agency">{names.agency(ticket.agency_id)}</TableCell>
+              <TableCell label="Free cancellation">
                 <FreeCancellation ticket={ticket} />
               </TableCell>
-              <TableCell className="whitespace-nowrap">
+              <TableCell label="Raised" className="whitespace-nowrap">
                 <RaisedVia via={ticket.created_via} />
                 <p className="text-xs text-muted tabular-nums">{formatTime(ticket.created_at)}</p>
               </TableCell>
-              {owner && <TableCell>{ticket.assignee_id ? names.user(ticket.assignee_id) : 'Nobody yet'}</TableCell>}
+              {owner && <TableCell label="Assigned to">{ticket.assignee_id ? names.user(ticket.assignee_id) : 'Nobody yet'}</TableCell>}
             </TableRow>
           ))}
         </tbody>

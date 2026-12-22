@@ -29,7 +29,7 @@ export function AgencyTicketsPage() {
       )}
       {tickets && tickets.length > 0 && (
         <Card>
-          <Table aria-label="Tickets">
+          <Table aria-label="Tickets" stack>
             <thead>
               <tr>
                 {COLUMNS.map((column) => (
@@ -42,20 +42,20 @@ export function AgencyTicketsPage() {
             <tbody>
               {tickets.map((ticket) => (
                 <TableRow key={ticket.id}>
-                  <TableCell className="min-w-56">
+                  <TableCell lead className="min-w-56">
                     <Link to={`/agency/tickets/${ticket.id}`} className="font-medium hover:text-accent hover:underline">
                       {ticket.title}
                     </Link>
                     <p className="text-xs text-muted tabular-nums">{ticket.ticket_number}</p>
                   </TableCell>
-                  <TableCell>
+                  <TableCell label="Status">
                     <StatusPill status={ticket.status} />
                   </TableCell>
-                  <TableCell>{ticket.intent_code ? label(ticket.intent_code) : 'Not set'}</TableCell>
-                  <TableCell className="whitespace-nowrap tabular-nums">
+                  <TableCell label="Type of request">{ticket.intent_code ? label(ticket.intent_code) : 'Not set'}</TableCell>
+                  <TableCell label="Booking" className="whitespace-nowrap tabular-nums">
                     {ticket.booking_ref ?? <span className="text-muted">None</span>}
                   </TableCell>
-                  <TableCell className="whitespace-nowrap tabular-nums">{formatTime(ticket.updated_at)}</TableCell>
+                  <TableCell label="Last update" className="whitespace-nowrap tabular-nums">{formatTime(ticket.updated_at)}</TableCell>
                 </TableRow>
               ))}
             </tbody>

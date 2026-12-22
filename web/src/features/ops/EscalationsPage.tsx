@@ -23,7 +23,7 @@ export function EscalationsPage() {
       )}
       {queue.data && queue.data.length > 0 && (
         <Card>
-          <Table aria-label="Escalations">
+          <Table aria-label="Escalations" stack>
             <thead>
               <tr>
                 {COLUMNS.map((column) => (
@@ -36,25 +36,25 @@ export function EscalationsPage() {
             <tbody>
               {queue.data.map(({ ticket, ...escalation }) => (
                 <TableRow key={escalation.id}>
-                  <TableCell>
+                  <TableCell label="Time left">
                     <SlaChip state={ticket.sla.state} minutesRemaining={ticket.sla.minutes_remaining} />
                   </TableCell>
-                  <TableCell className="min-w-56">
+                  <TableCell lead className="min-w-56">
                     <Link to={`/ops/tickets/${ticket.id}`} className="font-medium hover:text-accent hover:underline">
                       {ticket.title}
                     </Link>
                     <p className="text-xs text-muted tabular-nums">{ticket.ticket_number}</p>
                   </TableCell>
-                  <TableCell>
+                  <TableCell label="Priority">
                     <PriorityBadge priority={ticket.priority} />
                   </TableCell>
-                  <TableCell className="min-w-56 break-words">{escalation.reason}</TableCell>
-                  <TableCell>{names.agency(ticket.agency_id)}</TableCell>
-                  <TableCell className="whitespace-nowrap">
+                  <TableCell label="Reason" className="min-w-56 break-words max-md:basis-full">{escalation.reason}</TableCell>
+                  <TableCell label="Agency">{names.agency(ticket.agency_id)}</TableCell>
+                  <TableCell label="Escalated" className="whitespace-nowrap">
                     <p>From {escalation.from_user_id === 'system' ? 'the assistant' : names.user(escalation.from_user_id)}</p>
                     <p className="text-xs text-muted tabular-nums">{formatTime(escalation.created_at)}</p>
                   </TableCell>
-                  <TableCell className="space-y-1 whitespace-nowrap">
+                  <TableCell label="State" className="space-y-1 whitespace-nowrap">
                     <p>{escalationState(escalation, names.user)}</p>
                     {escalation.state === 'open' && (
                       <AcceptEscalation ticketId={ticket.id} escalationId={escalation.id} />

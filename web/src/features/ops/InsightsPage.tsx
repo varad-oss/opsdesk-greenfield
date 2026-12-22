@@ -123,7 +123,7 @@ function ThemeDetail({ theme, canLink }: { theme: Theme; canLink: boolean }) {
       {found.isError && <LoadError error={found.error} retry={() => void found.refetch()} />}
       {found.isPending && <Skeleton className="m-4 h-32" />}
       {items && (
-        <Table aria-label="Tickets in this theme">
+        <Table aria-label="Tickets in this theme" stack>
           <thead>
             <tr>
               {['Ticket', 'Agency', 'Status', 'Raised'].map((column) => (
@@ -134,17 +134,17 @@ function ThemeDetail({ theme, canLink }: { theme: Theme; canLink: boolean }) {
           <tbody>
             {items.map((ticket) => (
               <TableRow key={ticket.id}>
-                <TableCell className="min-w-56">
+                <TableCell lead className="min-w-56">
                   <Link to={`/ops/tickets/${ticket.id}`} className="font-medium hover:text-accent hover:underline">
                     {ticket.title}
                   </Link>
                   <p className="text-xs text-muted tabular-nums">{ticket.ticket_number}</p>
                 </TableCell>
-                <TableCell>{names.agency(ticket.agency_id)}</TableCell>
-                <TableCell>
+                <TableCell label="Agency">{names.agency(ticket.agency_id)}</TableCell>
+                <TableCell label="Status">
                   <StatusPill status={ticket.status} />
                 </TableCell>
-                <TableCell className="whitespace-nowrap tabular-nums">{formatTime(ticket.created_at)}</TableCell>
+                <TableCell label="Raised" className="whitespace-nowrap tabular-nums">{formatTime(ticket.created_at)}</TableCell>
               </TableRow>
             ))}
           </tbody>

@@ -25,7 +25,7 @@ import { Dialog } from 'radix-ui'
 import { type ReactNode, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router'
 import type { Role } from '@/api/common'
-import { Button, cn, EmptyState } from '@/design'
+import { Button, cn, EmptyState, LogoMark } from '@/design'
 import { useAuth } from './auth'
 import { Notifications } from './Notifications'
 import { PresenceSelect } from './PresenceSelect'
@@ -165,12 +165,7 @@ function Brand({ section, collapsed }: { section: Section; collapsed: boolean })
       to={`/${section}`}
       className={cn('flex h-14 shrink-0 items-center gap-2.5 rounded-md px-3 text-on-navy', collapsed && 'justify-center px-0', onNavy)}
     >
-      <span
-        aria-hidden
-        className="grid size-7 shrink-0 place-items-center rounded-md bg-accent-on-navy text-sm font-bold text-navy-strong"
-      >
-        O
-      </span>
+      <LogoMark />
       <span className={cn('leading-tight', collapsed && 'sr-only')}>
         <span className="block font-semibold tracking-tight">OpsDesk</span>
         <span className="block text-xs text-on-navy-muted">{TITLES[section]}</span>

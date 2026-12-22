@@ -2,7 +2,7 @@ import { Menu, X } from 'lucide-react'
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { DEMO_USERS } from '@/api/fixtures/iam/demo-users'
-import { cn } from '@/design'
+import { cn, LogoMark } from '@/design'
 import { CAPABILITY_GROUPS, HERO_SHOT, PORTALS, SAFEGUARDS, SECTIONS, type Shot, SHOWCASE, STEPS } from './content'
 
 const WRAP = 'mx-auto w-full max-w-6xl px-5 sm:px-8'
@@ -13,12 +13,10 @@ const primaryCta =
 const secondaryOnNavy =
   'inline-flex h-10 items-center justify-center rounded-md border border-navy-line px-4 text-sm font-medium whitespace-nowrap text-on-navy transition-colors hover:bg-navy-raised'
 
-function Wordmark({ className }: { className?: string }) {
+function Wordmark({ className, tone = 'navy' }: { className?: string; tone?: 'navy' | 'light' }) {
   return (
     <span className={cn('inline-flex items-center gap-2 text-[1.05rem] font-semibold tracking-tight', className)}>
-      <span aria-hidden className="grid size-6 place-items-center rounded bg-accent text-xs font-bold text-white">
-        O
-      </span>
+      <LogoMark tone={tone} className="size-6" />
       OpsDesk
     </span>
   )
@@ -343,7 +341,7 @@ function SiteFooter() {
     <footer className="border-t border-line bg-surface">
       <div className={cn(WRAP, 'grid gap-10 py-12 md:grid-cols-[1fr_auto]')}>
         <div className="max-w-md">
-          <Wordmark className="text-ink" />
+          <Wordmark className="text-ink" tone="light" />
           <p className="mt-3 text-sm/6 text-muted">
             A booking-centred operations desk for travel agencies, TBO operations teams and hotels.
           </p>

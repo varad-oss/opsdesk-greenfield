@@ -3,7 +3,7 @@ import { type FormEvent, useId, useState } from 'react'
 import { Link, Navigate, useLocation } from 'react-router'
 import { ApiError } from '@/api/client'
 import { DEMO_PASSWORD, DEMO_USERS } from '@/api/fixtures/iam/demo-users'
-import { Button, cn, Input } from '@/design'
+import { Button, cn, Input, LogoMark } from '@/design'
 import { useAuth } from './auth'
 import { homeSection } from './routes'
 
@@ -73,9 +73,7 @@ export function LoginPage() {
           Back to OpsDesk home
         </Link>
         <div className="mt-8 flex items-center gap-2.5 lg:mt-auto">
-          <span aria-hidden className="grid size-8 place-items-center rounded-md bg-accent-on-navy font-bold text-navy-strong">
-            O
-          </span>
+          <LogoMark className="size-8" />
           <span className="text-lg font-semibold tracking-tight">OpsDesk</span>
         </div>
         <p className="mt-4 max-w-sm text-2xl leading-snug font-semibold tracking-tight text-balance">

@@ -11,8 +11,9 @@ connected.
 
 ## Run it
 
-A staging copy runs at **https://opsdesk-tbo.duckdns.org**, with the demo users below. Each deploy reloads the demo world,
-and the assistant uses its scripted model there. See [infra/staging](infra/staging/README.md).
+A staging copy runs at **https://opsdesk-tbo.duckdns.org**. Its front page explains the product; **Explore the demo** leads
+to the sign-in page and the demo users below. Each deploy reloads the demo world, and the assistant uses its scripted model
+there. See [infra/staging](infra/staging/README.md).
 
 To run it yourself, you need Docker, [uv](https://docs.astral.sh/uv/) and Node 24 or newer.
 
@@ -22,7 +23,7 @@ cp .env.example .env
 make dev
 ```
 
-Open http://localhost:5173 and choose a demo user. The API documentation is at http://localhost:8000/api/v1/docs.
+Open http://localhost:5173, choose **Explore the demo**, then a demo user. The API documentation is at http://localhost:8000/api/v1/docs.
 No model key is needed. The first seed (`make dev`) downloads a small open text model from Hugging Face; set
 `OPSDESK_EMBEDDINGS=hash` in `.env` beforehand to work offline with simpler matching.
 
@@ -31,7 +32,8 @@ No model key is needed. The first seed (`make dev`) downloads a small open text 
 
 ## Demo users
 
-The sign-in page has a button for each. The password is `opsdesk-demo`.
+The sign-in page (`/login`) has a button for each, grouped by where they work. The password is `opsdesk-demo`.
+The frontend design, research and QA notes are in [planning/opsdesk/ui-redesign](planning/opsdesk/ui-redesign).
 
 | User | Role | Sees |
 |---|---|---|

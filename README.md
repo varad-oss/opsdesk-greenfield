@@ -241,7 +241,7 @@ Three workstreams share this repository and each owns its own paths: read [CLAUD
 
 ## Credits
 
-Built for TBO VoyageHack 4.0 by [Varad Rajiv Pandare](https://github.com/varad-oss) (operations platform and integration), with [Sahvendra7](https://github.com/Sahvendra7) (assistant) and [niiveeshhh](https://github.com/niiveeshhh) (travel domain). AI coding assistants, Claude Code and OpenAI Codex, wrote much of the code under the team's direction; commits made with Claude Code carry a `Co-Authored-By` trailer.
+Built for TBO VoyageHack 4.0 by Varad Pandare, Sahvendra, Varsham Gupta, Suyog Gund, Nivesh Sakhare. AI coding assistants, Claude Code and OpenAI Codex, wrote much of the code under the team's direction; commits made with Claude Code carry a `Co-Authored-By` trailer.
 
 Every library allows commercial use; most are MIT, Apache-2.0, BSD or ISC. [docs/THIRD_PARTY_LICENCES.md](docs/THIRD_PARTY_LICENCES.md) lists every package, and `make licences` rewrites it.
 

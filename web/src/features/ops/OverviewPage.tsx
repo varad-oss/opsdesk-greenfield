@@ -1,7 +1,7 @@
 import { useId, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { Card, cn, EmptyState, MoneyText, Skeleton } from '@/design'
-import { useLatestEvaluation, useSlaSummary } from './api'
+import { Card, cn, EmptyState, MoneyText, PageHeader, Skeleton, SlaChip } from '@/design'
+import { useLatestEvaluation, useLiveTickets, useNames, useQueue, useSlaSummary } from './api'
 import { formatTime } from './format'
 import { LoadError } from './parts'
 
@@ -16,8 +16,9 @@ const GRID = 'grid grid-cols-2 gap-3 lg:grid-cols-5'
 export function OverviewPage() {
   return (
     <div className="space-y-8">
-      <h1 className="text-xl font-semibold">Overview</h1>
+      <PageHeader title="Overview" description="Where the desk stands now: deadlines first, then how the assistant is doing." />
       <Deadlines />
+      <NeedsAttention />
       <Assistant />
     </div>
   )
@@ -30,9 +31,12 @@ function Deadlines() {
       <div>
         <h2 className="font-semibold">Deadlines</h2>
         {data && (
-          <p className="text-sm text-muted">
-            {data.open} unfinished {data.open === 1 ? 'ticket' : 'tickets'}
-          </p>
+          <>
+            <p className="text-sm text-muted">
+              {data.open} unfinished {data.open === 1 ? 'ticket' : 'tickets'}
+            </p>
+            <p className="mt-2 font-medium">{situation(data)}</p>
+          </>
         )}
       </div>
       {isError && <LoadError error={error} retry={() => void refetch()} />}
@@ -53,6 +57,68 @@ function Deadlines() {
             {data.unassigned}
           </Tile>
         </div>
+      )}
+    </section>
+  )
+}
+
+type Counts = { breached: number; at_risk: number; unassigned: number }
+
+/** The deadline counts as one sentence a lead can read at a glance. */
+function situation({ breached, at_risk, unassigned }: Counts) {
+  const late =
+    breached + at_risk === 0 ? 'Nothing is past due or at risk.' : `${breached} past due and ${at_risk} at risk.`
+  const waiting =
+    unassigned === 0
+      ? 'Nothing waits in triage.'
+      : `${unassigned} ${unassigned === 1 ? 'ticket waits' : 'tickets wait'} in triage.`
+  return `${late} ${waiting}`
+}
+
+const SHOWN = 5
+
+/** The few tickets closest to their deadline, whoever has them. */
+function NeedsAttention() {
+  const queue = useQueue('at_risk')
+  useLiveTickets()
+  const names = useNames()
+  const tickets = queue.data?.pages.flatMap((page) => page.items)
+  return (
+    <section aria-labelledby="needs-attention" className="space-y-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="needs-attention" className="font-semibold">
+          Needs attention now
+        </h2>
+        <Link to="/ops/at-risk" className="text-sm text-accent hover:underline">
+          See all at-risk tickets
+        </Link>
+      </div>
+      {queue.isError && <LoadError error={queue.error} retry={() => void queue.refetch()} />}
+      {queue.isPending && <Skeleton className="h-32" />}
+      {tickets?.length === 0 && (
+        <EmptyState title="Nothing is close to its deadline">A ticket shows here when its time starts to run out.</EmptyState>
+      )}
+      {tickets && tickets.length > 0 && (
+        <Card>
+          <ul className="divide-y divide-line">
+            {tickets.slice(0, SHOWN).map((ticket) => (
+              <li key={ticket.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
+                <SlaChip state={ticket.sla.state} minutesRemaining={ticket.sla.minutes_remaining} />
+                <div className="min-w-0 flex-1">
+                  <Link to={`/ops/tickets/${ticket.id}`} className="font-medium hover:text-accent hover:underline">
+                    {ticket.title}
+                  </Link>
+                  <p className="text-xs text-muted tabular-nums">
+                    {ticket.ticket_number}
+                    {ticket.booking_ref && <span className="ml-3">{ticket.booking_ref}</span>}
+                    <span className="ml-3">{names.agency(ticket.agency_id)}</span>
+                  </p>
+                </div>
+                <p className="text-sm text-muted">{ticket.assignee_id ? names.user(ticket.assignee_id) : 'Nobody yet'}</p>
+              </li>
+            ))}
+          </ul>
+        </Card>
       )}
     </section>
   )

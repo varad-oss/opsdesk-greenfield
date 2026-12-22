@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { Button, Card, EmptyState, Skeleton, StatusPill, Table, TableCell, TableHead, TableRow } from '@/design'
+import { Button, Card, EmptyState, PageHeader, Skeleton, StatusPill, Table, TableCell, TableHead, TableRow } from '@/design'
 import { useAgencyTickets, useIntents, useLiveTickets } from './api'
 import { formatTime } from './format'
 import { NewTicket } from './NewTicket'
@@ -15,13 +15,11 @@ export function AgencyTicketsPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold">Tickets</h1>
-          <p className="text-sm text-muted">Your agency’s requests to the operations team, latest update first.</p>
-        </div>
-        <NewTicket />
-      </div>
+      <PageHeader
+        title="Tickets"
+        description="Your agency’s requests to the operations team, latest update first."
+        actions={<NewTicket />}
+      />
       {list.isError && <LoadError error={list.error} retry={() => void list.refetch()} />}
       {list.isPending && <Skeleton className="h-64" />}
       {tickets?.length === 0 && !list.isError && (

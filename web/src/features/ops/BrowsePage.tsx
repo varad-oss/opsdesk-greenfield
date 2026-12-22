@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import { useSearchParams } from 'react-router'
 import { useAuth } from '@/app/auth'
-import { Select } from '@/design'
+import { PageHeader, Select } from '@/design'
 import { type Queue, useIntents } from './api'
 import { REGION } from './format'
 import { TicketList } from './QueuePage'
@@ -16,7 +16,7 @@ export function BrowsePage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-semibold">Browse</h1>
+      <PageHeader title="Browse" description="Look through tickets by region or by type of request." />
       <div className="max-w-xs space-y-1">
         <label htmlFor={id} className="text-sm font-medium">
           Show tickets for

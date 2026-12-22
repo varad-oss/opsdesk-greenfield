@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter, RouterProvider } from 'react-router'
@@ -73,4 +73,69 @@ test('API calls send the token, and a rejected token signs the user out', async 
   expect((failure as ApiError).problem.code).toBe('unauthenticated')
   expect(sent).toBe('Bearer mock.usr_priya_mns')
   expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
+})
+
+test('the sidebar groups screens by job and the header says where you are and who you are', async () => {
+  const user = open('/login')
+  await user.click(await screen.findByRole('button', { name: /Vikram/ }))
+  await screen.findByRole('heading', { name: 'Triage page' })
+  const nav = screen.getByRole('navigation', { name: 'Main' })
+  expect(nav).toHaveTextContent('Queues')
+  expect(nav).toHaveTextContent('Reporting')
+  expect(screen.getByRole('link', { name: 'Triage' })).toHaveAttribute('aria-current', 'page')
+  const banner = screen.getByRole('banner')
+  expect(banner).toHaveTextContent('Operations')
+  expect(banner).toHaveTextContent('Triage')
+  expect(banner).toHaveTextContent('Vikram')
+  expect(banner).toHaveTextContent('Ops lead')
+})
+
+test('the sidebar collapses to icons, keeps link names, and remembers the choice', async () => {
+  const user = open('/login')
+  await user.click(await screen.findByRole('button', { name: /Vikram/ }))
+  await screen.findByRole('heading', { name: 'Triage page' })
+  await user.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
+  expect(screen.getByRole('button', { name: 'Expand sidebar' })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Insights' })).toBeInTheDocument()
+  expect(localStorage.getItem('opsdesk.sidebar')).toBe('collapsed')
+  await user.click(screen.getByRole('button', { name: 'Expand sidebar' }))
+  expect(localStorage.getItem('opsdesk.sidebar')).toBe('expanded')
+})
+
+test('on small screens the menu button opens the navigation in a drawer that closes after a choice', async () => {
+  const user = open('/login')
+  await user.click(await screen.findByRole('button', { name: /Vikram/ }))
+  await screen.findByRole('heading', { name: 'Triage page' })
+  const menu = screen.getByRole('button', { name: 'Open menu' })
+  expect(menu).toHaveAttribute('aria-expanded', 'false')
+  await user.click(menu)
+  const drawer = await screen.findByRole('dialog', { name: 'Menu' })
+  await user.click(within(drawer).getByRole('link', { name: 'Insights' }))
+  expect(await screen.findByRole('heading', { name: 'Insights page' })).toBeInTheDocument()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+})
+
+test('sign-in explains empty fields, can show the password, and offers a way home', async () => {
+  const user = open('/login')
+  expect(screen.getByRole('link', { name: /OpsDesk home/ })).toHaveAttribute('href', '/')
+  await user.click(screen.getByRole('button', { name: 'Sign in' }))
+  expect(screen.getByText('Enter your email address.')).toBeInTheDocument()
+  expect(screen.getByText('Enter your password.')).toBeInTheDocument()
+  expect(screen.getByLabelText('Email')).toHaveAttribute('aria-invalid', 'true')
+  const password = screen.getByLabelText('Password')
+  await user.type(password, 'secret')
+  expect(password).toHaveAttribute('type', 'password')
+  await user.click(screen.getByRole('button', { name: 'Show' }))
+  expect(password).toHaveAttribute('type', 'text')
+  expect(screen.getByRole('button', { name: 'Hide' })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('the demo picker groups people by where they work and says the data is synthetic', async () => {
+  open('/login')
+  const demo = screen.getByRole('region', { name: /Demo users/ })
+  expect(within(demo).getAllByRole('button')).toHaveLength(14)
+  for (const group of ['Travel agencies', 'TBO operations', 'Suppliers']) {
+    expect(within(demo).getByRole('heading', { name: group })).toBeInTheDocument()
+  }
+  expect(screen.getByText(/synthetic/i)).toBeInTheDocument()
 })

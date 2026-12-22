@@ -89,3 +89,13 @@ test('Overview is not offered to a desk agent', async () => {
   expect(await screen.findByRole('link', { name: 'At risk' })).toBeInTheDocument()
   expect(screen.queryByRole('link', { name: 'Overview' })).not.toBeInTheDocument()
 })
+
+test('the overview says the situation in one line and lists the most urgent tickets', async () => {
+  server.use(counts())
+  openAs('usr_vikram', '/ops/overview')
+  expect(await screen.findByText('3 past due and 2 at risk. 4 tickets wait in triage.')).toBeInTheDocument()
+  const urgent = await screen.findByRole('region', { name: 'Needs attention now' })
+  const links = await within(urgent).findAllByRole('link')
+  expect(links.some((link) => link.getAttribute('href')?.startsWith('/ops/tickets/'))).toBe(true)
+  expect(within(urgent).getByRole('link', { name: 'See all at-risk tickets' })).toHaveAttribute('href', '/ops/at-risk')
+})

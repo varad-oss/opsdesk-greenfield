@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { Card, EmptyState, Skeleton, SlaChip, Table, TableCell, TableHead, TableRow } from '@/design'
+import { Card, EmptyState, PageHeader, Skeleton, SlaChip, Table, TableCell, TableHead, TableRow } from '@/design'
 import { useEscalations, useLiveTickets, useNames } from './api'
 import { AcceptEscalation, escalationState } from './Escalation'
 import { formatTime } from './format'
@@ -15,10 +15,7 @@ export function EscalationsPage() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-xl font-semibold">Escalations</h1>
-        <p className="text-sm text-muted">Tickets the desks handed over, the most urgent first.</p>
-      </div>
+      <PageHeader title="Escalations" description="Tickets the desks handed over, the most urgent first." />
       {queue.isError && <LoadError error={queue.error} retry={() => void queue.refetch()} />}
       {queue.isPending && <Skeleton className="h-64" />}
       {queue.data?.length === 0 && (

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useAuth } from '@/app/auth'
-import { Button, Card, cn, EmptyState, Skeleton, StatusPill, Table, TableCell, TableHead, TableRow } from '@/design'
+import { Button, Card, cn, EmptyState, PageHeader, Skeleton, StatusPill, Table, TableCell, TableHead, TableRow } from '@/design'
 import { type Theme, useNames, useRecomputeThemes, useThemes, useThemeTickets } from './api'
 import { formatTime } from './format'
 import { LoadError } from './parts'
@@ -19,13 +19,11 @@ export function InsightsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold">Insights</h1>
-          <p className="text-sm text-muted">What tickets were about in the last seven days.</p>
-        </div>
-        {(role === 'ops_lead' || role === 'admin') && <UpdateThemes updatedAt={themes.dataUpdatedAt} />}
-      </div>
+      <PageHeader
+        title="Insights"
+        description="What tickets were about in the last seven days."
+        actions={(role === 'ops_lead' || role === 'admin') && <UpdateThemes updatedAt={themes.dataUpdatedAt} />}
+      />
       {themes.isError && <LoadError error={themes.error} retry={() => void themes.refetch()} />}
       {themes.isPending && <Skeleton className="h-64" />}
       {themes.data?.length === 0 && (

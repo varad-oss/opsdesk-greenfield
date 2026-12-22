@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { Button, Card, EmptyState, Skeleton, SlaChip, StatusPill, Table, TableCell, TableHead, TableRow } from '@/design'
+import { Button, Card, EmptyState, PageHeader, Skeleton, SlaChip, StatusPill, Table, TableCell, TableHead, TableRow } from '@/design'
 import { type Queue, type Ticket, useLiveTickets, useNames, useQueue } from './api'
 import { formatTime } from './format'
 import { FreeCancellation, LoadError, PriorityBadge, RaisedVia } from './parts'
@@ -32,10 +32,7 @@ export function QueuePage({ view }: { view: Screen }) {
   const { title, about, empty, hint } = QUEUES[view]
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-xl font-semibold">{title}</h1>
-        <p className="text-sm text-muted">{about}</p>
-      </div>
+      <PageHeader title={title} description={about} />
       <TicketList view={view} label={title} empty={empty} hint={hint} owner={view === 'at_risk'} />
     </div>
   )

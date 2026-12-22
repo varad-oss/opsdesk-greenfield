@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { useAuth } from '@/app/auth'
-import { Button, Card, Select } from '@/design'
+import { Button, Card, PageHeader, Select } from '@/design'
 import { type ExportFilters, type ExportFormat, useExportTickets, useIntents } from './api'
 import { REGION } from './format'
 
@@ -34,14 +34,14 @@ export function ExportsPage() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-xl font-semibold">Exports</h1>
-        <p className="text-sm text-muted">
-          {ownOnly
+      <PageHeader
+        title="Exports"
+        description={
+          ownOnly
             ? 'The file holds only the tickets assigned to you, archived ones too.'
-            : 'The file holds every ticket that matches, archived ones too. There is no row limit.'}
-        </p>
-      </div>
+            : 'The file holds every ticket that matches, archived ones too. There is no row limit.'
+        }
+      />
       <Card className="max-w-2xl p-4">
         <form
           className="space-y-5"

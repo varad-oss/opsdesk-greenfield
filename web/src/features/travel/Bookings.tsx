@@ -41,7 +41,7 @@ function PolicyDetails({ policy }: { policy: Policy }) {
   const deadline = new Date(policy.lcd_at)
   const local = deadline.toLocaleString('en-GB', { timeZone: policy.timezone, dateStyle: 'medium', timeStyle: 'short' })
   return (
-    <section className="space-y-3 border-t border-line pt-4">
+    <section className="space-y-3 border-t border-line pt-4 @2xl:border-t-0 @2xl:pt-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-semibold">Cancellation policy</h3>
         <SourceChip source={policy.source} />
@@ -88,7 +88,10 @@ export function BookingContextCard({ bookingRef }: { bookingRef: string }) {
       </CardHeader>
       {isPending ? <CardContent><Skeleton className="h-40" /></CardContent> :
         error || !data ? <CardContent role="alert">{error?.message ?? 'Booking unavailable.'}</CardContent> :
-      <CardContent className="space-y-4">
+      <CardContent className="@container">
+       {/* Two columns when the card is wide (under a ticket's tabs): the stay on the left, its terms on the right. */}
+       <div className="grid gap-4 @2xl:grid-cols-2 @2xl:gap-x-8">
+        <div className="min-w-0 space-y-4">
         <p className="font-mono text-xs text-muted">{data.booking_ref}</p>
         <BookingAlert bookingRef={data.booking_ref} />
         {data.items.map(item => (
@@ -111,7 +114,6 @@ export function BookingContextCard({ bookingRef }: { bookingRef: string }) {
         <p className="flex justify-between border-t border-line pt-3">
           Amount paid <MoneyText className="font-semibold" value={data.paid} />
         </p>
-        {data.policy && data.status === 'confirmed' && <PolicyDetails policy={data.policy} />}
         {data.open_operations?.map(operation => (
           <div key={operation.id} className="space-y-1 rounded-md bg-sunken p-3 text-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -122,9 +124,14 @@ export function BookingContextCard({ bookingRef }: { bookingRef: string }) {
             <p className="font-mono text-xs text-muted">{operation.external_ref ?? operation.id}</p>
           </div>
         ))}
+        </div>
+        <div className="min-w-0 space-y-4">
+        {data.policy && data.status === 'confirmed' && <PolicyDetails policy={data.policy} />}
         {data.status === 'confirmed' && data.items.length === 1 && data.items[0]?.hotel &&
           <StayOptions key={`stay-${data.booking_ref}`} bookingRef={data.booking_ref} />}
         <PolicyLookup key={`policy-${data.booking_ref}`} />
+        </div>
+       </div>
       </CardContent>}
     </Card>
   )

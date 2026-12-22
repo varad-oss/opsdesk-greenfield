@@ -2,10 +2,13 @@ import {
   BadgeCheck,
   Bell,
   Bot,
+  Building2,
   ChartColumn,
   Download,
   FileText,
   FlaskConical,
+  Headset,
+  Hotel,
   Link2,
   ListChecks,
   type LucideIcon,
@@ -28,16 +31,19 @@ export const SECTIONS = [
 
 export const PORTALS = [
   {
+    icon: Building2,
     name: 'Agency portal',
     who: 'Travel agencies',
     text: 'Raise a ticket against a booking or describe the problem to the assistant, follow progress, and approve or decline quotes.',
   },
   {
+    icon: Headset,
     name: 'Operations console',
     who: 'TBO operations staff',
     text: 'Triage and queues ordered by deadline, the ticket workspace, escalations, approvals, disruptions, insights and exports.',
   },
   {
+    icon: Hotel,
     name: 'Supplier portal',
     who: 'Hotels',
     text: 'Answer the conversations they are part of. A hotel sees nothing else, and agencies never see those conversations.',

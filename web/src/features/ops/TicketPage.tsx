@@ -68,6 +68,9 @@ function Workspace({ ticket }: { ticket: Ticket }) {
     <PageContainer className="space-y-6">
       <Header ticket={ticket} />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        {/* The booking sits under the tabs, not in the side column, so a short conversation leaves no
+            empty space beside a long column you have to scroll. */}
+        <div className="min-w-0 space-y-6">
         <Tabs defaultValue="conversation" className="min-w-0">
           <TabsList aria-label="Ticket">
             <TabsTrigger value="conversation">Conversation</TabsTrigger>
@@ -92,6 +95,8 @@ function Workspace({ ticket }: { ticket: Ticket }) {
             <AgentTracePanel ticketId={ticket.id} />
           </TabsContent>
         </Tabs>
+        {ticket.booking_ref && <BookingContextCard bookingRef={ticket.booking_ref} />}
+        </div>
         <aside aria-label="About this ticket" className="space-y-4">
           {ticket.status === 'escalated' && ticket.escalation && (
             <EscalationNotice ticket={ticket} escalation={ticket.escalation} />
@@ -99,7 +104,6 @@ function Workspace({ ticket }: { ticket: Ticket }) {
           <Details ticket={ticket} names={names} />
           <GivenRating ticketId={ticket.id} />
           <LinkedTickets ticketId={ticket.id} />
-          {ticket.booking_ref && <BookingContextCard bookingRef={ticket.booking_ref} />}
           <AgentBriefPanel ticketId={ticket.id} />
           <CopilotActions ticketId={ticket.id} />
           <DocumentList ticketId={ticket.id} />

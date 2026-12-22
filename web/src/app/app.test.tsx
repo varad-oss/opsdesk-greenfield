@@ -157,3 +157,20 @@ test('a link can choose the demo role', async () => {
   expect(screen.getByRole('radio', { name: /^Travel agency/ })).toBeChecked()
   expect(screen.getByRole('button', { name: 'Enter demo as Priya' })).toBeInTheDocument()
 })
+
+test('Sign in opens on the account form, ready to type; the demo picker stays one step below', async () => {
+  open('/login?mode=account')
+  const email = await screen.findByLabelText('Email')
+  expect(email).toHaveFocus()
+  const account = screen.getByRole('region', { name: 'Your account' })
+  const demo = screen.getByRole('region', { name: 'Try the demo' })
+  expect(account.compareDocumentPosition(demo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+})
+
+test('Explore the demo opens on the demo picker first', async () => {
+  open('/login')
+  const demo = await screen.findByRole('region', { name: 'Try the demo' })
+  const account = screen.getByRole('region', { name: 'Your account' })
+  expect(demo.compareDocumentPosition(account) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(screen.getByLabelText('Email')).not.toHaveFocus()
+})

@@ -56,7 +56,7 @@ test('the header links to each section on the page and to sign-in', () => {
     expect(document.getElementById(hash.slice(1))).not.toBeNull()
   }
   const header = screen.getByRole('banner')
-  expect(within(header).getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login')
+  expect(within(header).getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login?mode=account')
   expect(within(header).getByRole('link', { name: 'Explore the demo' })).toHaveAttribute('href', '/login')
 })
 

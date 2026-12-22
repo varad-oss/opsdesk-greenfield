@@ -10,7 +10,8 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: [['list'], ['html', { outputFolder: '../web/playwright-report', open: 'never' }]],
-  use: { baseURL: WEB_URL, trace: 'retain-on-failure' },
+  // Reduced motion: the homepage reveals content on scroll, and the screen crawl must see all of it.
+  use: { baseURL: WEB_URL, trace: 'retain-on-failure', contextOptions: { reducedMotion: 'reduce' } },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   // Reuses servers that are already running, as in CI and `make dev`.
   webServer: [

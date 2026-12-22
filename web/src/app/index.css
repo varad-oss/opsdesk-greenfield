@@ -28,6 +28,9 @@
   --text-4xl--line-height: 3rem;
   --text-5xl: 3.5rem;
   --text-5xl--line-height: 3.875rem;
+  /* Display size for the public homepage headline only. */
+  --text-6xl: 4.5rem;
+  --text-6xl--line-height: 4.5rem;
 
   --radius-sm: 4px;
   --radius-md: 6px;
@@ -101,6 +104,88 @@
     ::after {
       animation-duration: 0.01ms !important;
       transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/*
+ * Homepage motion. Nothing is hidden unless the page script has marked its root with
+ * data-reveal-root, and nothing moves for people who ask for reduced motion.
+ */
+@layer components {
+  @media (prefers-reduced-motion: no-preference) {
+    [data-reveal-root] [data-reveal] {
+      opacity: 0;
+      translate: 0 1.75rem;
+      transition:
+        opacity 0.8s cubic-bezier(0.2, 0.7, 0.2, 1),
+        translate 0.8s cubic-bezier(0.2, 0.7, 0.2, 1),
+        scale 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
+      transition-delay: calc(var(--reveal-order, 0) * 90ms);
+    }
+    [data-reveal-root] [data-reveal='frame'] {
+      translate: 0 2.5rem;
+      scale: 0.965;
+    }
+    [data-reveal-root] [data-reveal][data-shown] {
+      opacity: 1;
+      translate: 0 0;
+      scale: 1;
+    }
+    .hero-rise {
+      animation: hero-rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+      animation-delay: calc(var(--reveal-order, 0) * 110ms + 60ms);
+    }
+    .hero-route {
+      stroke-dasharray: 1;
+      stroke-dashoffset: 1;
+      animation: hero-draw 2.6s cubic-bezier(0.45, 0, 0.2, 1) forwards;
+      animation-delay: calc(var(--reveal-order, 0) * 260ms + 300ms);
+    }
+    .hero-pulse {
+      animation: hero-pulse 2.8s ease-out infinite;
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+  }
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      /* The line beside How it works fills in as you read down the steps. */
+      .steps-progress {
+        transform-origin: top;
+        animation: steps-fill linear both;
+        animation-timeline: view();
+        animation-range: entry 30% cover 55%;
+      }
+    }
+  }
+  @keyframes hero-rise {
+    from {
+      opacity: 0;
+      translate: 0 1.25rem;
+    }
+  }
+  @keyframes hero-draw {
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  @keyframes hero-pulse {
+    0% {
+      opacity: 0.7;
+      scale: 1;
+    }
+    100% {
+      opacity: 0;
+      scale: 3.2;
+    }
+  }
+  @keyframes steps-fill {
+    from {
+      scale: 1 0;
+    }
+    to {
+      scale: 1 1;
     }
   }
 }

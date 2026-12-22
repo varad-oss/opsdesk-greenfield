@@ -48,7 +48,7 @@ const SCREENS: Record<string, { who: string; screens: Screen[] }> = {
 }
 
 /** The type scale in px (design system, section 2). Anything else is a one-off size. */
-const SCALE = new Set([12, 13, 14, 16, 20, 24, 32, 40, 56])
+const SCALE = new Set([12, 13, 14, 16, 20, 24, 32, 40, 56, 72])
 
 const LEAKS: [string, RegExp][] = [
   ['an internal ID', /\b(?:tkt|ses|run|opn|cns|apr|agy|usr|sup|bki|quo|thr|doc|evt|esc)_[a-z0-9_]{3,}\b/i],

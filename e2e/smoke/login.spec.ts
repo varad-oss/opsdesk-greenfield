@@ -2,14 +2,16 @@ import { expect, test } from '@playwright/test'
 import { API_URL } from '../ports'
 import { enterDemoAs } from '../support'
 
-test('the API is healthy, and Sign in on the homepage leads to every demo user', async ({ page, request }) => {
+test('the API is healthy, Sign in opens the account form, and every demo user is a click away', async ({ page, request }) => {
   const health = await request.get(`${API_URL}/api/v1/health`)
   expect(await health.json()).toMatchObject({ status: 'ok', db: 'ok' })
 
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Travel operations, resolved')
   await page.getByRole('banner').getByRole('link', { name: 'Sign in' }).click()
-  await expect(page).toHaveURL(/\/login$/)
+  // Sign in opens on the account form, ready to type; the demo picker is still on the same page.
+  await expect(page).toHaveURL(/\/login\?mode=account$/)
+  await expect(page.getByLabel('Email')).toBeFocused()
   const demo = page.getByRole('region', { name: 'Try the demo' })
   let people = 0
   for (const role of ['Travel agency', 'TBO operations', 'Supplier']) {

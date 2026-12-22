@@ -26,7 +26,7 @@ A travel agency's booking goes wrong: a flight is cancelled, a hotel is overbook
 
 **OpsDesk puts the whole fix in one place.** An agency describes the problem in plain words. An assistant investigates the bookings involved and proposes options with real prices. Nothing that costs money happens until the agency approves that exact quote, and the result is read back from the booking afterwards. Operations staff work every ticket against its real deadline, hotels answer from their own portal, and anything the assistant can't finish is handed to a person with a brief.
 
-Built for **TBO VoyageHack 4.0** (the OpsDesk problem statement) by a team of three. Every agency, traveller, hotel, booking and payment here is synthetic.
+Built for **TBO VoyageHack 4.0** (the OpsDesk problem statement) by a team of five. Every agency, traveller, hotel, booking and payment here is synthetic.
 
 <p align="center">
   <img src="docs/readme/queue.jpg" alt="The At risk queue: two tickets past due and three at risk, each with the time left, priority, status, request type, free-cancellation deadline and who has it" width="100%">

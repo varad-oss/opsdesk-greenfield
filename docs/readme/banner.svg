@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" width="1280" height="360" role="img" aria-labelledby="t d">
+  <title id="t">OpsDesk</title>
+  <desc id="d">OpsDesk: travel operations, resolved, not just ticketed. An approval card from the demo asks the agency to approve cancelling booking TBOH-418230 at Azure Creek Hotel, Dubai: charge 18,400 rupees, refund 36,800 rupees.</desc>
+  <defs>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#105E5F" stop-opacity="0.6"/>
+      <stop offset="1" stop-color="#105E5F" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="1280" height="360" rx="28" fill="#13263A"/>
+  <rect x="0.5" y="0.5" width="1279" height="359" rx="27.5" fill="none" stroke="#2A4257"/>
+  <circle cx="980" cy="180" r="320" fill="url(#glow)"/>
+
+  <!-- Mark: a ticket with a tick on it -->
+  <g transform="translate(72 84) scale(1.75)">
+    <rect width="32" height="32" rx="7" fill="#7CCBC6"/>
+    <path fill="#0F1E2E" d="M9 9H23a2 2 0 0 1 2 2V14a2 2 0 0 0 0 4V21a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V18a2 2 0 0 0 0-4V11a2 2 0 0 1 2-2Z"/>
+    <path d="M11.8 16.2l2.9 2.8 5.6-5.8" fill="none" stroke="#7CCBC6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <g font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" fill="#F2F5F8">
+    <text x="146" y="126" font-size="50" font-weight="650" letter-spacing="-1">OpsDesk</text>
+    <text x="72" y="208" font-size="36" font-weight="650" letter-spacing="-0.6">Travel operations, resolved,</text>
+    <text x="72" y="252" font-size="36" font-weight="650" letter-spacing="-0.6" fill="#7CCBC6">not just ticketed.</text>
+    <text x="72" y="300" font-size="17" fill="#B4C0CC">A booking operations desk for TBO, built for VoyageHack 4.0</text>
+  </g>
+
+  <!-- An approval card, with the demo's real seed values -->
+  <g transform="translate(724 52)" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif">
+    <rect width="488" height="256" rx="16" fill="#FFFFFF" stroke="#FDE68A" stroke-width="3"/>
+    <text x="24" y="40" font-size="19" font-weight="700" fill="#14202B">Approve this change: cancel booking</text>
+    <rect x="24" y="54" width="146" height="24" rx="6" fill="#FFFAEB" stroke="#FDE68A"/>
+    <text x="97" y="71" font-size="13" font-weight="600" fill="#B54708" text-anchor="middle">Needs your approval</text>
+    <text x="24" y="104" font-size="14" fill="#4A5867">TBOH-418230, Azure Creek Hotel, Dubai</text>
+
+    <rect x="24" y="118" width="440" height="68" rx="10" fill="#EEF1F4"/>
+    <text x="44" y="142" font-size="13" fill="#5B6B7B">Charge</text>
+    <text x="44" y="170" font-size="22" font-weight="700" fill="#14202B">₹18,400</text>
+    <text x="200" y="142" font-size="13" fill="#5B6B7B">Refund on approval</text>
+    <text x="200" y="170" font-size="22" font-weight="700" fill="#127A4B">₹36,800</text>
+    <text x="370" y="142" font-size="13" fill="#5B6B7B">Fees</text>
+    <text x="370" y="170" font-size="22" font-weight="700" fill="#14202B">₹0</text>
+
+    <rect x="24" y="204" width="120" height="36" rx="8" fill="#105E5F"/>
+    <text x="84" y="227" font-size="15" font-weight="600" fill="#FFFFFF" text-anchor="middle">Approve</text>
+    <rect x="156" y="204" width="110" height="36" rx="8" fill="#FFFFFF" stroke="#CBD3DB"/>
+    <text x="211" y="227" font-size="15" font-weight="600" fill="#14202B" text-anchor="middle">Decline</text>
+  </g>
+</svg>

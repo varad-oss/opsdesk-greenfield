@@ -145,7 +145,9 @@ jobs:
         working-directory: backend
         run: |
           uv sync --frozen
-          uv run pip-audit --skip-editable
+          # CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9): a crash in Pillow's ImageMath divide, with no fixed release yet.
+          # Nothing here calls ImageMath (checked 22 Dec 2026 across opsdesk and its dependencies). Drop this when Pillow ships a fix.
+          uv run pip-audit --skip-editable --ignore-vuln CVE-2026-137940
           uv run bandit -q -r opsdesk -ll
       - uses: actions/setup-node@v4
         with: { node-version: 24 }

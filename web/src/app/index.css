@@ -22,6 +22,15 @@
   --color-warn-soft: oklch(0.955 0.05 85);
   --color-danger: oklch(0.49 0.17 27);
   --color-danger-soft: oklch(0.955 0.025 27);
+
+  /* Structure: the app sidebar and the public site's dark bands. */
+  --color-navy: oklch(0.255 0.04 245);
+  --color-navy-strong: oklch(0.205 0.035 245);
+  --color-navy-raised: oklch(0.315 0.042 245);
+  --color-navy-line: oklch(0.37 0.035 245);
+  --color-on-navy: oklch(0.965 0.008 245);
+  --color-on-navy-muted: oklch(0.78 0.022 245);
+  --color-accent-on-navy: oklch(0.8 0.09 190);
 }
 
 @layer base {

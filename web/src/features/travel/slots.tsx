@@ -4,17 +4,17 @@ import { useState, useSyncExternalStore } from 'react'
 import { api } from '@/api/client'
 import type { components } from '@/api/generated/documents'
 import { getSession, onSessionChange } from '@/api/session'
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, FileDrop, Skeleton } from '@/design'
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, FileDrop, labelFor, Skeleton } from '@/design'
 
 type Analysis = components['schemas']['DocumentAnalysis']
 type Slot = { ticketId?: string; sessionId?: string }
-const label = (value: string) => value.replaceAll('_', ' ')
+const label = (value: string) => labelFor(value)
 const percent = (value: number) => Math.round(value * 100) + '%'
 
 export function DocumentAnalysisView({ analysis }: { analysis: Analysis }) {
   return <section aria-label="Document analysis" className="space-y-3 break-words text-sm">
     <div className="flex flex-wrap items-center gap-2">
-      <h3 className="font-semibold capitalize">{label(analysis.doc_type)}</h3>
+      <h3 className="font-semibold">{label(analysis.doc_type)}</h3>
       <Badge tone="accent">{percent(analysis.doc_type_confidence)}</Badge>
       <span className="text-xs text-muted">{label(analysis.extraction_method)}</span>
     </div>
@@ -128,7 +128,6 @@ function Evidence({ id, scope, booking }: { id: string; scope: string; booking?:
       <FileText className="size-4 shrink-0" aria-hidden />
       <div className="min-w-0">
         <p className="break-all font-medium">{details.data.filename}</p>
-        <p className="select-all break-all font-mono text-xs text-muted">{id}</p>
       </div>
     </div>
     <div className="flex flex-wrap gap-2">

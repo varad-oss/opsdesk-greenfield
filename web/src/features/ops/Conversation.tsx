@@ -1,5 +1,5 @@
 import { type ReactNode, useId } from 'react'
-import { Badge, Button, cn, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, Textarea } from '@/design'
+import { Badge, Button, cn, humanizeText, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, Textarea } from '@/design'
 import { type Ticket, useMessages } from './api'
 import type { Draft } from './drafts'
 import { formatTime } from './format'
@@ -12,7 +12,12 @@ export function Thread({ ticket, requester }: { ticket: Ticket; requester: strin
   return (
     <>
       <ol aria-label="Conversation" className="space-y-3">
-        <Entry author={requester} at={ticket.created_at} body={ticket.description} />
+        <Entry
+          author={requester}
+          at={ticket.created_at}
+          // The assistant and the system write this from status codes; a person's own words stay as typed.
+          body={ticket.created_via === 'assistant' || ticket.created_via === 'system' ? humanizeText(ticket.description) : ticket.description}
+        />
         {messages.data?.map((message) => (
           <Entry
             key={message.id}
@@ -61,7 +66,7 @@ function Entry({ author, at, body, internal }: { author: string; at: string; bod
     <li className={cn('rounded-lg border border-line bg-surface p-4 text-sm', internal && 'bg-warning-soft')}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium">{author}</span>
-        {internal && <Badge tone="warn">Internal note</Badge>}
+        {internal && <Badge tone="warning">Internal note</Badge>}
         <time dateTime={at} className="ml-auto text-xs text-muted tabular-nums">
           {formatTime(at)}
         </time>

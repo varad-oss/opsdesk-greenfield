@@ -32,7 +32,7 @@ function Impact({ alert, canPlan, scope }: {
     <Card>
       <CardHeader>
         <CardTitle>{alert.airports.join(' / ')}</CardTitle>
-        <Badge tone="warn">{labels[alert.kind]}</Badge>
+        <Badge tone="warning">{labels[alert.kind]}</Badge>
       </CardHeader>
       <CardContent className="space-y-3">
         {advisory && <div>

@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test'
-import { signIn } from '../support'
+import { runLabel, signIn } from '../support'
 
 test('an agency raises a ticket and reads the answer, but never the internal note', async ({ browser }) => {
-  const subject = `Invoice for TBOH-415907, ${Date.now()}`
+  const subject = `Invoice for TBOH-415907, ${runLabel()}`
   const priya = await signIn(browser, 'Priya')
   await priya.getByRole('navigation').getByRole('link', { name: 'Tickets', exact: true }).click()
   await priya.getByRole('button', { name: 'New ticket' }).click()

@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test'
-import { signIn } from '../support'
+import { runLabel, signIn } from '../support'
 
 // Journey B (02_PS_TRACEABILITY_MATRIX.md): an urgent case lands with a named owner and a one-line reason.
 test('an urgent Dubai ticket goes to Anita by itself, says why, and can be reassigned', async ({ browser }) => {
-  const subject = `Guest arriving tonight, hotel says no reservation, ${Date.now()}`
+  const subject = `Guest arriving tonight, hotel says no reservation, ${runLabel()}`
   const anita = await signIn(browser, 'Anita')
   await anita.goto('/ops/mine')
   await expect(anita.getByRole('heading', { level: 1, name: 'My queue' })).toBeVisible()

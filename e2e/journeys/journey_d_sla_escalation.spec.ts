@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test'
-import { signIn } from '../support'
+import { runLabel, signIn } from '../support'
 
 // Journey D (02_PS_TRACEABILITY_MATRIX.md): a case near its free cancellation deadline turns at risk, is escalated,
 // and is worked from the escalation manager's queue.
 test('a ticket close to its deadline is escalated, accepted and returned', async ({ browser }) => {
   const title = 'Cancel before the free deadline passes' // OD-11002: the seed puts its deadline three hours ahead
-  const reason = `Supplier is silent, ${Date.now()}`
+  const reason = `Supplier is silent, ${runLabel()}`
   const rahul = await signIn(browser, 'Rahul')
   await rahul.getByRole('link', { name: 'At risk' }).click()
   const atRisk = rahul.getByRole('row').filter({ hasText: title })
@@ -14,7 +14,7 @@ test('a ticket close to its deadline is escalated, accepted and returned', async
   await expect(rahul.getByText('set by the free cancellation deadline')).toBeVisible()
 
   const esha = await signIn(browser, 'Esha')
-  await esha.getByRole('link', { name: 'Escalations' }).click()
+  await esha.getByRole('navigation').getByRole('link', { name: 'Escalations' }).click()
   await expect(esha.getByRole('heading', { level: 1, name: 'Escalations' })).toBeVisible()
 
   await rahul.getByRole('button', { name: 'Escalate' }).click()
@@ -41,7 +41,7 @@ test('a ticket close to its deadline is escalated, accepted and returned', async
 })
 
 test('the escalation manager resolves a ticket, and the agency sees it', async ({ browser }) => {
-  const subject = `Hotel refuses our guest, ${Date.now()}`
+  const subject = `Hotel refuses our guest, ${runLabel()}`
   const layla = await signIn(browser, 'Layla')
   await layla.getByRole('navigation').getByRole('link', { name: 'Tickets', exact: true }).click()
   await layla.getByRole('button', { name: 'New ticket' }).click()

@@ -40,7 +40,7 @@ export function LinkedTickets({ ticketId }: { ticketId: string }) {
                   <span className="tabular-nums">{ticket.ticket_number}</span>
                   <StatusPill status={ticket.status} />
                   {link.reason === 'duplicate' ? (
-                    <Badge tone="warn">{REASON[link.reason]}</Badge>
+                    <Badge tone="warning">{REASON[link.reason]}</Badge>
                   ) : (
                     <span>{REASON[link.reason]}</span>
                   )}

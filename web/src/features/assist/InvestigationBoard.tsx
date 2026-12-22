@@ -113,9 +113,11 @@ function OperationProgressCard({ operation }: { operation: Operation }) {
             Refund: <MoneyText value={operation.quote.breakdown.refund} className="font-medium text-ink" />
           </span>
           {operation.refund_ref && (
-            <Badge tone="success">Refund started · {operation.refund_ref}</Badge>
+            <span className="wrap-anywhere">
+              <Badge tone="success">Refund started</Badge> {operation.refund_ref}
+            </span>
           )}
-          {operation.external_ref && <span>Supplier reference {operation.external_ref}</span>}
+          {operation.external_ref && <span className="wrap-anywhere">Supplier reference {operation.external_ref}</span>}
         </div>
       </CardContent>
     </Card>
@@ -305,7 +307,7 @@ export function InvestigationBoard({ state, onConsentUpdated }: Props) {
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <span className="font-semibold text-ink">
-                                  {opt.rank}. {opt.title}
+                                  {opt.rank}. {humanizeText(opt.title)}
                                 </span>
                                 {opt.is_requested_action && <Badge tone="info">You asked for this</Badge>}
                                 {opt.is_retention_offer && <Badge tone="neutral">Alternative</Badge>}
@@ -361,7 +363,7 @@ export function InvestigationBoard({ state, onConsentUpdated }: Props) {
                       )}
                       <div>
                         <p className="font-semibold">{outcome.label}</p>
-                        {outcome.detail && <p className="mt-0.5 text-ink">{humanizeText(outcome.detail)}</p>}
+                        {outcome.detail && <p className="mt-0.5 text-ink wrap-anywhere">{humanizeText(outcome.detail)}</p>}
                         {outcome.kind === 'handed_off' && outcome.ticketId && (
                           <Link
                             to={`/agency/tickets/${outcome.ticketId}`}

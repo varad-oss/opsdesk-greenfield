@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test'
-import { signIn } from '../support'
+import { runLabel, signIn } from '../support'
 
 test('a saved reply is sent, and the agency rates the resolved ticket', async ({ browser }) => {
-  const subject = `Invoice copy please, ${Date.now()}`
+  const subject = `Invoice copy please, ${runLabel()}`
   const layla = await signIn(browser, 'Layla')
   await layla.getByRole('navigation').getByRole('link', { name: 'Tickets', exact: true }).click()
   await layla.getByRole('button', { name: 'New ticket' }).click()

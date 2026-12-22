@@ -540,7 +540,7 @@ export function CopilotActions({ ticketId }: { ticketId: string }) {
                       <div>
                         <div className="flex items-center gap-1.5">
                           <span className="font-medium text-ink">{option.title}</span>
-                          {option.recommended && <Badge tone="ok">Recommended</Badge>}
+                          {option.recommended && <Badge tone="success">Recommended</Badge>}
                         </div>
                         <p className="text-muted">{option.explanation}</p>
                       </div>
@@ -659,7 +659,7 @@ export function BulkPlanPanel({ disruptionId }: { disruptionId: string }) {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="font-medium text-ink">{item.recommended_option.title}</span>
-                    {item.recommended_option.recommended && <Badge tone="ok">Recommended</Badge>}
+                    {item.recommended_option.recommended && <Badge tone="success">Recommended</Badge>}
                   </div>
                   {quoteId && <Badge tone="neutral">{quoteId}</Badge>}
                 </div>

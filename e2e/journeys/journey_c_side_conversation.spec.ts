@@ -1,11 +1,11 @@
 import { expect, type Page, test } from '@playwright/test'
-import { signIn } from '../support'
+import { runLabel, signIn } from '../support'
 
 const inbox = (page: Page) => page.getByRole('heading', { level: 1, name: 'Supplier inbox' })
 
 // Journey C (02_PS_TRACEABILITY_MATRIX.md): a supplier thread keeps its recipients after the case moves.
 test('a hotel conversation keeps its recipients when the ticket changes hands', async ({ browser }) => {
-  const stamp = Date.now()
+  const stamp = runLabel()
   const ticket = `Guest wants a quiet room, ${stamp}`
   const thread = `Room request, ${stamp}`
   const question = `Can you move the guest away from the lift? ${stamp}`
@@ -56,6 +56,7 @@ test('a hotel conversation keeps its recipients when the ticket changes hands', 
   await expect(lotus.getByText(answer)).toBeVisible()
 
   await mei.reload()
+  await mei.getByRole('tab', { name: 'Side conversations' }).click()
   await mei.getByRole('button', { name: thread }).click()
   await expect(mei.getByText(answer)).toBeVisible()
 

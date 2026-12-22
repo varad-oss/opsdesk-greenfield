@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test'
 import { join } from 'node:path'
-import { signIn } from '../support'
+import { runLabel, signIn } from '../support'
 
 test('staff can attach a voucher and see the instruction warning after a reload', async ({ browser }) => {
-  const subject = 'Review the hotel voucher ' + Date.now()
+  const subject = `Review the hotel voucher, ${runLabel()}`
   const agency = await signIn(browser, 'Priya')
   await agency.getByRole('navigation').getByRole('link', { name: 'Tickets', exact: true }).click()
   await agency.getByRole('button', { name: 'New ticket' }).click()

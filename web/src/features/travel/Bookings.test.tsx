@@ -82,7 +82,7 @@ test('shows the open change and fetches only the selected type of stay compariso
     }),
   )
   display(<BookingContextCard bookingRef="TBOH-418230" />)
-  expect(await screen.findByText('awaiting consent')).toBeVisible()
+  expect(await screen.findByText('Waiting for consent')).toBeVisible()
   expect(screen.getByText(/18,400/)).toBeVisible()
   expect(kinds).toEqual([])
   const user = userEvent.setup()

@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test'
-import { signIn } from '../support'
+import { runLabel, signIn } from '../support'
 
 // Journey A (02_PS_TRACEABILITY_MATRIX.md): a new refund case shows the earlier contacts about the same booking.
 test('a new refund ticket shows the two earlier contacts about its booking', async ({ browser }) => {
-  const subject = `Kapoor refund still missing, ${Date.now()}`
+  const subject = `Kapoor refund still missing, ${runLabel()}`
   const priya = await signIn(browser, 'Priya')
   await priya.getByRole('navigation').getByRole('link', { name: 'Tickets', exact: true }).click()
   await priya.getByRole('button', { name: 'New ticket' }).click()

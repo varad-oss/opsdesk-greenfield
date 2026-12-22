@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { api } from '@/api/client'
 import type { components } from '@/api/generated/supply'
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Input, Select, Skeleton, Textarea } from '@/design'
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Input, labelFor, Select, Skeleton, Textarea } from '@/design'
 import { StaffActions, useSupplyScope, useRefreshSupply } from './SupplierActions'
 
 type Thread = components['schemas']['SideConversation']
@@ -109,12 +109,12 @@ function MessageBody({ item, messages, supplier }: { item: Message; messages: Me
   return <li className="space-y-2 border-b border-line py-4">
     <div className="flex flex-wrap items-center gap-2">
       <strong className="text-sm">{item.author.display_name}</strong>
-      {part && <Badge tone="accent">{('kind' in part ? part.kind : part.outcome).replaceAll('_', ' ')}</Badge>}
+      {part && <Badge tone="info">{labelFor('kind' in part ? part.kind : part.outcome)}</Badge>}
       <time className="ml-auto text-xs text-muted" dateTime={item.at}>{format.format(new Date(item.at))}</time>
     </div>
     <p className="whitespace-pre-wrap break-words text-sm">{item.body}</p>
     {part && 'kind' in part && <p className="text-sm text-muted">
-      {part.booking_ref}{typeof part.details?.reason_code === 'string' && ' · ' + part.details.reason_code.replaceAll('_',' ')}
+      {part.booking_ref}{typeof part.details?.reason_code === 'string' && ' · ' + labelFor(part.details.reason_code)}
       {typeof part.details?.evidence_count === 'number' && ' · Evidence files · ' + part.details.evidence_count}
     </p>}
     {part && 'reference' in part && part.reference && <p className="font-mono text-sm">{part.reference}</p>}

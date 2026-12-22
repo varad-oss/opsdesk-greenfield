@@ -240,7 +240,7 @@ export function AssistantPage() {
       )}
 
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
         {/* Left pane: conversation, kept in view while the board scrolls */}
         <Card className="flex min-h-[28rem] flex-col lg:sticky lg:top-20 lg:h-[calc(100dvh-7rem)]">
           <CardHeader className="border-b border-line pb-3">
@@ -255,7 +255,9 @@ export function AssistantPage() {
             aria-live="polite"
             aria-relevant="additions"
             aria-label="Conversation transcript"
-            className="flex flex-1 flex-col gap-3 overflow-y-auto"
+            // Scrolls on its own on wide screens, so keyboard users need to be able to focus it.
+            tabIndex={0}
+            className="flex flex-1 flex-col gap-3 overflow-y-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
           >
             {state.messages.length === 0 ? (
               <p className="my-auto text-center text-sm text-muted">
@@ -268,7 +270,7 @@ export function AssistantPage() {
                   <div key={msg.id} className={cn('flex', isUser ? 'justify-end' : 'justify-start')}>
                     <div
                       className={cn(
-                        'max-w-[85%] rounded-lg px-3.5 py-2.5 text-sm whitespace-pre-wrap',
+                        'max-w-[85%] rounded-lg px-3.5 py-2.5 text-sm whitespace-pre-wrap wrap-anywhere',
                         isUser ? 'bg-navy text-on-navy' : 'border border-line bg-canvas text-ink',
                       )}
                     >

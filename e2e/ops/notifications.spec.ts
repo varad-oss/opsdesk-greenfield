@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test'
-import { signIn } from '../support'
+import { runLabel, signIn } from '../support'
 
 test('people hear of new work and of replies without reloading', async ({ browser }) => {
-  const subject = `Guest at the desk, no room, ${Date.now()}`
+  const subject = `Guest at the desk, no room, ${runLabel()}`
   const anita = await signIn(browser, 'Anita')
   await anita.goto('/ops/triage')
   await expect(anita.getByRole('heading', { level: 1 })).toBeVisible()
@@ -19,7 +19,7 @@ test('people hear of new work and of replies without reloading', async ({ browse
   await anita.getByRole('link', { name: subject }).filter({ hasText: 'is assigned to you' }).click()
   await expect(anita.getByRole('heading', { level: 1, name: subject })).toBeVisible()
 
-  const answer = `A room is ready. ${Date.now()}`
+  const answer = `A room is ready. ${runLabel()}`
   await anita.getByLabel('Reply to the agency').fill(answer)
   await anita.getByRole('button', { name: 'Send reply' }).click()
   await layla.getByRole('button', { name: /^Notifications/ }).click()

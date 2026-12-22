@@ -13,7 +13,7 @@ test('the API is healthy, and Sign in on the homepage leads to every demo user',
   const demo = page.getByRole('region', { name: 'Try the demo' })
   let people = 0
   for (const role of ['Travel agency', 'TBO operations', 'Supplier']) {
-    await demo.getByRole('radio', { name: new RegExp(`^${role}`) }).check()
+    await demo.locator('label').filter({ hasText: new RegExp(`^${role}`) }).click()
     people += await demo.getByRole('group', { name: 'Sign in as' }).getByRole('radio').count()
   }
   expect(people).toBe(14)

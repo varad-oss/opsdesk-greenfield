@@ -1,11 +1,11 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
-import { signIn } from '../support'
+import { runLabel, signIn } from '../support'
 
 // Journey E, part 1 (02_PS_TRACEABILITY_MATRIX.md): a lead sees a top theme, opens its tickets, and links it to
 // product work.
 test('a lead finds a theme, opens its tickets and links it to product work', async ({ browser }) => {
-  const subject = `Need a GST invoice, ${Date.now()}`
+  const subject = `Need a GST invoice, ${runLabel()}`
   const wei = await signIn(browser, 'Wei')
   await wei.getByRole('navigation').getByRole('link', { name: 'Tickets', exact: true }).click()
   await wei.getByRole('button', { name: 'New ticket' }).click()
@@ -24,7 +24,7 @@ test('a lead finds a theme, opens its tickets and links it to product work', asy
   await themes.getByRole('button', { name: /Invoice request/ }).click()
   await expect(vikram.getByRole('link', { name: subject })).toBeVisible()
 
-  const key = `PAY-${Date.now()}`
+  const key = `PAY-${Date.now().toString(36).toUpperCase()}`
   await vikram.getByRole('button', { name: /Link product work|Change link/ }).click()
   await vikram.getByLabel('Issue key or web address').fill(key)
   await vikram.getByRole('button', { name: 'Save link' }).click()

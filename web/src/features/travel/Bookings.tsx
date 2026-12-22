@@ -5,7 +5,7 @@ import { Link, useParams } from 'react-router'
 import { api } from '@/api/client'
 import type { components } from '@/api/generated/travel'
 import { getSession, onSessionChange } from '@/api/session'
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle, EmptyState, EntityRef, Input, MoneyText, PageHeader, Skeleton, SourceChip } from '@/design'
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, EmptyState, EntityRef, Input, labelFor, MoneyText, PageHeader, Skeleton, SourceChip } from '@/design'
 import { BookingAlert } from './Alerts'
 import { PolicyLookup } from './PolicyLookup'
 import { useClock } from './ledger'
@@ -20,8 +20,8 @@ function useScope() {
 }
 
 function StayStatus({ booking }: { booking: Booking }) {
-  return <Badge className="capitalize" tone={booking.status === 'confirmed' ? 'ok' : 'neutral'}>
-    {booking.status.replaceAll('_', ' ')}
+  return <Badge tone={booking.status === 'confirmed' ? 'success' : 'neutral'}>
+    {labelFor(booking.status)}
   </Badge>
 }
 
@@ -115,8 +115,8 @@ export function BookingContextCard({ bookingRef }: { bookingRef: string }) {
         {data.open_operations?.map(operation => (
           <div key={operation.id} className="space-y-1 rounded-md bg-sunken p-3 text-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <strong className="capitalize">{operation.type.replaceAll('_', ' ')}</strong>
-              <Badge tone="warn" className="capitalize">{operation.state.replaceAll('_', ' ')}</Badge>
+              <strong>{labelFor(operation.type)}</strong>
+              <Badge tone="warning">{labelFor(operation.state)}</Badge>
             </div>
             <p>Quoted charge <MoneyText value={operation.charge} /></p>
             <p className="font-mono text-xs text-muted">{operation.external_ref ?? operation.id}</p>

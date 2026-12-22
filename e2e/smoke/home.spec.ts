@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { enterDemoAs } from '../support'
 
 test('signed-out visitors get the homepage, and Explore the demo leads to sign-in', async ({ page }) => {
   await page.goto('/')
@@ -13,7 +14,7 @@ test('signed-out visitors get the homepage, and Explore the demo leads to sign-i
 
   await page.getByRole('banner').getByRole('link', { name: 'Explore the demo' }).click()
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
-  await page.getByRole('button', { name: 'Vikram' }).click()
+  await enterDemoAs(page, 'Vikram')
   await expect(page.getByRole('banner')).toContainText('Operations')
 
   // Signed in, the root address goes straight to the user's own section.

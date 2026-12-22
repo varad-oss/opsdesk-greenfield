@@ -55,7 +55,7 @@ export function ApprovalsPage() {
   const now = useClock()
   if (!canApprove || !userId) return <EmptyState title="Manager access required" />
   const pending = query.data?.pages.flatMap(page => page.items) ?? []
-  return <div className="mx-auto max-w-3xl space-y-5">
+  return <div className="max-w-[47.5rem] space-y-5">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <div>
         <h1 className="flex items-center gap-2 text-xl font-semibold">Approvals

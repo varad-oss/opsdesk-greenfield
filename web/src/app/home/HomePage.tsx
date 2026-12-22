@@ -105,16 +105,16 @@ function SiteHeader() {
   )
 }
 
-function Screenshot({ shot, eager, className }: { shot: Shot; eager?: boolean; className?: string }) {
+function Screenshot({ shot, className }: { shot: Shot; className?: string }) {
   return (
     <figure className={className}>
-      <div className="overflow-hidden rounded-lg border border-line bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.06),0_12px_32px_-12px_rgb(0_0_0/0.25)]">
+      <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-raised">
         <img
           src={shot.src}
           width={shot.width}
           height={shot.height}
           alt={shot.alt}
-          loading={eager ? 'eager' : 'lazy'}
+          loading="lazy"
           decoding="async"
           className="block h-auto w-full"
         />
@@ -137,22 +137,21 @@ function SectionHeading({ id, title, children }: { id: string; title: string; ch
 
 function Hero() {
   return (
-    <section aria-labelledby="hero-title" className="bg-navy text-on-navy">
-      <div className={cn(WRAP, 'flow-root pt-14 sm:pt-20')}>
-        <div className="max-w-3xl">
-          <h1 id="hero-title" className="text-4xl/[1.1] font-semibold tracking-tight text-balance sm:text-5xl/[1.08]">
+    <section aria-labelledby="hero-title" className="overflow-hidden bg-navy text-on-navy">
+      <div className={cn(WRAP, 'grid items-center gap-12 py-14 sm:py-20 lg:grid-cols-12 lg:gap-10 lg:py-24')}>
+        <div className="lg:col-span-6 xl:col-span-5">
+          <h1 id="hero-title" className="text-4xl/[1.08] font-[650] tracking-tight text-balance sm:text-5xl/[1.05] lg:text-4xl/[1.08] xl:text-5xl/[1.05]">
             Travel operations, resolved&nbsp;— not just ticketed.
           </h1>
-          <p className="mt-5 max-w-2xl text-xl/8 text-on-navy-muted">
-            OpsDesk is a booking-centred operations desk for TBO. Agencies raise booking problems, operations teams triage
-            them against deadlines, hotels reply in their own portal, and an AI assistant investigates and proposes fixes
-            that only go ahead once people consent and approve.
+          <p className="mt-5 max-w-xl text-xl/8 text-on-navy-muted">
+            One desk where agencies raise booking problems, TBO operations works them by deadline, hotels reply, and an
+            assistant proposes fixes that people approve.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link to="/login" className={cn(primaryCta, ON_NAVY_FOCUS)}>
+            <Link to="/login" className={cn(primaryCta, 'h-11 px-5 text-base', ON_NAVY_FOCUS)}>
               Explore the demo
             </Link>
-            <a href="#how-it-works" className={cn(secondaryOnNavy, ON_NAVY_FOCUS)}>
+            <a href="#how-it-works" className={cn(secondaryOnNavy, 'h-11 px-5 text-base', ON_NAVY_FOCUS)}>
               See how it works
             </a>
           </div>
@@ -160,15 +159,46 @@ function Hero() {
             {DEMO_USERS.length} demo users across agencies, operations and hotels. No account needed.
           </p>
         </div>
-        <Screenshot shot={HERO_SHOT} eager className="relative z-10 -mb-28 pt-12 sm:-mb-48 sm:pt-16" />
+        <HeroShot />
       </div>
     </section>
   )
 }
 
+/**
+ * The product at a size you can read: the top-left of the ticket workspace, cropped instead of
+ * shrunk, in a frame that bleeds off the right edge on wide screens.
+ */
+function HeroShot() {
+  return (
+    <figure className="lg:col-span-6 lg:-mr-24 xl:col-span-7 xl:-mr-40">
+      <div className="overflow-hidden rounded-xl border border-navy-line bg-surface shadow-overlay ring-1 ring-black/5">
+        <div className="flex h-8 items-center gap-1.5 border-b border-line bg-sunken px-3" aria-hidden>
+          <span className="size-2.5 rounded-full bg-line-strong/40" />
+          <span className="size-2.5 rounded-full bg-line-strong/40" />
+          <span className="size-2.5 rounded-full bg-line-strong/40" />
+        </div>
+        <div className="aspect-[4/3] overflow-hidden sm:aspect-[16/11]">
+          <img
+            src={HERO_SHOT.src}
+            width={HERO_SHOT.width}
+            height={HERO_SHOT.height}
+            alt={HERO_SHOT.alt}
+            loading="eager"
+            fetchPriority="high"
+            decoding="async"
+            className="-ml-[30%] block h-auto w-[240%] max-w-none sm:ml-0 sm:w-[150%] xl:w-[135%]"
+          />
+        </div>
+      </div>
+      <figcaption className="mt-3 text-xs text-on-navy-muted">{HERO_SHOT.caption}</figcaption>
+    </figure>
+  )
+}
+
 function Product() {
   return (
-    <section aria-labelledby="product" className="pt-40 sm:pt-64">
+    <section aria-labelledby="product" className="pt-20 sm:pt-28">
       <div className={WRAP}>
         <SectionHeading id="product" title="Three portals around one ticket">
           Each booking problem becomes one ticket. Agencies, TBO operations staff and hotels work on it from their own
@@ -212,7 +242,13 @@ function Product() {
   )
 }
 
+/** The six capabilities that matter most to a judge or a new user; the rest are named in one line. */
+const HEADLINE = ['Triage and queues', 'Due times', 'Assistant for agencies', 'Copilot for staff', 'Approvals', 'Insights']
+
 function Capabilities() {
+  const all = CAPABILITY_GROUPS.flatMap((group) => group.items)
+  const shown = HEADLINE.map((title) => all.find((item) => item.title === title)).filter((item) => item !== undefined)
+  const rest = all.filter((item) => !HEADLINE.includes(item.title))
   return (
     <section aria-labelledby="capabilities" className="mt-28 border-y border-line bg-surface py-20 sm:mt-36 sm:py-24">
       <div className={WRAP}>
@@ -220,24 +256,21 @@ function Capabilities() {
           Every item below is a working screen or service in this build. Bookings, payments and travel alerts come from a
           simulated provider.
         </SectionHeading>
-        <div className="mt-12 grid gap-12 lg:grid-cols-3 lg:gap-10">
-          {CAPABILITY_GROUPS.map((group) => (
-            <div key={group.title}>
-              <h3 className="border-b border-line pb-3 text-sm font-semibold text-accent">{group.title}</h3>
-              <ul className="mt-2 divide-y divide-line">
-                {group.items.map(({ icon: Icon, title, text }) => (
-                  <li key={title} className="flex gap-3 py-4">
-                    <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-accent" />
-                    <div>
-                      <p className="text-sm font-medium">{title}</p>
-                      <p className="mt-1 text-sm/6 text-muted">{text}</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </div>
+        <ul className="mt-12 grid gap-x-10 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+          {shown.map(({ icon: Icon, title, text }) => (
+            <li key={title}>
+              <span className="grid size-10 place-items-center rounded-lg bg-accent-soft text-accent-strong">
+                <Icon aria-hidden className="size-5" />
+              </span>
+              <h3 className="mt-4 font-semibold">{title}</h3>
+              <p className="mt-1.5 text-sm/6 text-muted">{text}</p>
+            </li>
           ))}
-        </div>
+        </ul>
+        <p className="mt-12 max-w-3xl border-t border-line pt-6 text-sm/6 text-muted">
+          <span className="font-medium text-ink">Also in the demo:</span>{' '}
+          {rest.map((item) => item.title.toLowerCase()).join(', ').replace(/^./, (c) => c.toUpperCase())}.
+        </p>
       </div>
     </section>
   )

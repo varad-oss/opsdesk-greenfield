@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { enterDemoAs } from '../support'
 
 test('Priya runs the flagship multi-issue flow: cancel TBOH-418230, refund TBOH-415907, reconfirm TBOH-421664', async ({
   page,
@@ -6,7 +7,7 @@ test('Priya runs the flagship multi-issue flow: cancel TBOH-418230, refund TBOH-
   // The first agent turn on a fresh server loads the embedding model (a download in CI).
   test.setTimeout(150_000)
   await page.goto('/login')
-  await page.getByRole('button', { name: 'Priya' }).click()
+  await enterDemoAs(page, 'Priya')
   await expect(page.getByRole('banner')).toContainText('Agency portal')
 
   await page.goto('/agency/assist')

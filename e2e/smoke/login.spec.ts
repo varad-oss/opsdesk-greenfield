@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { API_URL } from '../ports'
+import { enterDemoAs } from '../support'
 
 test('the API is healthy, and Sign in on the homepage leads to every demo user', async ({ page, request }) => {
   const health = await request.get(`${API_URL}/api/v1/health`)
@@ -9,7 +10,13 @@ test('the API is healthy, and Sign in on the homepage leads to every demo user',
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Travel operations, resolved')
   await page.getByRole('banner').getByRole('link', { name: 'Sign in' }).click()
   await expect(page).toHaveURL(/\/login$/)
-  await expect(page.getByRole('region', { name: 'Demo users' }).getByRole('button')).toHaveCount(14)
+  const demo = page.getByRole('region', { name: 'Try the demo' })
+  let people = 0
+  for (const role of ['Travel agency', 'TBO operations', 'Supplier']) {
+    await demo.getByRole('radio', { name: new RegExp(`^${role}`) }).check()
+    people += await demo.getByRole('group', { name: 'Sign in as' }).getByRole('radio').count()
+  }
+  expect(people).toBe(14)
 })
 
 for (const [user, area] of [
@@ -19,7 +26,7 @@ for (const [user, area] of [
 ]) {
   test(`${user} signs in through the API and lands in: ${area}`, async ({ page }) => {
     await page.goto('/login')
-    await page.getByRole('button', { name: user }).click()
+    await enterDemoAs(page, user)
     await expect(page.getByRole('banner')).toContainText(area)
     await page.reload()
     await expect(page.getByRole('banner')).toContainText(area)

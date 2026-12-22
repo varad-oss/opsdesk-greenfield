@@ -142,7 +142,7 @@ export function Bookings() {
     })).data,
   })
   return (
-    <div className="mx-auto max-w-4xl space-y-5">
+    <div className="max-w-[75rem] space-y-5">
       <h1 className="text-xl font-semibold">Bookings</h1>
       <form className="flex gap-2" role="search" onSubmit={event => {
         event.preventDefault()
@@ -186,7 +186,7 @@ export function Bookings() {
 export function BookingPage() {
   const { bookingRef } = useParams()
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
+    <div className="max-w-[47.5rem] space-y-4">
       <Link to="/agency/bookings" className="inline-flex items-center gap-2 text-sm text-accent"><ArrowLeft className="size-4" />Bookings</Link>
       {bookingRef && <BookingContextCard bookingRef={bookingRef} />}
     </div>

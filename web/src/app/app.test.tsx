@@ -16,6 +16,14 @@ const ROUTES: AppRoute[] = [
   { path: '/agency/tickets', element: <h1>Agency tickets page</h1>, roles: ['agency_user'], nav: { label: 'Tickets', section: 'agency', order: 1 } },
 ]
 
+/** Picks the person's role and the person on the sign-in page, then enters the demo. */
+async function demoAs(user: ReturnType<typeof userEvent.setup>, name: 'Vikram' | 'Anita' | 'Priya') {
+  const role = name === 'Priya' ? /^Travel agency/ : /^TBO operations/
+  await user.click(await screen.findByRole('radio', { name: role }))
+  await user.click(screen.getByRole('radio', { name: new RegExp(`^${name}`) }))
+  await user.click(screen.getByRole('button', { name: `Enter demo as ${name}` }))
+}
+
 function open(path: string) {
   const router = createMemoryRouter(buildRoutes(ROUTES), { initialEntries: [path] })
   render(
@@ -28,20 +36,20 @@ function open(path: string) {
 
 test('signed-out visitors are sent to login and returned to the page they asked for', async () => {
   const user = open('/ops/insights')
-  await user.click(await screen.findByRole('button', { name: /Vikram/ }))
+  await demoAs(user, 'Vikram')
   expect(await screen.findByRole('heading', { name: 'Insights page' })).toBeInTheDocument()
 })
 
 test('a role sees only its own navigation and cannot open other screens', async () => {
   const user = open('/ops/insights')
-  await user.click(await screen.findByRole('button', { name: /Anita/ }))
+  await demoAs(user, 'Anita')
   expect(await screen.findByRole('heading', { name: 'Triage page' })).toBeInTheDocument()
   expect(screen.queryByRole('link', { name: 'Insights' })).not.toBeInTheDocument()
 })
 
 test('agency users land in the agency portal and can sign out', async () => {
   const user = open('/login')
-  await user.click(await screen.findByRole('button', { name: /Priya/ }))
+  await demoAs(user, 'Priya')
   expect(await screen.findByRole('heading', { name: 'Agency tickets page' })).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Sign out' }))
   expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
@@ -58,7 +66,8 @@ test('a wrong password shows the reason from the server', async () => {
 
 test('API calls send the token, and a rejected token signs the user out', async () => {
   const user = open('/login')
-  await user.click(screen.getByRole('button', { name: /Priya/ }))
+  await user.click(screen.getByRole('radio', { name: /^Travel agency/ }))
+  await user.click(screen.getByRole('button', { name: 'Enter demo as Priya' }))
   await screen.findByRole('heading', { name: 'Agency tickets page' })
 
   let sent: string | null = null
@@ -77,7 +86,7 @@ test('API calls send the token, and a rejected token signs the user out', async 
 
 test('the sidebar groups screens by job and the header says where you are and who you are', async () => {
   const user = open('/login')
-  await user.click(await screen.findByRole('button', { name: /Vikram/ }))
+  await demoAs(user, 'Vikram')
   await screen.findByRole('heading', { name: 'Triage page' })
   const nav = screen.getByRole('navigation', { name: 'Main' })
   expect(nav).toHaveTextContent('Queues')
@@ -92,7 +101,7 @@ test('the sidebar groups screens by job and the header says where you are and wh
 
 test('the sidebar collapses to icons, keeps link names, and remembers the choice', async () => {
   const user = open('/login')
-  await user.click(await screen.findByRole('button', { name: /Vikram/ }))
+  await demoAs(user, 'Vikram')
   await screen.findByRole('heading', { name: 'Triage page' })
   await user.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
   expect(screen.getByRole('button', { name: 'Expand sidebar' })).toBeInTheDocument()
@@ -104,7 +113,7 @@ test('the sidebar collapses to icons, keeps link names, and remembers the choice
 
 test('on small screens the menu button opens the navigation in a drawer that closes after a choice', async () => {
   const user = open('/login')
-  await user.click(await screen.findByRole('button', { name: /Vikram/ }))
+  await demoAs(user, 'Vikram')
   await screen.findByRole('heading', { name: 'Triage page' })
   const menu = screen.getByRole('button', { name: 'Open menu' })
   expect(menu).toHaveAttribute('aria-expanded', 'false')
@@ -130,12 +139,21 @@ test('sign-in explains empty fields, can show the password, and offers a way hom
   expect(screen.getByRole('button', { name: 'Hide' })).toHaveAttribute('aria-pressed', 'true')
 })
 
-test('the demo picker groups people by where they work and says the data is synthetic', async () => {
-  open('/login')
-  const demo = screen.getByRole('region', { name: /Demo users/ })
-  expect(within(demo).getAllByRole('button')).toHaveLength(14)
-  for (const group of ['Travel agencies', 'TBO operations', 'Suppliers']) {
-    expect(within(demo).getByRole('heading', { name: group })).toBeInTheDocument()
-  }
+test('the demo picker shows the people of the chosen role and says the data is synthetic', async () => {
+  const user = open('/login')
+  const demo = screen.getByRole('region', { name: 'Try the demo' })
+  const people = () => within(within(demo).getByRole('group', { name: 'Sign in as' })).getAllByRole('radio')
+  expect(within(demo).getByRole('radio', { name: /^TBO operations/ })).toBeChecked()
+  expect(people()).toHaveLength(8)
+  await user.click(within(demo).getByRole('radio', { name: /^Supplier/ }))
+  expect(people()).toHaveLength(2)
+  await user.click(within(demo).getByRole('radio', { name: /^Lotus Bay/ }))
+  expect(within(demo).getByRole('button', { name: 'Enter demo as Lotus Bay' })).toBeInTheDocument()
   expect(screen.getByText(/synthetic/i)).toBeInTheDocument()
+})
+
+test('a link can choose the demo role', async () => {
+  open('/login?role=agency')
+  expect(screen.getByRole('radio', { name: /^Travel agency/ })).toBeChecked()
+  expect(screen.getByRole('button', { name: 'Enter demo as Priya' })).toBeInTheDocument()
 })

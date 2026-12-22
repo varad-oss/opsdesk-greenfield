@@ -12,7 +12,7 @@ export function EvalsPage() {
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-5xl space-y-4">
+      <div className="max-w-[75rem] space-y-4">
         <Skeleton className="h-8 w-48" />
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Skeleton className="h-28" />
@@ -25,7 +25,7 @@ export function EvalsPage() {
 
   if (isError && error instanceof ApiError && (error.problem.status === 404 || error.problem.code === 'not_found')) {
     return (
-      <div className="mx-auto max-w-5xl space-y-5">
+      <div className="max-w-[75rem] space-y-5">
         <h1 className="text-xl font-semibold">Agent evaluations</h1>
         <EmptyState title="No evaluation report yet">
           Run <code className="font-mono text-xs text-ink">python -m opsdesk.agent.evals --mode scripted</code> to
@@ -37,7 +37,7 @@ export function EvalsPage() {
 
   if (isError || !data) {
     return (
-      <div className="mx-auto max-w-5xl space-y-4">
+      <div className="max-w-[75rem] space-y-4">
         <h1 className="text-xl font-semibold">Agent evaluations</h1>
         <div className="space-y-3">
           <p role="alert" className="text-sm text-danger">
@@ -55,7 +55,7 @@ export function EvalsPage() {
   const passPct = Math.round(data.pass_rate * 100)
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5">
+    <div className="max-w-[75rem] space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-semibold">Agent evaluations</h1>

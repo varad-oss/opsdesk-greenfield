@@ -85,7 +85,7 @@ test('Explore the demo opens the sign-in page with the demo users', async () => 
   const { user } = open('/')
   await user.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Explore the demo' }))
   expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
-  expect(screen.getByRole('region', { name: 'Demo users' })).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: 'Try the demo' })).toBeInTheDocument()
 })
 
 test('signed-in users opening / still go straight to their own section', async () => {

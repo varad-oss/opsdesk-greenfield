@@ -14,7 +14,7 @@ export function AgencyTicketsPage() {
   const tickets = list.data?.pages.flatMap((page) => page.items)
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4">
+    <div className="max-w-[75rem] space-y-4">
       <PageHeader
         title="Tickets"
         description="Your agency’s requests to the operations team, latest update first."

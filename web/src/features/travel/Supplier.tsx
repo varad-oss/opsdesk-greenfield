@@ -38,7 +38,7 @@ export function SupplierInbox() {
   const [search, setSearch] = useState('')
   const shown = data?.filter(t => (filter === 'all' || t.status === filter) &&
     [t.subject, ...t.participants.map(p => p.display_name)].join(' ').toLowerCase().includes(search.trim().toLowerCase()))
-  return <div className="mx-auto max-w-4xl space-y-5">
+  return <div className="max-w-[75rem] space-y-5">
     <div className="flex items-center gap-3">
       <span className="rounded-lg bg-accent-soft p-3 text-accent-strong"><Inbox size={22} /></span>
       <div><h1 className="text-2xl font-semibold">Supplier inbox</h1>
@@ -168,7 +168,7 @@ export function SupplierThread() {
   const { sideConversationId } = useParams()
   const { data, error, isPending } = useInbox()
   const thread = data?.find(t => t.id === sideConversationId)
-  return <div className="mx-auto max-w-3xl space-y-4">
+  return <div className="max-w-[47.5rem] space-y-4">
     <Link className="inline-flex items-center gap-2 text-sm text-accent-strong" to="/supplier/inbox"><ArrowLeft size={16} />Inbox</Link>
     {isPending ? <Skeleton className="h-40" /> : error || !thread ? <p role="alert">{error?.message ?? 'Conversation unavailable.'}</p> :
       <Card><CardHeader><h1 className="text-xl font-semibold">{thread.subject}</h1><Status thread={thread} /></CardHeader>

@@ -33,7 +33,7 @@ export function ExportsPage() {
   )
 
   return (
-    <div className="space-y-4">
+    <div className="max-w-[47.5rem] space-y-4">
       <PageHeader
         title="Exports"
         description={

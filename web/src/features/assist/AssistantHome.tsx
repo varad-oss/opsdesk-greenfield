@@ -21,7 +21,7 @@ export function AssistantHome() {
   const sessions = data?.items ?? []
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5">
+    <div className="max-w-[75rem] space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold">Agency Assistant</h1>

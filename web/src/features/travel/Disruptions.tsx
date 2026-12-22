@@ -79,7 +79,7 @@ export function DisruptionsPage() {
   const id = params.get('disruption')
   const selected = id ? alerts.find(a => a.id === id) : alerts[0]
   if (!staff) return null
-  return <div className="mx-auto max-w-5xl space-y-5">
+  return <div className="max-w-[75rem] space-y-5">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <div>
         <h1 className="text-xl font-semibold">Disruptions</h1>

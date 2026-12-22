@@ -71,8 +71,8 @@ export const SHOWCASE: { title: string; text: string; shot: Shot }[] = [
     text: 'A cancellation or date change starts as a quote: charge, refund, fees, policy tier and an expiry time. The agency approves that exact quote. If the price, terms or booking change before it runs, OpsDesk asks for a new one.',
     shot: {
       src: '/home/consent-card.webp',
-      width: 1028,
-      height: 539,
+      width: 1267,
+      height: 846,
       alt: 'A consent card for cancelling booking TBOH-418230 under the one-night tier: charge ₹18,400, refund ₹36,800, fees ₹0, an expiry time, a short quote hash, conditions, and Approve and Decline buttons.',
       caption: 'Consent card for one quote. Synthetic demo data.',
     },
@@ -93,8 +93,8 @@ export const SHOWCASE: { title: string; text: string; shot: Shot }[] = [
     text: 'Staff open a conversation with a hotel from the ticket. The hotel answers in the supplier portal, sees only that conversation, and keeps it when the ticket moves to someone else.',
     shot: {
       src: '/home/supplier-thread.webp',
-      width: 1013,
-      height: 576,
+      width: 1320,
+      height: 672,
       alt: 'A supplier portal conversation titled “Dubai overbooking, room needed tonight”, awaiting the hotel’s reply, with the recipients, a message from operations, and a reply box.',
       caption: 'Supplier portal, signed in as a hotel. Synthetic demo data.',
     },

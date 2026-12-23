@@ -45,11 +45,12 @@ async function all<T>(read: (page: { limit: number; cursor?: string }) => Promis
   return items
 }
 
-export function useQueue(view: Queue) {
+/** One view of tickets. `finished` adds resolved and closed tickets to Browse's views (all, region, intent). */
+export function useQueue(view: Queue, finished = false) {
   return useInfiniteQuery({
-    queryKey: [...queueKey, view],
+    queryKey: [...queueKey, view, ...(finished ? ['finished'] : [])],
     queryFn: async ({ pageParam }) => {
-      const params = { path: { view }, query: { cursor: pageParam } }
+      const params = { path: { view }, query: { cursor: pageParam, ...(finished ? { finished } : {}) } }
       return (await api.GET('/api/v1/views/{view}', { params })).data!
     },
     initialPageParam: undefined as string | undefined,
@@ -129,10 +130,10 @@ export const useRoutingReason = (id: string) =>
   })
 
 /** How many unfinished tickets each view of Browse holds, by view name. Kept with the queues, so events refresh it. */
-export const useViewCounts = () =>
+export const useViewCounts = (finished = false) =>
   useQuery({
-    queryKey: [...queueKey, 'counts'],
-    queryFn: async () => (await api.GET('/api/v1/views')).data!,
+    queryKey: [...queueKey, 'counts', ...(finished ? ['finished'] : [])],
+    queryFn: async () => (await api.GET('/api/v1/views', { params: { query: finished ? { finished } : {} } })).data!,
     select: (counts) => new Map(counts.map(({ view, count }) => [view, count])),
     ...live,
   })

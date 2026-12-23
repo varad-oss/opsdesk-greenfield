@@ -229,10 +229,14 @@ async def ticket_page(
 WORLDWIDE = "region:global"
 
 
-async def view(name: str, page: PageParams) -> Page[Ticket]:
+# Browse's views can include resolved and closed tickets; the work queues never do.
+BROWSE_KINDS = ("all", "region", "intent")
+
+
+async def view(name: str, page: PageParams, *, finished: bool = False) -> Page[Ticket]:
     kind, _, value = name.partition(":")
     sort: Sort = "-created_at"
-    where: list[Condition] = [repository.UNFINISHED]
+    where: list[Condition] = [] if finished and kind in BROWSE_KINDS else [repository.UNFINISHED]
     if kind == "linked" and value:
         async with transaction() as session:
             ids = [found[0].id for found in await repository.linked(session, value)]
@@ -257,11 +261,11 @@ async def view(name: str, page: PageParams) -> Page[Ticket]:
     return await ticket_page(TicketFilters(), page, sort, where)
 
 
-async def view_counts() -> list[ViewCount]:
-    """Unfinished tickets in all, each region:{region} and each intent:{code}, zeros included."""
+async def view_counts(*, finished: bool = False) -> list[ViewCount]:
+    """Tickets in all, each region:{region} and each intent:{code}, zeros included: unfinished ones, or every one."""
     async with transaction() as session:
-        regions = await repository.unfinished_by(session, TicketRow.region)
-        types = await repository.unfinished_by(session, TicketRow.intent_code)
+        regions = await repository.count_by(session, TicketRow.region, finished=finished)
+        types = await repository.count_by(session, TicketRow.intent_code, finished=finished)
     everything = sum(regions.values())
     in_region = {f"region:{region}": regions.get(region, 0) for region in get_args(Region)} | {WORLDWIDE: everything}
     return [

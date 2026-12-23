@@ -95,6 +95,22 @@ test('tickets can be browsed all at once, by region and by type, with how many e
   expect(await screen.findByText('No unfinished tickets here')).toBeInTheDocument()
 })
 
+test('Browse can include resolved and closed tickets, and keeps the choice in the address', async () => {
+  const user = openAs('usr_anita', '/ops/browse')
+  const picker = await screen.findByLabelText('Show tickets for')
+  await waitFor(() => expect(picker).toHaveDisplayValue('All tickets (4)'))
+  expect(screen.queryByRole('link', { name: /Lotus Bay for the Kapoor family/ })).not.toBeInTheDocument()
+
+  await user.click(screen.getByRole('checkbox', { name: 'Include resolved and closed' }))
+  await waitFor(() => expect(picker).toHaveDisplayValue('All tickets (5)'))
+  expect(await screen.findByRole('link', { name: /Lotus Bay for the Kapoor family/ })).toBeInTheDocument()
+
+  // Changing the view keeps the switch on.
+  await user.selectOptions(picker, await within(picker).findByRole('option', { name: /^Southeast Asia \(/ }))
+  expect(await screen.findByRole('link', { name: /Lotus Bay for the Kapoor family/ })).toBeInTheDocument()
+  expect(screen.getByRole('checkbox', { name: 'Include resolved and closed' })).toBeChecked()
+})
+
 test('staff say whether they are available, agencies have no such choice', async () => {
   const user = openAs('usr_anita', '/ops/triage')
   const status = await screen.findByLabelText('Your status')

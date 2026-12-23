@@ -4323,8 +4323,22 @@
     },
     "/api/v1/views": {
       "get": {
-        "description": "How many unfinished tickets each view of Browse holds: all, then region:{region} for every region, then\nintent:{code} for every type of request. The same tickets the views list, so each count is that view's length.",
+        "description": "How many unfinished tickets each view of Browse holds: all, then region:{region} for every region, then\nintent:{code} for every type of request. The same tickets the views list, so each count is that view's length.\nWith finished, resolved and closed tickets count too.",
         "operationId": "cases_view_counts",
+        "parameters": [
+          {
+            "description": "Include resolved and closed tickets. Applies to all, region:{region} and intent:{code}.",
+            "in": "query",
+            "name": "finished",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Include resolved and closed tickets. Applies to all, region:{region} and intent:{code}.",
+              "title": "Finished",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -4429,7 +4443,7 @@
     },
     "/api/v1/views/{view}": {
       "get": {
-        "description": "all, triage, mine, at_risk, escalations, region:{region}, intent:{code} or linked:{ticket_id}. Unfinished\ntickets only, except for linked. at_risk includes breached tickets, most urgent first. region:global is every\nregion, the same tickets as all.",
+        "description": "all, triage, mine, at_risk, escalations, region:{region}, intent:{code} or linked:{ticket_id}. Unfinished\ntickets only, except for linked, and for all, region and intent when finished is set. at_risk includes breached\ntickets, most urgent first. region:global is every region, the same tickets as all.",
         "operationId": "cases_view",
         "parameters": [
           {
@@ -4467,6 +4481,18 @@
                 }
               ],
               "title": "Cursor"
+            }
+          },
+          {
+            "description": "Include resolved and closed tickets. Applies to all, region:{region} and intent:{code}.",
+            "in": "query",
+            "name": "finished",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Include resolved and closed tickets. Applies to all, region:{region} and intent:{code}.",
+              "title": "Finished",
+              "type": "boolean"
             }
           }
         ],

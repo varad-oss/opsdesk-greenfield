@@ -309,6 +309,7 @@ export interface paths {
          * View Counts
          * @description How many unfinished tickets each view of Browse holds: all, then region:{region} for every region, then
          *     intent:{code} for every type of request. The same tickets the views list, so each count is that view's length.
+         *     With finished, resolved and closed tickets count too.
          */
         get: operations["cases_view_counts"];
         put?: never;
@@ -329,8 +330,8 @@ export interface paths {
         /**
          * View
          * @description all, triage, mine, at_risk, escalations, region:{region}, intent:{code} or linked:{ticket_id}. Unfinished
-         *     tickets only, except for linked. at_risk includes breached tickets, most urgent first. region:global is every
-         *     region, the same tickets as all.
+         *     tickets only, except for linked, and for all, region and intent when finished is set. at_risk includes breached
+         *     tickets, most urgent first. region:global is every region, the same tickets as all.
          */
         get: operations["cases_view"];
         put?: never;
@@ -2307,7 +2308,10 @@ export interface operations {
     };
     cases_view_counts: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Include resolved and closed tickets. Applies to all, region:{region} and intent:{code}. */
+                finished?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2380,6 +2384,8 @@ export interface operations {
             query?: {
                 limit?: number;
                 cursor?: string | null;
+                /** @description Include resolved and closed tickets. Applies to all, region:{region} and intent:{code}. */
+                finished?: boolean;
             };
             header?: never;
             path: {

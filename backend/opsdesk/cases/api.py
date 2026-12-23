@@ -209,19 +209,27 @@ async def return_to_desk(_: EscalationDesk, escalation_id: str, body: Escalation
     return await service.move_escalation(escalation_id, "returned", body.note if body else None)
 
 
+FinishedToo = Annotated[
+    bool, Query(description="Include resolved and closed tickets. Applies to all, region:{region} and intent:{code}.")
+]
+
+
 @router.get("/views")
-async def view_counts(_: Staff) -> list[ViewCount]:
+async def view_counts(_: Staff, finished: FinishedToo = False) -> list[ViewCount]:
     """How many unfinished tickets each view of Browse holds: all, then region:{region} for every region, then
-    intent:{code} for every type of request. The same tickets the views list, so each count is that view's length."""
-    return await service.view_counts()
+    intent:{code} for every type of request. The same tickets the views list, so each count is that view's length.
+    With finished, resolved and closed tickets count too."""
+    return await service.view_counts(finished=finished)
 
 
 @router.get("/views/{view}")
-async def view(_: Staff, view: str, page: Annotated[PageParams, Query()]) -> Page[Ticket]:
+async def view(
+    _: Staff, view: str, page: Annotated[PageParams, Query()], finished: FinishedToo = False
+) -> Page[Ticket]:
     """all, triage, mine, at_risk, escalations, region:{region}, intent:{code} or linked:{ticket_id}. Unfinished
-    tickets only, except for linked. at_risk includes breached tickets, most urgent first. region:global is every
-    region, the same tickets as all."""
-    return await service.view(view, page)
+    tickets only, except for linked, and for all, region and intent when finished is set. at_risk includes breached
+    tickets, most urgent first. region:global is every region, the same tickets as all."""
+    return await service.view(view, page, finished=finished)
 
 
 @router.get("/intents")

@@ -54,11 +54,11 @@ export function QueuePage({ view }: { view: Screen }) {
   )
 }
 
-type ListProps = { view: Queue; label: string; empty: string; hint: string; owner?: boolean }
+type ListProps = { view: Queue; label: string; empty: string; hint: string; owner?: boolean; finished?: boolean }
 
 /** One queue, kept current while it is open. `owner` adds who has each ticket. */
-export function TicketList({ view, label, empty, hint, owner }: ListProps) {
-  const queue = useQueue(view)
+export function TicketList({ view, label, empty, hint, owner, finished }: ListProps) {
+  const queue = useQueue(view, finished)
   useLiveTickets()
   const tickets = queue.data?.pages.flatMap((page) => page.items)
 

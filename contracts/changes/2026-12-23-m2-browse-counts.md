@@ -10,3 +10,6 @@
   `global`, so no ticket ever was and the view was always empty. The `region` filter of `GET /tickets` and of the
   exports is unchanged.
 - `/ops/browse` opens on "All tickets" and shows the count beside each choice.
+- Optional `finished=true` on `GET /views` and on `GET /views/{view}` for `all`, `region:{region}` and
+  `intent:{code}` adds resolved and closed tickets. The default is unchanged (unfinished only), and the work queues
+  (`triage`, `mine`, `at_risk`, `escalations`) ignore it. `/ops/browse` has an "Include resolved and closed" switch.

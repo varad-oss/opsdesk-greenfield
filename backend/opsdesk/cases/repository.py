@@ -100,9 +100,13 @@ async def count(session: AsyncSession, where: Sequence[Condition]) -> int:
     return (await session.execute(select(func.count()).select_from(TicketRow).where(*where))).scalar_one()
 
 
-async def unfinished_by(session: AsyncSession, column: InstrumentedAttribute[Any]) -> dict[Any, int]:
-    """Unfinished tickets counted by the value of one column, in one query."""
-    query = select(column, func.count()).where(UNFINISHED).group_by(column)
+async def count_by(
+    session: AsyncSession, column: InstrumentedAttribute[Any], *, finished: bool = False
+) -> dict[Any, int]:
+    """Tickets counted by the value of one column, in one query: unfinished ones, or every one with `finished`."""
+    query = select(column, func.count()).select_from(TicketRow).group_by(column)
+    if not finished:
+        query = query.where(UNFINISHED)
     return {value: number for value, number in (await session.execute(query)).all()}
 
 

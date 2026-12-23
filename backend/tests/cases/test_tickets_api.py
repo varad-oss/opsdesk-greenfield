@@ -287,15 +287,26 @@ async def test_the_seeded_escalations_have_been_handed_over(api: httpx.AsyncClie
     assert people == {("usr_mei", "usr_esha", "usr_esha"), ("usr_omar", "usr_esha", "usr_esha")}
 
 
-async def whole_view(api: httpx.AsyncClient, view: str, user: str = "anita") -> list[Any]:
+async def whole_view(api: httpx.AsyncClient, view: str, user: str = "anita", finished: bool = False) -> list[Any]:
     found, cursor = [], None
     while True:
-        params = {"limit": "200"} | ({"cursor": cursor} if cursor else {})
+        params = {"limit": "200"} | ({"cursor": cursor} if cursor else {}) | ({"finished": "true"} if finished else {})
         page = (await api.get(f"/views/{view}", params=params, headers=as_user(user))).json()
         found += page["items"]
         cursor = page["next_cursor"]
         if cursor is None:
             return found
+
+
+async def every_ticket(api: httpx.AsyncClient, user: str = "anita") -> list[Any]:
+    everything, cursor = [], None
+    while True:
+        params = {"limit": "200"} | ({"cursor": cursor} if cursor else {})
+        page = (await api.get("/tickets", params=params, headers=as_user(user))).json()
+        everything += page["items"]
+        cursor = page["next_cursor"]
+        if cursor is None:
+            return everything
 
 
 async def unfinished(api: httpx.AsyncClient, user: str = "anita") -> set[str]:
@@ -344,3 +355,29 @@ async def test_view_counts_match_the_views(api: httpx.AsyncClient) -> None:
 async def test_only_staff_read_view_counts(api: httpx.AsyncClient) -> None:
     for user in ("priya_mns", "sup_azure"):
         assert (await api.get("/views", headers=as_user(user))).status_code == 403, user
+
+
+async def test_browse_can_include_resolved_and_closed_tickets(api: httpx.AsyncClient) -> None:
+    everything = await every_ticket(api)
+    finished = {t["id"] for t in everything if t["status"] in ("resolved", "closed")}
+    assert finished, "the demo has resolved tickets"
+    assert {t["id"] for t in await whole_view(api, "all", finished=True)} == {t["id"] for t in everything}
+    refunds = {t["id"] for t in everything if t["intent_code"] == "refund_status"}
+    assert {t["id"] for t in await whole_view(api, "intent:refund_status", finished=True)} == refunds
+    # Without the switch, Browse still lists unfinished tickets only.
+    assert not finished & {t["id"] for t in await whole_view(api, "all")}
+
+
+async def test_counts_with_resolved_and_closed_tickets_match_the_views(api: httpx.AsyncClient) -> None:
+    response = await api.get("/views", params={"finished": "true"}, headers=as_user("anita"))
+    assert response.status_code == 200, response.text
+    counts = {c["view"]: c["count"] for c in response.json()}
+    assert counts["all"] == counts["region:global"] == len(await every_ticket(api))
+    for view in ("region:southeast_asia", "intent:refund_status", "intent:cancellation"):
+        assert counts[view] == len(await whole_view(api, view, finished=True)), view
+
+
+async def test_queues_stay_unfinished_whatever_the_switch(api: httpx.AsyncClient) -> None:
+    for view in ("triage", "escalations", "at_risk"):
+        statuses = {t["status"] for t in await whole_view(api, view, user="esha", finished=True)}
+        assert not statuses & {"resolved", "closed"}, view

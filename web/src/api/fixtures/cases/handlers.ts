@@ -84,8 +84,9 @@ export const handlers = [
 
   // Like the API: all, then every region, then every type of request, counted from the same tickets as the views.
   // Global is the whole world, as in the API.
-  http.get('*/api/v1/views', () => {
-    const open = tickets.filter((ticket) => !['resolved', 'closed'].includes(ticket.status))
+  http.get('*/api/v1/views', ({ request }) => {
+    const finished = new URL(request.url).searchParams.get('finished') === 'true'
+    const open = finished ? tickets : tickets.filter((ticket) => !['resolved', 'closed'].includes(ticket.status))
     const count = (view: string, shown: (ticket: Ticket) => boolean) => ({ view, count: open.filter(shown).length })
     return HttpResponse.json([
       count('all', () => true),
@@ -102,7 +103,9 @@ export const handlers = [
           ? (ticket: Ticket) => ticket.intent_code === value
           : VIEWS[String(params.view)]
     if (!shown) return problem(422, 'validation_failed', 'Unknown view')
-    const open = tickets.filter((ticket) => !['resolved', 'closed'].includes(ticket.status))
+    // Like the API: finished adds resolved and closed tickets to Browse's views only, never to the work queues.
+    const finished = new URL(request.url).searchParams.get('finished') === 'true' && ['all', 'region', 'intent'].includes(kind)
+    const open = finished ? tickets : tickets.filter((ticket) => !['resolved', 'closed'].includes(ticket.status))
     const items = open.filter((ticket) => shown(ticket, actor(request).id))
     if (params.view === 'at_risk') items.sort((a, b) => (a.sla.minutes_remaining ?? 0) - (b.sla.minutes_remaining ?? 0))
     return HttpResponse.json({ items, next_cursor: null })

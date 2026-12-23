@@ -432,6 +432,10 @@ def generate_refund_options(
     return [opt], handoff_reason, supplier_silent, silent_hours
 
 
+# A long bare number in prose is an amount in paise or an id the agency can't read; ours are formatted (₹18,400).
+_BARE_AMOUNT_RE = re.compile(r"(?<![\w,.-])\d{5,}(?![\w,-]|\.\d)")
+
+
 def _note_is_safe(
     state: CaseFile,
     *,
@@ -443,6 +447,8 @@ def _note_is_safe(
     if not cleaned or len(cleaned) > 280:
         return False
     if _AI_MENTION_RE.search(cleaned):
+        return False
+    if _BARE_AMOUNT_RE.search(cleaned):
         return False
     # Verify any money amounts, dates, or references in the note against CaseFile + candidate option evidence.
     snapshot = state.model_copy(update={"options_by_issue": {**state.options_by_issue, issue_id: candidates}})

@@ -657,3 +657,17 @@ async def test_find_alternatives_clamps_nights_and_verify_updates_check_in() -> 
     assert verify_call.result.ok
     assert standin_store().bookings["TBOH-418230"].check_in.date().isoformat() == "2026-05-10"
     assert standin_store().bookings["TBOH-418230"].status == "confirmed"
+
+
+def test_a_model_note_with_a_raw_paise_figure_is_not_shown() -> None:
+    """Gemini wrote "a 1 night charge of 1840000" on staging: the figure is right, in paise, and unreadable."""
+    state, issue = _make_state_and_issue()
+    options = reasoner.generate_cancellation_options(
+        state, issue=issue, booking_ref="TBOH-418230", quote=_make_quote(1_840_000)
+    )
+
+    def safe(note: str) -> bool:
+        return reasoner._note_is_safe(state, issue_id=issue.id, candidates=options, note=note)
+
+    assert not safe("Requested cancellation under standard policy incurs a 1 night charge of 1840000.")
+    assert safe("Requested cancellation under the standard policy incurs a 1 night charge of ₹18,400.")

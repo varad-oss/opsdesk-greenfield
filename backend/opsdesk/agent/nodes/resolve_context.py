@@ -383,6 +383,9 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
 
     for issue in state.issues:
         outcome = await _resolve_single_issue(state, hooks, principal=principal, tools=tools, issue=issue)
+        if outcome == "resolved" and "booking_ref" in issue.missing:
+            # The model may list the reference as missing when the agency named the travellers instead.
+            issue.missing = [m for m in issue.missing if m != "booking_ref"]
         if outcome == "ambiguous":
             ambiguous_issues.append(issue)
         elif outcome == "missing":

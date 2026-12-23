@@ -458,3 +458,21 @@ def test_reconcile_names_a_missing_room_type_in_the_code_the_agent_asks_about() 
     )
 
     assert nlu.reconcile(text, raw).issues[0].missing == ["target_room_type"]
+
+
+def test_reconcile_names_a_missing_booking_reference_in_the_agent_code() -> None:
+    """So the resolver can clear it once it finds the booking, instead of showing "Still needed"."""
+    text = "Please cancel the Rao hotel in Dubai."
+    raw = nlu.NluParseOutput(
+        issues=[
+            nlu.NluIssue(
+                summary="Cancel the Rao hotel in Dubai.",
+                intent_code="cancellation",
+                explicit_request="cancel_booking",
+                entities=nlu.NluEntities(traveller_names=["Rao"], cities=["Dubai"]),
+                missing=["Hotel booking reference or hotel name", "Reason for cancellation"],
+            )
+        ]
+    )
+
+    assert nlu.reconcile(text, raw).issues[0].missing == ["booking_ref", "Reason for cancellation"]

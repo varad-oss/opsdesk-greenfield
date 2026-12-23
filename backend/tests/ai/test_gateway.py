@@ -113,6 +113,12 @@ def test_pricing_is_integer_paise_rounded_up() -> None:
     assert price_call("unknown", Usage()).amount_minor == 0
 
 
+def test_gemini_free_tier_costs_nothing_rather_than_the_sonnet_default() -> None:
+    usage = Usage(input_tokens=1_000_000, output_tokens=1_000_000)
+    assert price_call("gemini-3-flash-preview", usage) == Money.zero()
+    assert price_call("gemini-3.5-flash-lite", usage) == Money.zero()
+
+
 async def test_budget_exceeded_stops_the_run() -> None:
     class Live:
         name = "anthropic"

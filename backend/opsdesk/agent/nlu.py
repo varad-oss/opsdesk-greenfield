@@ -218,6 +218,11 @@ _POSSESSIVE_NAME_RE = re.compile(
     r"\b(?:the\s+)?([A-Z][a-z]{2,})\s+(?:family|refund|booking|stay|hotel|cancellation|ka|ke|ki)\b"
 )
 _FOR_NAME_RE = re.compile(r"\bfor\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\b")
+# Titles and "family" a live model keeps around a name ("Mr & Mrs Rao", "the Kapoor family"); the booking
+# search matches bare names.
+_NAME_TITLES_RE = re.compile(
+    r"^(?:the\s+)?(?:(?:Mrs|Mr|Ms|Miss|Dr|Shri|Smt)\b\.?\s*(?:(?:&|and)\s+)?)*|(?:'s|\s+family)$", re.IGNORECASE
+)
 
 
 class NluEntities(BaseModel):
@@ -461,6 +466,20 @@ def _mentioned(value: str, text: str) -> bool:
     )
 
 
+_ROOM_DETAIL_RE = re.compile(r"\b(?:room|upgrade|category|bed)\b", re.IGNORECASE)
+
+
+def _missing_codes(intent_code: str, missing: list[str]) -> list[str]:
+    """The agent asks about missing details by code; a live model describes them in words."""
+    codes: list[str] = []
+    for item in _dedupe(missing):
+        if intent_code == "amendment_room" and _ROOM_DETAIL_RE.search(item):
+            item = "target_room_type"
+        if item not in codes:
+            codes.append(item)
+    return codes
+
+
 def reconcile(text: str, raw: NluParseOutput) -> ReconciledNlu:
     """Reconcile structured model output against deterministic extractors and frozen taxonomies."""
     det_refs = extract_booking_refs(text)
@@ -507,13 +526,19 @@ def reconcile(text: str, raw: NluParseOutput) -> ReconciledNlu:
         names: list[str] = []
         for kind, values, kept in (
             ("city", item.entities.cities, cities),
-            ("name", item.entities.traveller_names, names),
+            ("name", [_NAME_TITLES_RE.sub("", v).strip() for v in item.entities.traveller_names], names),
         ):
             for value in _dedupe(values):
                 if _mentioned(value, text):
                     kept.append(value)
                 else:
                     notes.append(f"dropped invented {kind} {value}")
+        # Only known city names search bookings; anything else (an airport code like DXB) gives way to the
+        # cities the text and this issue's own summary both name.
+        known_cities = _dedupe([c for value in cities for c in extract_cities(value)])
+        if known_cities != cities:
+            notes.extend(f"dropped non-city {value}" for value in cities if not extract_cities(value))
+            cities = known_cities or [c for c in extract_cities(item.summary) if c in det_cities]
         dates = _dedupe(item.entities.dates)
         flights = _dedupe(item.entities.flights)
 
@@ -530,7 +555,7 @@ def reconcile(text: str, raw: NluParseOutput) -> ReconciledNlu:
                     flights=flights,
                 ),
                 cities=cities,
-                missing=_dedupe(item.missing),
+                missing=_missing_codes(intent_code, item.missing),
                 ambiguities=_dedupe(item.ambiguities),
             )
         )
@@ -576,6 +601,17 @@ def reconcile(text: str, raw: NluParseOutput) -> ReconciledNlu:
                 )
             )
         notes.append(f"added missed ref {ref}")
+
+    # A waiver asked for on a booking that is also being cancelled is part of that cancellation: the cancel
+    # flow already weighs waivers, and a second issue would quote and ask twice.
+    cancels = [i for i in reconciled if i.explicit_request in ("cancel_booking", "cancel_item")]
+    for waiver in [i for i in reconciled if i.intent_code == "cancellation_waiver"]:
+        refs = set(waiver.entities.booking_refs)
+        # Same booking by ref; with no ref, only when the message is just this cancellation and this waiver.
+        same = [c for c in cancels if refs & set(c.entities.booking_refs)] if refs else cancels
+        if same and (refs or len(reconciled) == 2):
+            reconciled.remove(waiver)
+            notes.append(f"folded waiver request into cancellation of {', '.join(sorted(refs)) or 'the booking'}")
 
     return ReconciledNlu(issues=reconciled, notes=notes)
 

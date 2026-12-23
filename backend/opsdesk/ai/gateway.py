@@ -129,6 +129,9 @@ PRICE_INR_PER_MTOK: dict[str, tuple[int, int]] = {
     "claude-sonnet": (255, 1275),
     "claude-opus": (425, 2125),
     "claude-fable": (425, 2125),
+    # The demo runs on Gemini's free tier (23 Dec), so a call really costs nothing. Put list prices here
+    # before moving to a paid key.
+    "gemini-": (0, 0),
 }
 DEFAULT_PRICE_INR_PER_MTOK = (255, 1275)
 

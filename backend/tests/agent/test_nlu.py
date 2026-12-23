@@ -121,6 +121,42 @@ def test_reconcile_drops_invented_refs_and_amounts_and_adds_missed_refs() -> Non
     assert any("bogus_action" in n for n in rec.notes)
 
 
+def test_reconcile_cleans_live_model_names_and_cities_so_the_booking_search_can_match() -> None:
+    """A real model (Gemini, 23 Dec) wrote names with titles and airport codes for cities; the booking
+    search needs bare surnames and city names, so each is mapped back to what the text says."""
+    text = (
+        "Hi, Mr & Mrs Rao were flying BOM-DXB on SkyIndus SI 421 but the airline cancelled it. Please cancel "
+        "their Dubai hotel without charges. Also the Kapoor refund for Phuket still hasn't come. And can you "
+        "check the Singapore booking for Ms Iyer next month is reconfirmed?"
+    )
+    raw = nlu.NluParseOutput(
+        issues=[
+            nlu.NluIssue(
+                summary="Cancel Dubai hotel booking for Mr & Mrs Rao without charges.",
+                intent_code="cancellation",
+                explicit_request="cancel_booking",
+                entities=nlu.NluEntities(traveller_names=["Mr & Mrs Rao"], cities=["BOM", "DXB"]),
+            ),
+            nlu.NluIssue(
+                summary="Check delayed refund status for Kapoor's Phuket booking.",
+                intent_code="refund_status",
+                explicit_request="refund_chase",
+                entities=nlu.NluEntities(traveller_names=["Kapoor"], cities=["Phuket"]),
+            ),
+            nlu.NluIssue(
+                summary="Reconfirm Singapore hotel booking for Ms Iyer next month.",
+                intent_code="reconfirmation",
+                explicit_request="information",
+                entities=nlu.NluEntities(traveller_names=["Ms Iyer"], cities=["Singapore"]),
+            ),
+        ]
+    )
+
+    rec = nlu.reconcile(text, raw)
+    assert [i.entities.traveller_names for i in rec.issues] == [["Rao"], ["Kapoor"], ["Iyer"]]
+    assert [i.cities for i in rec.issues] == [["Dubai"], ["Phuket"], ["Singapore"]]
+
+
 # ---------------------------------------------------------------- 3. Flagship 3-issue flow
 
 
@@ -356,3 +392,69 @@ def test_reconcile_drops_invented_names_and_cities() -> None:
     assert out.issues[0].entities.traveller_names == ["Rao"]
     assert out.issues[0].cities == ["Dubai"]
     assert "dropped invented name Kapoor" in out.notes and "dropped invented city Phuket" in out.notes
+
+
+def test_reconcile_folds_a_waiver_request_into_the_cancellation_of_the_same_booking() -> None:
+    """Gemini split "cancel TBOH-505001 without penalty" into a cancellation and a waiver; the cancellation
+    flow already weighs the waiver, so a separate issue would double the work."""
+    text = "Attached SI 512 cancel notice for Ritu Banerjee, pls cancel TBOH-505001 without penalty."
+    ents = nlu.NluEntities(booking_refs=["TBOH-505001"], traveller_names=["Ritu Banerjee"])
+    raw = nlu.NluParseOutput(
+        issues=[
+            nlu.NluIssue(
+                summary="Cancel TBOH-505001.",
+                intent_code="cancellation",
+                explicit_request="cancel_booking",
+                entities=ents,
+            ),
+            nlu.NluIssue(
+                summary="Waive the penalty on TBOH-505001.",
+                intent_code="cancellation_waiver",
+                explicit_request="apply_waiver",
+                entities=ents,
+            ),
+        ]
+    )
+
+    rec = nlu.reconcile(text, raw)
+    assert [(i.intent_code, i.explicit_request) for i in rec.issues] == [("cancellation", "cancel_booking")]
+    assert "folded waiver request into cancellation of TBOH-505001" in rec.notes
+
+
+def test_reconcile_keeps_a_waiver_on_another_booking() -> None:
+    text = "Cancel TBOH-505001, and apply the medical waiver on TBOH-505003."
+    raw = nlu.NluParseOutput(
+        issues=[
+            nlu.NluIssue(
+                summary="Cancel TBOH-505001.",
+                intent_code="cancellation",
+                explicit_request="cancel_booking",
+                entities=nlu.NluEntities(booking_refs=["TBOH-505001"]),
+            ),
+            nlu.NluIssue(
+                summary="Medical waiver on TBOH-505003.",
+                intent_code="cancellation_waiver",
+                explicit_request="apply_waiver",
+                entities=nlu.NluEntities(booking_refs=["TBOH-505003"]),
+            ),
+        ]
+    )
+
+    assert len(nlu.reconcile(text, raw).issues) == 2
+
+
+def test_reconcile_names_a_missing_room_type_in_the_code_the_agent_asks_about() -> None:
+    text = "Client wants to upgrade the room on TBOH-504003, pls check."
+    raw = nlu.NluParseOutput(
+        issues=[
+            nlu.NluIssue(
+                summary="Upgrade the room on TBOH-504003.",
+                intent_code="amendment_room",
+                explicit_request="change_room",
+                entities=nlu.NluEntities(booking_refs=["TBOH-504003"]),
+                missing=["Desired room type or upgrade preference"],
+            )
+        ]
+    )
+
+    assert nlu.reconcile(text, raw).issues[0].missing == ["target_room_type"]

@@ -7,7 +7,7 @@ import re
 import time
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -628,3 +628,123 @@ async def rank_options_with_model(
     await persistence.upsert_step(principal, step)
     hooks.emit(state.session_id, StepCompletedEvent(data=step))
     return ranked
+
+
+# --- Amendments and credits -------------------------------------------------------------------------------------
+
+# Requests the agent quotes through the ledger and executes after consent, one per run.
+TRANSACTIONAL_REQUESTS: frozenset[str] = frozenset(
+    {"cancel_booking", "cancel_item", "change_dates", "change_room", "name_correction", "issue_credit"}
+)
+AMENDMENT_REQUESTS: frozenset[str] = frozenset({"change_room", "name_correction", "issue_credit"})
+# The detail an amendment cannot go ahead without, by intent; asked for once when missing.
+MISSING_DETAIL: dict[str, str] = {"amendment_room": "target_room_type", "amendment_name": "corrected_name"}
+
+_OPTION_KIND: dict[str, Literal["amend_name", "amend_room", "credit"]] = {
+    "name_correction": "amend_name",
+    "change_room": "amend_room",
+    "issue_credit": "credit",
+}
+_CAPITALISED_RUN_RE = re.compile(r"[A-Z][A-Za-z'’-]+(?:\s+[A-Z][A-Za-z'’-]+){0,3}")
+_ROOM_TARGET_RE = re.compile(r"\bto\s+(?:an?\s+|the\s+)?([A-Z][a-z][\w-]*(?:\s+[A-Z][a-z][\w-]*){0,4})")
+_REQUESTED_DETAIL_RE = re.compile(r"\(requested detail: ([^)]+)\)")
+# How close a corrected spelling must be to the booked name; anything further is a name change, not a typo.
+NAME_SIMILARITY_FLOOR = 0.75
+
+
+def corrected_name_from_answer(answer: str) -> str | None:
+    """The name in a reply such as "Exact spelling is Shruthi Nambiar." (the last capitalised run of words)."""
+    runs = [m.group(0) for m in _CAPITALISED_RUN_RE.finditer(answer)]
+    multi = [r for r in runs if " " in r]
+    picked = multi or runs
+    return picked[-1] if picked else None
+
+
+def name_correction_params(issue: CaseIssue, travellers: list[str]) -> dict[str, object] | None:
+    """Which booked traveller to correct, and to what. None when either is unclear or it is not a spelling fix."""
+    from difflib import SequenceMatcher
+
+    names = [n.strip() for n in issue.entities.traveller_names if n.strip()]
+    new = [n for n in names if n not in travellers]
+    if not new or not travellers:
+        return None
+    new_name = new[-1]
+    booked = [n for n in names if n in travellers]
+    if booked:
+        traveller = booked[0]
+    else:
+        traveller = max(travellers, key=lambda t: SequenceMatcher(None, t.lower(), new_name.lower()).ratio())
+    if SequenceMatcher(None, traveller.lower(), new_name.lower()).ratio() < NAME_SIMILARITY_FLOOR:
+        return None
+    return {"traveller": traveller, "new_name": new_name}
+
+
+def room_change_params(issue: CaseIssue, texts: list[str]) -> dict[str, object] | None:
+    """The room asked for: an answer to the room question first, then "... to Deluxe Twin" in the request."""
+    answered = _REQUESTED_DETAIL_RE.search(issue.summary)
+    if answered:
+        return {"room_type": answered.group(1).strip()}
+    for text in [issue.summary, *texts]:
+        match = _ROOM_TARGET_RE.search(text)
+        if match:
+            return {"room_type": match.group(1).strip()}
+    return None
+
+
+def credit_params(issue: CaseIssue, texts: list[str]) -> dict[str, object] | None:
+    """The one amount asked for. A model may drop the rupee sign, so the request's own words decide then."""
+    from opsdesk.agent.nlu import extract_amounts
+
+    amounts = extract_amounts(" ".join(issue.entities.amounts))
+    if not amounts:
+        amounts = extract_amounts(" ".join(texts))
+    if len(amounts) != 1:
+        return None
+    return {"amount_minor": amounts[0].amount_minor, "reason": issue.summary[:200]}
+
+
+def amendment_params(issue: CaseIssue, travellers: list[str], texts: list[str]) -> dict[str, object] | None:
+    if issue.explicit_request == "name_correction":
+        return name_correction_params(issue, travellers)
+    if issue.explicit_request == "change_room":
+        return room_change_params(issue, texts)
+    if issue.explicit_request == "issue_credit":
+        return credit_params(issue, texts)
+    return None
+
+
+def generate_amendment_options(
+    state: CaseFile, *, issue: CaseIssue, booking_ref: str, quote: LedgerQuote
+) -> list[ResolutionOption]:
+    """The one option for a complete name correction, room change or credit request: do what was asked."""
+    params = quote.params
+    if quote.operation_type == "name_correction":
+        title = f"Correct the traveller name on {booking_ref} to {params.get('new_name')}"
+        explanation = (
+            f"Corrects {params.get('traveller')} to {params.get('new_name')} on booking {booking_ref}: "
+            f"charge {format_inr(quote.breakdown.charge)}."
+        )
+    elif quote.operation_type == "change_room":
+        title = f"Change the room on {booking_ref} to {params.get('room_type')}"
+        explanation = (
+            f"Changes booking {booking_ref} to {params.get('room_type')} ({quote.policy_tier_label}): "
+            f"charge {format_inr(quote.breakdown.charge)}."
+        )
+    else:
+        title = f"Credit {format_inr(quote.breakdown.refund)} to the agency for {booking_ref}"
+        explanation = f"Issues an agency credit of {format_inr(quote.breakdown.refund)} against booking {booking_ref}."
+    return [
+        ResolutionOption(
+            id=deterministic_id("rop", state.run_id, issue.id, _OPTION_KIND[quote.operation_type]),
+            issue_id=issue.id,
+            kind=_OPTION_KIND[quote.operation_type],
+            title=title,
+            explanation=explanation,
+            quote_id=quote.id,
+            charge=quote.breakdown.charge,
+            is_requested_action=True,
+            is_retention_offer=False,
+            recommended=True,
+            rank=1,
+        )
+    ]

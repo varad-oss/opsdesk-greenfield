@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from opsdesk.cases import service
+from opsdesk.cases.bookings import BookingSource, extra_booking_source
 from opsdesk.cases.rules import theme_id
 from opsdesk.cases.schemas import (
     CreatedVia,
@@ -38,12 +39,48 @@ from opsdesk.sla.public import Priority, TicketSla
 transaction = service.transaction
 
 __all__ = [
-    "CreateTicket", "CreatedVia", "Escalation", "EscalationState", "EscalationSummary", "Intent", "IntentCode",
-    "IntentSource", "LinkReason", "LinkedTicket", "MessageKind", "OpenCounts", "Priority", "ThemeActivity", "Ticket",
-    "TicketFilters", "TicketLink", "TicketMessage", "TicketSla", "TicketStatus", "TimelineEvent", "add_message",
-    "agencies_with_open_tickets", "agencies_with_tickets_since", "append_timeline", "assign", "at_risk",
-    "create_ticket", "escalate", "export_tickets", "find_tickets", "get_ticket", "open_counts", "open_load",
-    "set_status", "set_themes", "theme_activity", "theme_id", "tickets_since", "transaction",
+    "BookingSource",
+    "CreateTicket",
+    "CreatedVia",
+    "Escalation",
+    "EscalationState",
+    "EscalationSummary",
+    "Intent",
+    "IntentCode",
+    "IntentSource",
+    "LinkReason",
+    "LinkedTicket",
+    "MessageKind",
+    "OpenCounts",
+    "Priority",
+    "ThemeActivity",
+    "Ticket",
+    "TicketFilters",
+    "TicketLink",
+    "TicketMessage",
+    "TicketSla",
+    "TicketStatus",
+    "TimelineEvent",
+    "add_message",
+    "agencies_with_open_tickets",
+    "agencies_with_tickets_since",
+    "append_timeline",
+    "assign",
+    "at_risk",
+    "create_ticket",
+    "escalate",
+    "export_tickets",
+    "extra_booking_source",
+    "find_tickets",
+    "get_ticket",
+    "open_counts",
+    "open_load",
+    "set_status",
+    "set_themes",
+    "theme_activity",
+    "theme_id",
+    "tickets_since",
+    "transaction",
 ]  # fmt: skip
 
 

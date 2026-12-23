@@ -28,6 +28,17 @@ from opsdesk.core.tools import ToolSpec
 __all__ = ["enforce_requested_cancellation_first", "run"]
 
 
+_NOUN = {"name_correction": "name correction", "change_room": "room change", "issue_credit": "agency credit"}
+_UNCLEAR_AMENDMENT = {
+    "name_correction": (
+        "The corrected name for {ref} is not a spelling fix of a booked traveller; "
+        "an operations specialist will confirm the change with the hotel."
+    ),
+    "change_room": "The room type to change to on {ref} was not clear; an operations specialist will follow up.",
+    "issue_credit": "The credit amount for {ref} was not clear; an operations specialist will follow up.",
+}
+
+
 async def _ensure_policy_rule(
     state: CaseFile,
     hooks: NodeHooks,
@@ -396,6 +407,63 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
                 quote=quote,
                 alternatives=alternatives,
             )
+            state.options_by_issue[issue.id] = options
+            for opt in options:
+                await persistence.upsert_option(principal, opt, state.run_id)
+            hooks.emit(state.session_id, OperationUpdatedEvent(data=op))
+            hooks.emit(
+                state.session_id,
+                OptionsPresentedEvent(data=OptionsPresentedData(issue_id=issue.id, options=options)),
+            )
+            continue
+
+        # 1c. Actionable name correction, room change or agency credit -> quote through ledger, one option.
+        if issue.id == state.actionable_issue_id and issue.explicit_request in reasoner.AMENDMENT_REQUESTS:
+            booking = state.bookings.get(ref)
+            texts = [m.content for m in state.messages if m.role == "user"]
+            params = reasoner.amendment_params(issue, booking.travellers if booking else [], texts)
+            if params is None:
+                state.handoff_reasons_by_issue[issue.id] = _UNCLEAR_AMENDMENT[issue.explicit_request or ""].format(
+                    ref=ref
+                )
+                state.actionable_issue_id = None
+                continue
+            step_id = (
+                deterministic_id("stp", state.run_id, "reason", issue.id)
+                if state.requote_round == 0
+                else deterministic_id("stp", state.run_id, "reason", issue.id, f"r{state.requote_round}")
+            )
+            call = await registry.execute(
+                "transactions.quote_operation",
+                {
+                    "operation_type": issue.explicit_request,
+                    "booking_ref": ref,
+                    "session_id": state.session_id,
+                    "params": params,
+                },
+                principal=principal,
+                stage="reason",
+                run_id=state.run_id,
+                step_id=step_id,
+                session_id=state.session_id,
+                tools=tools,
+            )
+            state.steps.append(call.step)
+            state.step_counter += 1
+            await persistence.upsert_step(principal, call.step)
+            hooks.emit(state.session_id, StepCompletedEvent(data=call.step))
+
+            quoted = adapters.to_quote_output(call.result.data) if call.result.ok else None
+            if quoted is None:
+                err_code = call.result.error.code if call.result.error else "error"
+                if await _handle_quote_failure(
+                    state, hooks, issue=issue, ref=ref, err_code=err_code, action_label=_NOUN[issue.explicit_request]
+                ):
+                    return state
+                continue
+            op = quoted.operation
+            state.operations = [existing for existing in state.operations if existing.id != op.id] + [op]
+            options = reasoner.generate_amendment_options(state, issue=issue, booking_ref=ref, quote=quoted.quote)
             state.options_by_issue[issue.id] = options
             for opt in options:
                 await persistence.upsert_option(principal, opt, state.run_id)

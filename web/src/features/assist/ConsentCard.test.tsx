@@ -145,3 +145,34 @@ test('superseded consent after requote shows its own charge rather than the newe
   expect(screen.queryByText('₹25,000.00')).not.toBeInTheDocument()
   expect(screen.getByText('TBOH-418230')).toBeInTheDocument()
 })
+
+test('a credit or a name fix is not labelled as a cancellation', () => {
+  const credit = {
+    ...F1_OPERATION,
+    type: 'issue_credit' as const,
+    quote: {
+      ...F1_OPERATION.quote,
+      operation_type: 'issue_credit' as const,
+      policy_tier_label: 'agency credit',
+      breakdown: {
+        ...F1_OPERATION.quote.breakdown,
+        charge: { amount_minor: 0, currency: 'INR' as const },
+        refund: { amount_minor: 500_000, currency: 'INR' as const },
+      },
+    },
+  }
+  const { unmount } = renderWithQuery(<ConsentCard consent={F1_CONSENT_REQUEST} operation={credit} />)
+  expect(screen.getByText('Credit on approval')).toBeInTheDocument()
+  expect(screen.queryByText('Cancellation tier')).not.toBeInTheDocument()
+  expect(screen.queryByText('Refund on approval')).not.toBeInTheDocument()
+  unmount()
+
+  const name = {
+    ...credit,
+    type: 'name_correction' as const,
+    quote: { ...credit.quote, operation_type: 'name_correction' as const, policy_tier_label: 'name correction' },
+  }
+  renderWithQuery(<ConsentCard consent={F1_CONSENT_REQUEST} operation={name} />)
+  expect(screen.getByText('Terms')).toBeInTheDocument()
+  expect(screen.queryByText(/on approval/)).not.toBeInTheDocument()
+})

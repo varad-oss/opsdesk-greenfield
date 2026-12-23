@@ -49,6 +49,8 @@ ExplicitRequest = (
 OptionKind = Literal[
     "cancel",
     "amend_dates",
+    "amend_name",
+    "amend_room",
     "alternative_hotel",
     "waiver_then_cancel",
     "credit",

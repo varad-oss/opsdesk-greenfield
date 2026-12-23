@@ -5,6 +5,9 @@ from __future__ import annotations
 import asyncio
 import json
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import datetime
 from typing import Literal, Protocol
 
 import httpx
@@ -13,7 +16,8 @@ from pydantic import BaseModel, Field, ValidationError
 from opsdesk.agent.evals.scenario import Scenario, World
 from opsdesk.agent.events import STREAM, AgentStreamEvent
 from opsdesk.agent.schemas import AssistSessionView, RunDetail
-from opsdesk.agent.standins import use_standin_tools
+from opsdesk.agent.standins import standin_store, use_standin_tools
+from opsdesk.cases import public as cases
 from opsdesk.core.tenancy import Principal
 from opsdesk.core.testing import DEMO_PRINCIPALS, auth_headers
 
@@ -175,6 +179,22 @@ async def _drain_stream(
     return last_event_id
 
 
+@contextmanager
+def standin_ticket_bookings() -> Iterator[None]:
+    """Let ticket creation find bookings that exist only in the eval world, like the agent's tools do.
+
+    Scenario bookings live in the stand-in store, while `cases` checks the real booking system. Without
+    this every hand-off on a scenario booking failed to open its ticket.
+    """
+
+    async def source(booking_ref: str) -> tuple[str, datetime] | None:
+        snapshot = standin_store().bookings.get(booking_ref)
+        return (snapshot.agency_id, snapshot.check_in) if snapshot is not None else None
+
+    with cases.extra_booking_source(source):
+        yield
+
+
 async def play(
     scenario: Scenario,
     client: httpx.AsyncClient,
@@ -188,7 +208,7 @@ async def play(
     Never raises on agent HTTP errors, validation errors, or timeouts; all failures
     are captured in Recording.errors so the harness reports them honestly.
     """
-    with use_standin_tools(True):
+    with use_standin_tools(True), standin_ticket_bookings():
         return await _play_impl(scenario, client, attempt=attempt, world=world, timeout_s=timeout_s)
 
 

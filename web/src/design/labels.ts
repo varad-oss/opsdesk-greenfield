@@ -82,6 +82,8 @@ const WORDS: Record<string, string> = {
   special_assistance: 'Special assistance',
   cancel: 'Cancel',
   amend_dates: 'Change dates',
+  amend_name: 'Correct name',
+  amend_room: 'Change room',
   date_change: 'Change dates',
   alternative_hotel: 'Alternative hotel',
   waiver_then_cancel: 'Waiver, then cancel',

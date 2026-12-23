@@ -89,3 +89,37 @@ async def test_standin_world_moves_the_clock_so_a_silent_supplier_is_followed_up
 
     assert not any("not yet wired" in w for w in recording.warnings)
     assert any("advanced the clock 26h" in w for w in recording.warnings)
+
+
+async def test_tickets_can_be_opened_for_bookings_that_exist_only_in_the_eval_world() -> None:
+    """Hand-offs on eval-only bookings used to fail ticket creation, so the case reached no one."""
+    from datetime import UTC, datetime
+
+    from opsdesk.agent.evals.runner import standin_ticket_bookings
+    from opsdesk.agent.standins import BookingSnapshot
+    from opsdesk.cases import bookings
+    from opsdesk.core.errors import ProblemError
+    from opsdesk.core.money import Money
+
+    check_in = datetime(2027, 1, 10, 8, 30, tzinfo=UTC)
+    standin_store().add_booking(
+        BookingSnapshot(
+            ref="TBOH-777001",
+            agency_id="agy_flc",
+            travellers=["Test Guest"],
+            hotel="Eval Hotel",
+            city="Dubai",
+            supplier_id="sup_eval",
+            nights=2,
+            paid=Money(amount_minor=100_000),
+            check_in=check_in,
+        )
+    )
+    with standin_ticket_bookings():
+        details = await bookings.look_up("TBOH-777001", "agy_flc")
+        assert details.check_in_at == check_in
+        with pytest.raises(ProblemError) as other_agency:
+            await bookings.look_up("TBOH-777001", "agy_mns")
+        assert other_agency.value.code == "validation_failed"
+    with pytest.raises(ProblemError):  # outside the eval world the booking system decides again
+        await bookings.look_up("TBOH-777001", "agy_flc")

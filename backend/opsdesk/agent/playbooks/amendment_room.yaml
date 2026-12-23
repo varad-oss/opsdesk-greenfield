@@ -1,0 +1,27 @@
+id: amendment_room
+version: "1.0.0"
+intents:
+  - amendment_room
+required_facts:
+  - booking_ref
+steps:
+  - id: get_booking
+    tool: travel.get_booking
+    args:
+      booking_ref: "{booking_ref}"
+    optional: false
+    depends_on: []
+policy_rules: []
+option_generators:
+  - amendment_quote
+consent:
+  required: true
+  conditions:
+    - max_charge
+verification:
+  tool: transactions.verify_operation
+  required: true
+follow_ups: []
+handoff_when:
+  - manual_amendment_required
+  - booking_not_found

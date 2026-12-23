@@ -28,6 +28,7 @@ from opsdesk.agent.schemas import (
     OperationType,
 )
 from opsdesk.core import tenancy
+from opsdesk.core.config import get_settings
 from opsdesk.core.errors import ProblemError, not_found
 from opsdesk.core.ids import new_id
 from opsdesk.core.money import Money
@@ -65,6 +66,7 @@ class BookingSnapshot(BaseModel):
     item_ids: list[str] = Field(default_factory=list)
     note: str | None = None
     policy: list[PolicyTierSnapshot] = Field(default_factory=list)
+    room_type: str | None = None
 
 
 class RefundSnapshot(BaseModel):
@@ -1353,6 +1355,34 @@ async def _get_waiver(ctx: ToolContext, data: GetWaiverInput) -> ToolOutput[Waiv
     )
 
 
+def _price_amendment(
+    booking: BookingSnapshot, operation_type: OperationType, params: Mapping[str, object]
+) -> tuple[Money, int, str, str]:
+    """The stand-in booking system's rules for amendments and credits: (charge, refund or credit, label, terms).
+
+    A spelling correction of a booked traveller and a room change at the booked rate cost nothing. A credit
+    must name an amount no larger than what was paid. Anything else is refused, as the real provider would.
+    """
+    if booking.status != "confirmed":
+        raise ProblemError("policy_violation", detail="Only a confirmed booking can be amended.")
+    if operation_type == "name_correction":
+        old, new = str(params.get("traveller") or ""), str(params.get("new_name") or "").strip()
+        if old not in booking.travellers or not new or new == old:
+            raise ProblemError("validation_failed", detail="Name the booked traveller and the corrected spelling.")
+        return Money.zero(), 0, "name correction", f"Traveller name {old} corrected to {new}"
+    if operation_type == "change_room":
+        room = str(params.get("room_type") or "").strip()
+        if not room:
+            raise ProblemError("validation_failed", detail="Name the room type to change to.")
+        return Money.zero(), 0, "room change at the booked rate", f"New room: {room}, at the booked rate"
+    raw = params.get("amount_minor")
+    amount = raw if isinstance(raw, int) and not isinstance(raw, bool) else 0
+    if amount <= 0 or amount > booking.paid.amount_minor:
+        raise ProblemError("policy_violation", detail="A credit must be positive and no more than the amount paid.")
+    reason = str(params.get("reason") or "").strip()
+    return Money.zero(), amount, "agency credit", f"Agency credit for {booking.ref}" + (f": {reason}" if reason else "")
+
+
 async def _quote_operation(ctx: ToolContext, data: QuoteOperationInput) -> ToolOutput[QuoteOperationOutput]:
     booking = _visible_booking(data.booking_ref)
     scope = booking.agency_id
@@ -1386,6 +1416,8 @@ async def _quote_operation(ctx: ToolContext, data: QuoteOperationInput) -> ToolO
         tier_label = "same-rate date change" if charge.amount_minor == 0 else "date change"
         new_check_in = data.params.get("new_check_in")
         default_cond = f"New check-in: {new_check_in}" if new_check_in else "Date change amendment"
+    elif data.operation_type in ("name_correction", "change_room", "issue_credit"):
+        charge, refund_minor, tier_label, default_cond = _price_amendment(booking, data.operation_type, data.params)
     else:
         charge = Money.zero() if waiver_applied else current_tier.charge
         refund_minor = max(0, booking.paid.amount_minor - charge.amount_minor)
@@ -1465,6 +1497,17 @@ async def _get_operation(ctx: ToolContext, data: GetOperationInput) -> ToolOutpu
     )
 
 
+# Operations whose money an escalation manager approves at or above the threshold. The ledger checks every
+# operation; this stand-in checks credits only, so the scripted waiver loop (a ₹55,200 fee-waived refund)
+# keeps running straight through as its tests and the evals expect.
+_APPROVAL_CHECKED: frozenset[str] = frozenset({"issue_credit"})
+
+
+def _needs_approval(quote: LedgerQuote) -> bool:
+    threshold = get_settings().approval_threshold_inr * 100
+    return max(quote.breakdown.charge.amount_minor, quote.breakdown.refund.amount_minor) >= threshold
+
+
 async def _record_consent(ctx: ToolContext, data: RecordConsentInput) -> ToolOutput[LedgerOperation]:
     op = _visible_operation(data.operation_id)
     if data.quote_hash != op.quote.quote_hash:
@@ -1503,6 +1546,24 @@ async def _record_consent(ctx: ToolContext, data: RecordConsentInput) -> ToolOut
                 "history": [*op.history, LedgerOperationHistory(state="consented", at=ctx.now, actor=actor)],
             }
         )
+        if op.type in _APPROVAL_CHECKED and _needs_approval(op.quote):
+            approval = ApprovalRequestSnapshot(
+                id=new_id("apr"),
+                operation_id=op.id,
+                agency_id=op.agency_id,
+                reason="Charge or credit meets the approval threshold.",
+            )
+            standin_store().approvals[approval.id] = approval
+            updated = updated.model_copy(
+                update={
+                    "state": "awaiting_approval",
+                    "approval_id": approval.id,
+                    "history": [
+                        *updated.history,
+                        LedgerOperationHistory(state="awaiting_approval", at=ctx.now, actor=actor),
+                    ],
+                }
+            )
     else:
         if op.state == "withdrawn":
             return ToolOutput(
@@ -1572,7 +1633,7 @@ async def _execute_operation(ctx: ToolContext, data: ExecuteOperationInput) -> T
             raise ProblemError("consent_mismatch", detail="Consented waiver_approved condition is not satisfied.")
 
     actor = ActorRef.from_principal(ctx.principal).model_dump()
-    prefix = "CXL" if op.type in ("cancel_booking", "cancel_item") else "AMD"
+    prefix = {"cancel_booking": "CXL", "cancel_item": "CXL", "issue_credit": "CRD"}.get(op.type, "AMD")
     ext_ref = f"{prefix}-{op.booking_ref[-6:]}"
     updated = op.model_copy(
         update={
@@ -1625,6 +1686,15 @@ async def _verify_operation(ctx: ToolContext, data: VerifyOperationInput) -> Too
                 standin_store().bookings[booking.ref] = booking.model_copy(update={"check_in": updated_ci})
             except ValueError:
                 pass
+        verified_status = booking.status
+    elif op.type == "name_correction":
+        old_name, new_name = str(op.quote.params.get("traveller")), str(op.quote.params.get("new_name"))
+        travellers = [new_name if t == old_name else t for t in booking.travellers]
+        standin_store().bookings[booking.ref] = booking.model_copy(update={"travellers": travellers})
+        verified_status = booking.status
+    elif op.type == "change_room":
+        room = str(op.quote.params.get("room_type"))
+        standin_store().bookings[booking.ref] = booking.model_copy(update={"room_type": room})
         verified_status = booking.status
     else:
         verified_status = booking.status

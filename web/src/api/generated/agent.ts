@@ -790,7 +790,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "cancel" | "amend_dates" | "alternative_hotel" | "waiver_then_cancel" | "credit" | "refund_chase" | "reconfirm" | "special_assistance" | "escalate" | "no_action";
+            kind: "cancel" | "amend_dates" | "amend_name" | "amend_room" | "alternative_hotel" | "waiver_then_cancel" | "credit" | "refund_chase" | "reconfirm" | "special_assistance" | "escalate" | "no_action";
             /** Quote Id */
             quote_id?: string | null;
             /** Rank */

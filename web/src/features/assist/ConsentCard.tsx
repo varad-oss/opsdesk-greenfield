@@ -59,6 +59,8 @@ export function ConsentCard({ consent, operation, singlePending = false, onUpdat
   const shortHash = consent.quote_hash.slice(-8)
   const opType = quote?.operation_type ?? operation?.type
   const opLabel = opType ? (OP_LABELS[opType] ?? opType) : 'Operation'
+  const isCancellation = opType === undefined || opType === 'cancel_booking' || opType === 'cancel_item'
+  const moneyBack = opType === 'issue_credit' ? 'Credit on approval' : isCancellation ? 'Refund on approval' : null
   const isSuperseded = consent.state === 'superseded'
   const isExpired = consent.state === 'expired'
 
@@ -167,7 +169,7 @@ export function ConsentCard({ consent, operation, singlePending = false, onUpdat
           {quote && (
             <>
               <div>
-                <dt className="text-muted">Cancellation tier</dt>
+                <dt className="text-muted">{isCancellation ? 'Cancellation tier' : 'Terms'}</dt>
                 <dd className="font-medium text-ink" title={`Policy ${quote.policy_version}`}>
                   {quote.policy_tier_label}
                 </dd>
@@ -182,12 +184,14 @@ export function ConsentCard({ consent, operation, singlePending = false, onUpdat
           </div>
           {quote && (
             <>
-              <div>
-                <dt className="text-muted">Refund on approval</dt>
-                <dd className="font-semibold text-success">
-                  <MoneyText value={quote.breakdown.refund} />
-                </dd>
-              </div>
+              {moneyBack && (
+                <div>
+                  <dt className="text-muted">{moneyBack}</dt>
+                  <dd className="font-semibold text-success">
+                    <MoneyText value={quote.breakdown.refund} />
+                  </dd>
+                </div>
+              )}
               <div>
                 <dt className="text-muted">Fees</dt>
                 <dd className="font-medium text-ink">

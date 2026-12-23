@@ -118,6 +118,10 @@ def create_request(
     op_verb = operation.type.replace("_", " ").capitalize()
     if operation.type == "change_dates":
         base_summary = f"{op_verb} {target} ({quote.policy_tier_label}): charge {_format_inr(charge)}."
+    elif operation.type in ("name_correction", "change_room"):
+        base_summary = f"{op_verb} on {target}: charge {_format_inr(charge)}."
+    elif operation.type == "issue_credit":
+        base_summary = f"Agency credit of {_format_inr(refund)} on {target}."
     else:
         base_summary = (
             f"{op_verb} {target} under '{quote.policy_tier_label}' tier: "

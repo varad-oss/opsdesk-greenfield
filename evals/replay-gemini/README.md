@@ -11,7 +11,7 @@ and gives the same result every time:
 cd backend && uv run python -m opsdesk.agent.evals --mode replay --replay-dir ../evals/replay-gemini
 ```
 
-Result on 23 Dec: 33 of 45 scenarios pass, 0 hard violations, issue F1 0.88. Live, a scenario took
+Result on 23 Dec: 37 of 45 scenarios pass, 0 hard violations, issue F1 0.88. Live, a scenario took
 5.9 s at p50 and 10.8 s at p95.
 
 A prompt or an agent change that alters a model input changes its hash, and that call then goes to

@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 
-from opsdesk.agent import adapters, conversation, handoff_composer, nlu, persistence, registry
+from opsdesk.agent import adapters, conversation, handoff_composer, nlu, persistence, reasoner, registry
 from opsdesk.agent.casefile import CaseFile, IssueContext
 from opsdesk.agent.conversation import ReplyPart
 from opsdesk.agent.events import (
@@ -18,6 +18,7 @@ from opsdesk.agent.events import (
 )
 from opsdesk.agent.nodes import NodeHooks, deterministic_id
 from opsdesk.agent.playbooks import playbook_for_intent
+from opsdesk.agent.reasoner import MISSING_DETAIL, TRANSACTIONAL_REQUESTS
 from opsdesk.agent.schemas import CaseIssue
 from opsdesk.agent.standins import (
     BookingSnapshot,
@@ -323,7 +324,7 @@ async def _select_actionable_and_route(
     await _gather_all_resolved_context(state, hooks, principal=principal, tools=tools)
 
     # shortcut: one transactional operation executes per run; additional ones hand off until sequenced
-    actionable_requests = {"cancel_booking", "cancel_item", "change_dates"}
+    actionable_requests = TRANSACTIONAL_REQUESTS
     actionable: CaseIssue | None = None
     for issue in state.issues:
         if issue.explicit_request in actionable_requests and issue.id in state.booking_ref_by_issue:
@@ -461,13 +462,11 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
         )
         return await _select_actionable_and_route(state, hooks, principal=principal, tools=tools)
 
-    # If a resolved room-amendment issue is missing the desired room category, ask one clarifying question.
+    # If a resolved amendment is missing what to change to (room category, corrected spelling), ask once.
     missing_detail_targets = [
         issue
         for issue in state.issues
-        if issue.id in state.booking_ref_by_issue
-        and issue.intent_code == "amendment_room"
-        and "target_room_type" in issue.missing
+        if issue.id in state.booking_ref_by_issue and MISSING_DETAIL.get(issue.intent_code) in issue.missing
     ]
     if missing_detail_targets and not state.clarify_prompted:
         target = missing_detail_targets[0]
@@ -492,7 +491,7 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
                     return state
                 state.handoff_reasons_by_issue.setdefault(
                     target.id,
-                    "Missing room category could not be clarified automatically; handed off to operations.",
+                    "The missing detail could not be clarified automatically; handed off to operations.",
                 )
                 return await _select_actionable_and_route(state, hooks, principal=principal, tools=tools)
             state.open_questions = [question]
@@ -507,7 +506,7 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
                     data=RunWaitingData(
                         run_id=state.run_id,
                         waiting_for="user",
-                        detail="Waiting for missing room category",
+                        detail="Waiting for a missing detail",
                     )
                 ),
             )
@@ -539,12 +538,19 @@ async def apply_answer(state: CaseFile, answer: str, hooks: NodeHooks) -> CaseFi
 
     if state.clarify_mode == "missing_detail":
         cleaned_answer = answer.strip()
+        detail = MISSING_DETAIL.get(issue.intent_code, "target_room_type")
+        if detail == "corrected_name":
+            cleaned_answer = reasoner.corrected_name_from_answer(cleaned_answer) or ""
         if not cleaned_answer:
             state.handoff_reasons_by_issue[issue.id] = (
                 "No room category or detail was provided for the requested change."
+                if detail == "target_room_type"
+                else "The corrected spelling of the traveller's name was not provided."
             )
         else:
-            issue.missing = [m for m in issue.missing if m != "target_room_type"]
+            issue.missing = [m for m in issue.missing if m != detail]
+            if detail == "corrected_name" and cleaned_answer not in issue.entities.traveller_names:
+                issue.entities.traveller_names.append(cleaned_answer)
             detail_tag = f"(requested detail: {cleaned_answer})"
             if detail_tag not in issue.summary:
                 issue.summary = f"{issue.summary} {detail_tag}".strip()

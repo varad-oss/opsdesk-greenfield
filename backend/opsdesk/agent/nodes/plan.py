@@ -12,7 +12,7 @@ from typing import Any, Literal
 import structlog
 from pydantic import BaseModel, Field
 
-from opsdesk.agent import handoff_composer, persistence
+from opsdesk.agent import handoff_composer, persistence, reasoner
 from opsdesk.agent.casefile import CaseFile, PlanAdaptationRecord, PlanStep
 from opsdesk.agent.events import StageChangedData, StageChangedEvent, StepCompletedEvent
 from opsdesk.agent.nodes import NodeHooks, deterministic_id
@@ -172,7 +172,7 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
             continue
         # Secondary transactional requests beyond the first actionable one are queued for handoff.
         if (
-            issue.explicit_request in ("cancel_booking", "cancel_item", "change_dates")
+            issue.explicit_request in reasoner.TRANSACTIONAL_REQUESTS
             and state.actionable_issue_id is not None
             and issue.id != state.actionable_issue_id
         ):

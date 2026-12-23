@@ -105,7 +105,10 @@ async def test_other_agency_and_other_roles_cannot_reach_the_session(api: httpx.
     ):
         response = await api.request(method, path, json=body, headers=h("arjun_bnr", "k-x"))
         assert response.status_code == 404, (path, response.text)
-    assert (await api.get("/assist/sessions", headers=h("arjun_bnr"))).json()["items"] == []
+    # Earlier tests may leave Arjun's own sessions in the shared database; none of Priya's may appear.
+    listed = (await api.get("/assist/sessions", headers=h("arjun_bnr"))).json()["items"]
+    assert session_id not in {item["id"] for item in listed}
+    assert {item["agency_id"] for item in listed} <= {"agy_bnr"}
     assert (await api.post("/assist/sessions", json={}, headers=h("anita"))).status_code == 403
     assert (await api.get("/assist/sessions")).status_code == 401
 

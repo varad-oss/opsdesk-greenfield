@@ -467,6 +467,7 @@ def _mentioned(value: str, text: str) -> bool:
 
 
 _ROOM_DETAIL_RE = re.compile(r"\b(?:room|upgrade|category|bed)\b", re.IGNORECASE)
+_NAME_DETAIL_RE = re.compile(r"\b(?:name|spelling|spelt|spelled)\b", re.IGNORECASE)
 _BOOKING_REF_DETAIL_RE = re.compile(r"\bbooking\s+(?:ref|reference|number|id)\b", re.IGNORECASE)
 
 
@@ -476,6 +477,8 @@ def _missing_codes(intent_code: str, missing: list[str]) -> list[str]:
     for item in _dedupe(missing):
         if intent_code == "amendment_room" and _ROOM_DETAIL_RE.search(item):
             item = "target_room_type"
+        elif intent_code == "amendment_name" and _NAME_DETAIL_RE.search(item):
+            item = "corrected_name"
         elif _BOOKING_REF_DETAIL_RE.search(item):
             item = "booking_ref"
         if item not in codes:

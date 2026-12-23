@@ -122,6 +122,8 @@ export type IssueId2 = string;
 export type Kind2 =
   | "cancel"
   | "amend_dates"
+  | "amend_name"
+  | "amend_room"
   | "alternative_hotel"
   | "waiver_then_cancel"
   | "credit"

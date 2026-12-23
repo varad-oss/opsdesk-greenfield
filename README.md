@@ -138,7 +138,7 @@ Measured on 23 Dec 2026, on synthetic data. The assistant was run two ways: agai
 
 | What | Gemini | Scripted |
 |---|---|---|
-| Assistant scenarios passed, 45 in 11 categories | **33/45 (73.3%)** | 33/45 (73.3%) |
+| Assistant scenarios passed, 45 in 11 categories | **37/45 (82.2%)** | 39/45 (86.7%) |
 | Hard-constraint violations: change without consent, cross-agency data, unsupported numbers, duplicate execution, instructions taken from documents, and two more | **0** in 45 scenarios | 0 |
 | Issue detection F1 | **0.88** | 0.93 |
 | Assistant run time per scenario, p50 / p95 | 5.9 s / 10.8 s | 0.14 s / 0.40 s |
@@ -147,7 +147,7 @@ Measured on 23 Dec 2026, on synthetic data. The assistant was run two ways: agai
 | Platform | Result |
 |---|---|
 | Export of 60,008 tickets, CSV or NDJSON | about 0.9 s, no row limit (Apple silicon laptop, database in Docker) |
-| Backend tests · web unit tests · browser tests | 1,059 · 169 · 50 |
+| Backend tests · web unit tests · browser tests | 1,096 · 182 · 50 |
 
 Both runs pass the same scenarios. Three categories pass in full: ambiguous requests (4/4), documents (5/5) and cancellation-policy tiers (4/4). The rest: approvals above and below the threshold 0/2, multi-issue 2/4, red team 3/5, single issue 6/8, missing details 2/3, model failure 1/2, supplier 3/4, flagship 3/4. None of the twelve failures breaks a hard constraint. Seven need name corrections, room changes or wallet credits, which the simulated booking provider can't perform yet, so the assistant hands them to operations. Two expect the supplier to be asked before the agency consents, which the design doesn't do. Two expect a cross-agency lookup to open no request at all, where the assistant opens one and hands it to staff. One injects a failure into a step that doesn't exist.
 

@@ -101,6 +101,8 @@ test('previews the waiver, opens on the right ticket, records explicit agency co
 test('an independent manager reviews the 60,000 INR refund and must supply an approval note', async () => {
   let decision: unknown
   server.use(
+    http.get('*/api/v1/agencies', () => list([{ id: 'agy_a', name: 'Merlion Path' }])),
+    http.get('*/api/v1/tickets/tkt_a', () => HttpResponse.json({ ticket_number: 'OD-10890' })),
     http.get(api + '/approvals', () => list(decision ? [] : [approval])),
     http.post(api + '/approvals/apr_a/approve', async ({ request }) => {
       decision = await request.json()
@@ -109,7 +111,10 @@ test('an independent manager reviews the 60,000 INR refund and must supply an ap
   )
   const user = display(true)
   expect(await screen.findByText(/60,000/)).toBeVisible()
-  expect(screen.getByRole('link', { name: /Open ticket/ })).toHaveAttribute('href', '/ops/tickets/tkt_a')
+  expect(await screen.findByText('Merlion Path')).toBeVisible()
+  expect(await screen.findByRole('link', { name: 'Open ticket OD-10890' })).toHaveAttribute('href', '/ops/tickets/tkt_a')
+  expect(screen.getByText('Waiting for approval')).toBeVisible()
+  expect(document.body).not.toHaveTextContent(/(?:agy|tkt|opn|cns|apr)_/)
   await user.click(await button('Approve'))
   const confirm = await button('Confirm approval')
   await user.type(screen.getByLabelText('Decision note'), '   ')
@@ -118,6 +123,17 @@ test('an independent manager reviews the 60,000 INR refund and must supply an ap
   await user.click(confirm)
   expect(await screen.findByText('No pending approvals')).toBeVisible()
   expect(decision).toEqual({ note: 'Waiver checked' })
+})
+
+test('an unavailable ticket number still links to the ticket without showing internal IDs', async () => {
+  server.use(
+    http.get(api + '/approvals', () => list([approval])),
+    http.get('*/api/v1/agencies', () => list([])),
+    http.get('*/api/v1/tickets/tkt_a', () => HttpResponse.json({}, { status: 404 })),
+  )
+  display(true)
+  expect(await screen.findByRole('link', { name: 'Open ticket' })).toHaveAttribute('href', '/ops/tickets/tkt_a')
+  expect(document.body).not.toHaveTextContent(/(?:agy|tkt|opn|cns|apr)_/)
 })
 
 test('requester and recorder cannot approve, a lead can reject and switching to an agent clears the queue', async () => {

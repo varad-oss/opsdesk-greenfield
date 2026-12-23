@@ -20,11 +20,11 @@ const ask = {
     details: { waiver_id: 'wvr_airspace', reason_code: 'force_majeure_airspace' } },
 }
 
-function display(path = '/supplier/inbox') {
+function display(path = '/supplier/inbox', supplierId = 'sup_azure_creek') {
   const supplier = path.startsWith('/supplier')
   setSession({ access_token: 'test', expires_at: '2030-01-01T00:00:00Z', principal: {
     role: supplier ? 'supplier' : 'ops_agent', user_id: supplier ? 'usr_sup_azure' : 'usr_anita',
-    display_name: supplier ? 'Reservations' : 'Anita', supplier_id: supplier ? 'sup_azure_creek' : null,
+    display_name: supplier ? 'Reservations' : 'Anita', supplier_id: supplier ? supplierId : null,
     acting_as: 'human', region: null, agency_id: null,
   } })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -35,6 +35,58 @@ function display(path = '/supplier/inbox') {
   </Routes></MemoryRouter></QueryClientProvider>)
   return userEvent.setup()
 }
+
+test('the mock inbox recovers from a network error and accepts a supplier reply', async () => {
+  server.use(
+    http.get('*/api/v1/supplier-portal/inbox', () => HttpResponse.error(), { once: true }),
+    http.get('*/api/v1/supply/side-conversations/:id/messages', () => HttpResponse.error(), { once: true }),
+  )
+  const user = display()
+  expect(await screen.findByRole('alert')).toHaveTextContent("We couldn't load your inbox.")
+  await user.click(screen.getByRole('button', { name: 'Retry' }))
+  await user.click(await screen.findByRole('link', { name: /Dubai overbooking/ }))
+  expect(await screen.findByRole('alert')).toHaveTextContent("We couldn't load the messages.")
+  await user.click(screen.getByRole('button', { name: 'Retry' }))
+  expect(await screen.findByText(/nearby alternative/)).toBeVisible()
+  await user.selectOptions(screen.getByLabelText('Reply type'), 'confirmed')
+  await user.type(screen.getByLabelText('Reply'), 'Room reserved.')
+  await user.click(screen.getByRole('button', { name: 'Send reply' }))
+  expect(await screen.findByText('Room reserved.', { selector: 'p' })).toBeVisible()
+  await user.click(screen.getByRole('link', { name: 'Inbox' }))
+  expect(await screen.findByRole('link', { name: /Dubai overbooking/ })).toHaveTextContent('Answered')
+})
+
+test('the mock inbox only shows the signed-in supplier their own thread', async () => {
+  const user = display('/supplier/inbox', 'sup_lotus_bay')
+  const refund = await screen.findByRole('link', { name: /Refund release/ })
+  expect(screen.queryByText(/Dubai overbooking/)).toBeNull()
+  await user.click(refund)
+  expect(await screen.findByText(/our accounts team/)).toBeVisible()
+})
+
+test('an unchanged reply uses the same key after a lost response', async () => {
+  const keys: (string | null)[] = []
+  server.use(http.post('*/api/v1/supply/side-conversations/:id/messages', ({ request }) => {
+    keys.push(request.headers.get('Idempotency-Key'))
+    return HttpResponse.error()
+  }))
+  const user = display('/supplier/threads/sdc_10996')
+  const reply = await screen.findByLabelText('Reply')
+  await user.type(reply, 'Confirmed')
+  const send = screen.getByRole('button', { name: 'Send reply' })
+  await user.click(send)
+  expect(await screen.findByRole('alert')).toHaveTextContent("We couldn't confirm delivery.")
+  expect(reply).toHaveValue('Confirmed')
+  await user.click(send)
+  await screen.findByRole('alert')
+  expect(keys[0]).toBeTruthy()
+  expect(keys).toEqual([keys[0], keys[0]])
+  await user.type(reply, ' today')
+  await user.click(send)
+  await screen.findByRole('alert')
+  expect(keys[2]).toBeTruthy()
+  expect(keys[2]).not.toBe(keys[0])
+})
 
 test('opens a supplier request and records an explicit decision with conditions', async () => {
   let decision: unknown

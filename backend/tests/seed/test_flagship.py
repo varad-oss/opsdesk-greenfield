@@ -68,11 +68,14 @@ async def test_rls_is_independent_of_orm(migrated_db, frozen_clock):
         ("anita", 5),
         ("sup_azure", 0),
     ):
+        # A hotel reads the stays at its own property (travel_0005), never the agency's money or terms.
+        hotel = {"booking": 2, "booking_item": 2} if user == "sup_azure" else {}
         with tenancy.use(DEMO_PRINCIPALS[user]):
             async with db.session() as s:
                 assert await s.scalar(text("select current_user")) == "opsdesk_app"
                 for table in ("booking", "booking_item", "payment", "cancellation_policy"):
-                    assert await s.scalar(text(f"select count(*) from travel.{table}")) == expected
+                    count = await s.scalar(text(f"select count(*) from travel.{table}"))
+                    assert count == hotel.get(table, expected), (user, table)
                 assert not await s.scalar(
                     text(
                         "select has_table_privilege(current_user,'transactions.consent','UPDATE') "

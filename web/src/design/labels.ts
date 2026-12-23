@@ -48,6 +48,7 @@ const WORDS: Record<string, string> = {
   // details the assistant may still need
   booking_ref: 'Booking reference',
   target_room_type: 'Room type',
+  corrected_name: 'Corrected name',
   // regions
   india: 'India',
   middle_east: 'Middle East',

@@ -264,8 +264,7 @@ async def view(name: str, page: PageParams, *, finished: bool = False) -> Page[T
 async def view_counts(*, finished: bool = False) -> list[ViewCount]:
     """Tickets in all, each region:{region} and each intent:{code}, zeros included: unfinished ones, or every one."""
     async with transaction() as session:
-        regions = await repository.count_by(session, TicketRow.region, finished=finished)
-        types = await repository.count_by(session, TicketRow.intent_code, finished=finished)
+        regions, types = await repository.count_by_region_and_intent(session, finished=finished)
     everything = sum(regions.values())
     in_region = {f"region:{region}": regions.get(region, 0) for region in get_args(Region)} | {WORLDWIDE: everything}
     return [

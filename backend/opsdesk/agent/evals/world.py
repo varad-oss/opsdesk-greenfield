@@ -140,7 +140,11 @@ def _to_flight_snapshot(flight: FlightFixture) -> FlightStatusSnapshot:
 class StandinWorld:
     """Applies booking, refund, flight, and model-failure overrides to the stand-in store and AI gateway."""
 
+    def __init__(self) -> None:
+        self._elapsed: timedelta = timedelta()
+
     async def apply(self, world: World) -> list[str]:
+        self._elapsed = timedelta()
         clear_failed_purposes()
         store = standin_store()
         for booking in world.bookings:
@@ -169,13 +173,15 @@ class StandinWorld:
         return []
 
     async def advance(self, hours: float) -> list[str]:
-        """Run every job that falls due in the next `hours` (follow-ups re-check suppliers and refunds)."""
+        """Run every job that falls due in the next `hours` (accumulating across multiple wait_hours turns)."""
+        self._elapsed += timedelta(hours=hours)
         ran = 0
-        with frozen(now() + timedelta(hours=hours)):
+        with frozen(now() + self._elapsed):
             while ran < _MAX_JOBS_PER_ADVANCE and await jobs.run_next_job():
                 ran += 1
         return [f"StandinWorld: advanced the clock {hours:g}h and ran {ran} due job(s)"]
 
     async def reset(self) -> None:
+        self._elapsed = timedelta()
         clear_failed_purposes()
         standin_store.cache_clear()

@@ -68,8 +68,8 @@ async def test_rls_is_independent_of_orm(migrated_db, frozen_clock):
         ("anita", 5),
         ("sup_azure", 0),
     ):
-        # A hotel reads the stays at its own property (travel_0005), never the agency's money or terms.
-        hotel = {"booking": 2, "booking_item": 2} if user == "sup_azure" else {}
+        # A hotel reads its own stays via travel.supplier_stays() (travel_0006), never travel.booking financials.
+        hotel = {"booking_item": 2} if user == "sup_azure" else {}
         with tenancy.use(DEMO_PRINCIPALS[user]):
             async with db.session() as s:
                 assert await s.scalar(text("select current_user")) == "opsdesk_app"

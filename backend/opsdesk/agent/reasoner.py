@@ -646,18 +646,38 @@ _OPTION_KIND: dict[str, Literal["amend_name", "amend_room", "credit"]] = {
     "issue_credit": "credit",
 }
 _CAPITALISED_RUN_RE = re.compile(r"[A-Z][A-Za-z'’-]+(?:\s+[A-Z][A-Za-z'’-]+){0,3}")
-_ROOM_TARGET_RE = re.compile(r"\bto\s+(?:an?\s+|the\s+)?([A-Z][a-z][\w-]*(?:\s+[A-Z][a-z][\w-]*){0,4})")
+_ROOM_TARGET_CAP_RE = re.compile(r"\bto\s+(?:an?\s+|the\s+)?([A-Z][a-z][\w-]*(?:\s+[A-Z][a-z][\w-]*){0,4})")
+_ROOM_TARGET_CI_RE = re.compile(
+    r"\bto\s+(?:an?\s+|the\s+)?((?:(?!\bto\b)[A-Za-z0-9][\w-]*)(?:\s+(?!\bto\b)[A-Za-z0-9][\w-]*){0,4})",
+    re.IGNORECASE,
+)
+_ROOM_STOP_WORDS = frozenset({"please", "thanks", "thank", "now", "asap", "booking", "hotel", "room"})
 _REQUESTED_DETAIL_RE = re.compile(r"\(requested detail: ([^)]+)\)")
+_PLAIN_AMOUNT_RE = re.compile(r"(?<![\w.])([0-9][0-9,]*(?:\.\d{1,2})?)(?![\w.])")
 # How close a corrected spelling must be to the booked name; anything further is a name change, not a typo.
 NAME_SIMILARITY_FLOOR = 0.75
 
 
+_NAME_LEADIN_RE = re.compile(
+    r"^(?:the\s+)?(?:exact\s+|correct\s+)?(?:spelling|name)(?:\s+should\s+be|\s+is|:)?\s+"
+    r"|^(?:it\s+is|it's|should\s+be|change\s+(?:it\s+)?to|please\s+use)\s+",
+    re.IGNORECASE,
+)
+
+
 def corrected_name_from_answer(answer: str) -> str | None:
-    """The name in a reply such as "Exact spelling is Shruthi Nambiar." (the last capitalised run of words)."""
+    """The name in a reply such as "Exact spelling is Shruthi Nambiar." (or a lowercase name reply)."""
     runs = [m.group(0) for m in _CAPITALISED_RUN_RE.finditer(answer)]
     multi = [r for r in runs if " " in r]
     picked = multi or runs
-    return picked[-1] if picked else None
+    if picked:
+        return picked[-1]
+    stripped = _NAME_LEADIN_RE.sub("", answer.strip()).strip()
+    cleaned = re.sub(r"[^A-Za-z'’\-\s]", " ", stripped).strip()
+    words = cleaned.split()
+    if 1 <= len(words) <= 4:
+        return " ".join(w.capitalize() for w in words)
+    return None
 
 
 def name_correction_params(issue: CaseIssue, travellers: list[str]) -> dict[str, object] | None:
@@ -685,19 +705,38 @@ def room_change_params(issue: CaseIssue, texts: list[str]) -> dict[str, object] 
     if answered:
         return {"room_type": answered.group(1).strip()}
     for text in [issue.summary, *texts]:
-        match = _ROOM_TARGET_RE.search(text)
-        if match:
-            return {"room_type": match.group(1).strip()}
+        cap = _ROOM_TARGET_CAP_RE.search(text)
+        if cap:
+            return {"room_type": cap.group(1).strip()}
+    for text in [issue.summary, *texts]:
+        matches = list(_ROOM_TARGET_CI_RE.finditer(text))
+        if matches:
+            candidate = matches[-1].group(1).strip().rstrip(".,!?;:")
+            words = [w for w in candidate.split() if w.lower() not in _ROOM_STOP_WORDS]
+            if words:
+                return {"room_type": " ".join(w.capitalize() if w.islower() else w for w in words)}
     return None
 
 
 def credit_params(issue: CaseIssue, texts: list[str]) -> dict[str, object] | None:
     """The one amount asked for. A model may drop the rupee sign, so the request's own words decide then."""
+    from decimal import Decimal, InvalidOperation
+
     from opsdesk.agent.nlu import extract_amounts
 
     amounts = extract_amounts(" ".join(issue.entities.amounts))
     if not amounts:
         amounts = extract_amounts(" ".join(texts))
+    if not amounts and len(issue.entities.amounts) == 1:
+        m = _PLAIN_AMOUNT_RE.search(issue.entities.amounts[0])
+        if m:
+            raw_num = m.group(1).replace(",", "")
+            try:
+                minor = int((Decimal(raw_num) * 100).to_integral_value())
+                if minor > 0:
+                    return {"amount_minor": minor, "reason": issue.summary[:200]}
+            except InvalidOperation:
+                pass
     if len(amounts) != 1:
         return None
     return {"amount_minor": amounts[0].amount_minor, "reason": issue.summary[:200]}

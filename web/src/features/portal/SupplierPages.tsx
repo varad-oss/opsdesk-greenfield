@@ -66,12 +66,13 @@ export function SupplierOverview() {
             : 'Requests from the TBO operations team.'
         }
       />
-      {threads.isError && <p role="alert">{threads.error.message}</p>}
-      {threads.isPending ? (
+      {threads.isError ? (
+        <p role="alert">{threads.error.message}</p>
+      ) : threads.isPending ? (
         <Skeleton className="h-40" />
       ) : (
         <>
-          <Panel className="grid grid-cols-3 divide-x divide-line">
+          <Panel className="grid grid-cols-1 divide-y divide-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
             <Count value={open.length} label="Waiting for your reply" />
             <Count value={answered.length} label="Answered" />
             <Count value={all.length} label="All conversations" />
@@ -93,25 +94,29 @@ export function SupplierOverview() {
               <ThreadList threads={open} label="Waiting for your reply" />
             )}
           </Section>
-          <Section
-            title={`Arriving in the next ${WEEK_DAYS} days`}
-            id="supplier-arrivals"
-            action={
-              <Link to="/supplier/stays" className="text-accent hover:underline">
-                All stays
-              </Link>
-            }
-          >
-            {stays.isPending ? (
-              <Skeleton className="h-20" />
-            ) : arrivals.length === 0 ? (
-              <p className="text-sm text-muted">No arrivals in the next {WEEK_DAYS} days.</p>
-            ) : (
-              <StayList stays={arrivals} label={`Arriving in the next ${WEEK_DAYS} days`} />
-            )}
-          </Section>
         </>
       )}
+      <Section
+        title={`Arriving in the next ${WEEK_DAYS} days`}
+        id="supplier-arrivals"
+        action={
+          <Link to="/supplier/stays" className="text-accent hover:underline">
+            All stays
+          </Link>
+        }
+      >
+        {stays.isPending ? (
+          <Skeleton className="h-20" />
+        ) : stays.isError ? (
+          <p role="alert" className="text-sm text-danger">
+            Could not load arrivals: {stays.error.message}
+          </p>
+        ) : arrivals.length === 0 ? (
+          <p className="text-sm text-muted">No arrivals in the next {WEEK_DAYS} days.</p>
+        ) : (
+          <StayList stays={arrivals} label={`Arriving in the next ${WEEK_DAYS} days`} />
+        )}
+      </Section>
     </PageContainer>
   )
 }
@@ -123,8 +128,9 @@ export function SupplierAnswered() {
   return (
     <PageContainer size="wide" className="space-y-5">
       <PageHeader title="Answered" description="Requests you have replied to, and closed conversations, newest first." />
-      {threads.isError && <p role="alert">{threads.error.message}</p>}
-      {threads.isPending ? (
+      {threads.isError ? (
+        <p role="alert">{threads.error.message}</p>
+      ) : threads.isPending ? (
         <Skeleton className="h-40" />
       ) : answered.length === 0 ? (
         <EmptyState title="Nothing answered yet" icon={Inbox}>

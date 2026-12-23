@@ -1,39 +1,36 @@
-import { useId } from "react";
-import { useSearchParams } from "react-router";
-import { PageHeader, Select } from "@/design";
-import { type Queue, useIntents, useViewCounts } from "./api";
-import { REGION } from "./format";
-import { TicketList } from "./QueuePage";
+import { useId } from 'react'
+import { useSearchParams } from 'react-router'
+import { PageHeader, Select } from '@/design'
+import { type Queue, useIntents, useViewCounts } from './api'
+import { REGION } from './format'
+import { TicketList } from './QueuePage'
 
 // No ticket is in the region "global" itself: the API's global view is every region, so it says so.
 const REGION_LABEL: Record<string, string> = {
   ...REGION,
-  global: "Global, all regions",
-};
+  global: 'Global, all regions',
+}
 
 /** Every unfinished ticket, or those of one region or one type of request, whoever has them. The choice is in the
  * address. */
 export function BrowsePage() {
-  const id = useId();
-  const { intents } = useIntents();
-  const [params, setParams] = useSearchParams();
-  const view = (params.get("view") ?? "all") as Queue;
-  const finished = params.get("finished") === "true";
-  const { data: counts } = useViewCounts(finished);
+  const id = useId()
+  const { intents } = useIntents()
+  const [params, setParams] = useSearchParams()
+  const view = (params.get('view') ?? 'all') as Queue
+  const finished = params.get('finished') === 'true'
+  const { data: counts } = useViewCounts(finished)
   const choose = (next: { view?: string; finished?: boolean }) => {
     const chosen = {
       view: next.view ?? view,
       finished: next.finished ?? finished,
-    };
-    setParams(
-      { view: chosen.view, ...(chosen.finished ? { finished: "true" } : {}) },
-      { replace: true },
-    );
-  };
+    }
+    setParams({ view: chosen.view, ...(chosen.finished ? { finished: 'true' } : {}) }, { replace: true })
+  }
   const counted = (value: string, label: string) => {
-    const count = counts?.get(value);
-    return count === undefined ? label : `${label} (${count})`;
-  };
+    const count = counts?.get(value)
+    return count === undefined ? label : `${label} (${count})`
+  }
 
   return (
     <div className="space-y-4">
@@ -46,12 +43,8 @@ export function BrowsePage() {
           <label htmlFor={id} className="text-sm font-medium">
             Show tickets for
           </label>
-          <Select
-            id={id}
-            value={view}
-            onChange={(event) => choose({ view: event.target.value })}
-          >
-            <option value="all">{counted("all", "All tickets")}</option>
+          <Select id={id} value={view} onChange={(event) => choose({ view: event.target.value })}>
+            <option value="all">{counted('all', 'All tickets')}</option>
             <optgroup label="Region">
               {Object.entries(REGION_LABEL).map(([code, label]) => (
                 <option key={code} value={`region:${code}`}>
@@ -82,14 +75,14 @@ export function BrowsePage() {
         view={view}
         finished={finished}
         label="Tickets"
-        empty={finished ? "No tickets here" : "No unfinished tickets here"}
+        empty={finished ? 'No tickets here' : 'No unfinished tickets here'}
         hint={
           finished
-            ? "Choose another region or type."
-            : "Choose another region or type, or include resolved and closed tickets."
+            ? 'Choose another region or type.'
+            : 'Choose another region or type, or include resolved and closed tickets.'
         }
         owner
       />
     </div>
-  );
+  )
 }

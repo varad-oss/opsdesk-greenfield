@@ -124,3 +124,130 @@ def test_a_missing_spelling_described_in_words_becomes_the_corrected_name_questi
 
     assert _missing_codes("amendment_name", ["Correct spelling of traveller name"]) == ["corrected_name"]
     assert _missing_codes("amendment_room", ["desired room category"]) == ["target_room_type"]
+
+
+def test_lowercase_names_rooms_and_plain_credit_amounts_parse_cleanly() -> None:
+    from opsdesk.agent import reasoner
+
+    assert reasoner.corrected_name_from_answer("the correct spelling is shruthi nambiar") == "Shruthi Nambiar"
+    assert reasoner.room_change_params(_issue(), ["please switch to deluxe twin"]) == {"room_type": "Deluxe Twin"}  # type: ignore[arg-type]
+    assert reasoner.room_change_params(_issue(), ["we want to upgrade to deluxe twin"]) == {"room_type": "Deluxe Twin"}  # type: ignore[arg-type]
+    assert reasoner.room_change_params(_issue(), ["we want to upgrade to Deluxe Twin please"]) == {  # type: ignore[arg-type]
+        "room_type": "Deluxe Twin"
+    }
+    issue = _issue(amounts=["5000"])
+    assert reasoner.amendment_params(issue, [], ["please issue 5000 credit"]) == {  # type: ignore[arg-type]
+        "amount_minor": 500_000,
+        "reason": "Request for agency credit.",
+    }
+
+
+def test_credit_requote_and_reminder_render_credit_amount_not_zero_charge() -> None:
+    from datetime import timedelta
+
+    from opsdesk.agent import conversation
+    from opsdesk.agent.casefile import CaseFile, PrincipalSnapshot
+    from opsdesk.agent.schemas import (
+        ConsentRequest,
+        LedgerOperation,
+        LedgerQuote,
+        LedgerQuoteBreakdown,
+    )
+    from opsdesk.agent.standins import BookingSnapshot
+    from opsdesk.core.money import Money
+    from opsdesk.core.time import now
+
+    ts = now()
+    quote = LedgerQuote(
+        id="qte_cred",
+        booking_ref="TBOH-508002",
+        item_ids=["bki_1"],
+        operation_type="issue_credit",
+        params={"amount_minor": 500_000, "reason": "Service recovery"},
+        breakdown=LedgerQuoteBreakdown(charge=Money.zero(), refund=Money.rupees(5000), fees=Money.zero()),
+        policy_version="1",
+        policy_tier_label="agency credit",
+        created_at=ts,
+        valid_until=ts + timedelta(minutes=30),
+        quote_hash="hash_cred",
+    )
+    op = LedgerOperation(
+        id="opr_cred",
+        agency_id="agy_mns",
+        booking_ref="TBOH-508002",
+        type="issue_credit",
+        state="awaiting_consent",
+        quote=quote,
+        created_by={"type": "user", "id": "usr_priya"},
+        created_at=ts,
+    )
+    state = CaseFile(
+        session_id="ses_1",
+        run_id="run_1",
+        principal=PrincipalSnapshot(user_id="usr_priya", role="agency_user", agency_id="agy_mns", display_name="Priya"),
+        bookings={
+            "TBOH-508002": BookingSnapshot(
+                ref="TBOH-508002",
+                agency_id="agy_mns",
+                hotel="Azure Creek Hotel",
+                city="Dubai",
+                supplier_id="sup_azure_creek",
+                nights=2,
+                travellers=["Anil Rao"],
+                check_in=ts + timedelta(days=3),
+                paid=Money.rupees(55200),
+                status="confirmed",
+            )
+        },
+        operations=[op],
+        consent_requests=[
+            ConsentRequest(
+                id="crq_1",
+                session_id="ses_1",
+                issue_id="iss_1",
+                operation_id="opr_cred",
+                quote_hash="hash_cred",
+                summary_text="Issue agency credit",
+                charge=Money.zero(),
+                refund=Money.rupees(5000),
+                fees=Money.zero(),
+                valid_until=ts + timedelta(minutes=30),
+                state="pending",
+                created_at=ts,
+            )
+        ],
+    )
+    requote_text = conversation.compose(
+        state, [conversation.ReplyPart(kind="requote", data={"booking_ref": "TBOH-508002"})]
+    )
+    remind_text = conversation.compose(state, [conversation.ReplyPart(kind="consent_remind")])
+    assert "credit ₹5,000" in requote_text
+    assert "charge ₹0" not in requote_text
+    assert "credit ₹5,000" in remind_text
+    assert "charge ₹0" not in remind_text
+
+
+async def test_standin_world_advance_accumulates_elapsed_hours_and_resets(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from datetime import datetime, timedelta
+
+    from opsdesk.core import jobs
+    from opsdesk.core.time import frozen, now
+
+    seen: list[datetime] = []
+
+    async def fake_run_next_job() -> bool:
+        seen.append(now())
+        return False
+
+    monkeypatch.setattr(jobs, "run_next_job", fake_run_next_job)
+    world = StandinWorld()
+    await world.reset()
+    base = now()
+    with frozen(base):
+        await world.advance(2.0)
+        await world.advance(3.0)
+    assert seen == [base + timedelta(hours=2), base + timedelta(hours=5)]
+    await world.reset()
+    assert world._elapsed == timedelta()

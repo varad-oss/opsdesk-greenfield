@@ -47,7 +47,23 @@ function inbox() {
 const messagesPath = '*/api/v1/supply/side-conversations/:id/messages'
 const unavailable = () => HttpResponse.json({ detail: 'Conversation unavailable.' }, { status: 404 })
 
+// The hotel's own stays, mirroring the flagship seed: the Raos at Azure Creek, the Kapoors' cancelled Phuket stay.
+function stays() {
+  const supplier = getSession()?.principal.supplier_id
+  const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
+  const base = { room_type: 'Deluxe', board: 'Breakfast included' }
+  if (supplier === 'sup_azure_creek')
+    return [{ ...base, booking_ref: 'TBOH-418230', item_id: 'bki_418230_1', status: 'confirmed', hotel: 'Azure Creek Hotel',
+      city: 'Dubai', check_in: day(2), check_out: day(5), nights: 3, lead_guest: 'Anil Rao', guests: ['Anil Rao', 'Meera Rao'] }]
+  if (supplier === 'sup_lotus_bay')
+    return [{ ...base, booking_ref: 'TBOH-415907', item_id: 'bki_415907_1', status: 'cancelled', hotel: 'Lotus Bay Resort',
+      city: 'Phuket', check_in: day(-9), check_out: day(-5), nights: 4, lead_guest: 'Neel Kapoor',
+      guests: ['Neel Kapoor', 'Reva Kapoor', 'Dev Kapoor', 'Pari Kapoor'] }]
+  return []
+}
+
 export const supplierHandlers = [
+  http.get('*/api/v1/supplier-portal/stays', () => HttpResponse.json(stays())),
   http.get('*/api/v1/supplier-portal/inbox', () => {
     const data = inbox()
     return HttpResponse.json(data ? [data.thread] : [])

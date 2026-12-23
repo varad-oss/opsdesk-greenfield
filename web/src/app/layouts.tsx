@@ -2,6 +2,7 @@ import {
   AlarmClock,
   BadgeIndianRupee,
   BarChart3,
+  BedDouble,
   CheckCheck,
   CloudAlert,
   CloudLightning,
@@ -78,6 +79,7 @@ const ICONS: Record<string, LucideIcon> = {
   '/agency/alerts': CloudAlert,
   '/supplier/overview': LayoutDashboard,
   '/supplier/inbox': Inbox,
+  '/supplier/stays': BedDouble,
   '/supplier/answered': CheckCheck,
 }
 

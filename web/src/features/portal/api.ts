@@ -13,6 +13,7 @@ export type Booking = travel['schemas']['Booking']
 export type Ticket = cases['schemas']['Ticket']
 export type Session = agent['schemas']['AgentSession']
 export type Thread = supply['schemas']['SideConversation']
+export type Stay = supply['schemas']['SupplierStay']
 
 /** Cache keys carry the signed-in user, so one person's data never shows for the next. */
 function useWho() {
@@ -95,6 +96,17 @@ export function useOpeningMessages(sessionIds: string[]) {
     })),
   })
 }
+
+export function useSupplierStays() {
+  const who = useWho()
+  return useQuery({
+    queryKey: ['portal', who, 'supplier-stays'],
+    queryFn: async ({ signal }) => (await api.GET('/api/v1/supplier-portal/stays', { signal })).data ?? [],
+  })
+}
+
+/** Today in the hotel's calendar terms: stays are whole days, so compare dates, not times. */
+export const today = (now: number) => new Date(now).toISOString().slice(0, 10)
 
 export function useSupplierThreads() {
   const who = useWho()

@@ -1,7 +1,10 @@
 import { CheckCheck, ChevronRight, Inbox } from 'lucide-react'
 import { Link } from 'react-router'
 import { Badge, EmptyState, labelFor, PageContainer, PageHeader, Panel, Section, Skeleton } from '@/design'
-import { type Thread, useSupplierThreads } from './api'
+import { type Thread, today, useNow, useSupplierStays, useSupplierThreads } from './api'
+import { StayList } from './StaysPage'
+
+const WEEK_DAYS = 7
 
 const time = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 const waiting = (thread: Thread) => thread.status === 'awaiting_reply' || thread.status === 'open'
@@ -41,6 +44,13 @@ function Count({ value, label }: { value: number; label: string }) {
 /** A supplier's start page: what the operations team is waiting on, then the totals. */
 export function SupplierOverview() {
   const threads = useSupplierThreads()
+  const stays = useSupplierStays()
+  const now = useNow()
+  const from = today(now)
+  const until = today(now + WEEK_DAYS * 86_400_000)
+  const arrivals = (stays.data ?? []).filter(
+    (stay) => stay.status !== 'cancelled' && stay.check_in >= from && stay.check_in <= until,
+  )
   const all = threads.data ?? []
   const open = all.filter(waiting)
   const answered = all.filter(done)
@@ -81,6 +91,23 @@ export function SupplierOverview() {
               </EmptyState>
             ) : (
               <ThreadList threads={open} label="Waiting for your reply" />
+            )}
+          </Section>
+          <Section
+            title={`Arriving in the next ${WEEK_DAYS} days`}
+            id="supplier-arrivals"
+            action={
+              <Link to="/supplier/stays" className="text-accent hover:underline">
+                All stays
+              </Link>
+            }
+          >
+            {stays.isPending ? (
+              <Skeleton className="h-20" />
+            ) : arrivals.length === 0 ? (
+              <p className="text-sm text-muted">No arrivals in the next {WEEK_DAYS} days.</p>
+            ) : (
+              <StayList stays={arrivals} label={`Arriving in the next ${WEEK_DAYS} days`} />
             )}
           </Section>
         </>

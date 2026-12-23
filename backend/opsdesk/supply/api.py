@@ -20,6 +20,7 @@ from opsdesk.supply.schemas import (
     WaiverInput,
     WaiverRequest,
 )
+from opsdesk.travel import public as travel
 
 router = APIRouter(tags=["supply"], responses=PROBLEM_RESPONSES)
 staff = [Depends(require_roles(*STAFF_ROLES))]
@@ -77,6 +78,12 @@ async def reconfirm(booking_ref: str) -> ReconfirmResult:
 @router.get("/supplier-portal/inbox", dependencies=portal)
 async def inbox() -> list[SideConversation]:
     return await threads.list_side_conversations()
+
+
+@router.get("/supplier-portal/stays", dependencies=portal)
+async def stays() -> list[travel.SupplierStay]:
+    """Stays booked at the hotel's own property, from every agency, earliest check-in first. No prices."""
+    return await travel.supplier_stays()
 
 
 @router.post("/supplier-portal/waivers/{waiver_id}/decision", dependencies=portal)

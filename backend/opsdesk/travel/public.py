@@ -31,6 +31,7 @@ from opsdesk.travel.schemas import (
     Refund,
 )
 from opsdesk.travel.schemas import BookingSnapshot as BookingSnapshot
+from opsdesk.travel.schemas import SupplierStay as SupplierStay
 
 cancellation_charge = charge
 
@@ -133,6 +134,36 @@ async def search_bookings(
         if not records and await _bootstrap(session):
             records = flagship_travel(now()).bookings
         return [b for b in records if visible(b) and matches(b, q, traveller, check_in_from, check_in_to, destination)]
+
+
+async def supplier_stays() -> list[SupplierStay]:
+    """The hotel's own stays, earliest check-in first. Row-level security already limits what a hotel reads; the
+    supplier check here keeps a mixed booking's other items out as well."""
+    ctx = tenancy.current()
+    if ctx.principal.role != "supplier" or not ctx.supplier_id:
+        return []
+    async with db.session() as session:
+        records = await repository.inventory(session)
+    stays = [
+        SupplierStay(
+            booking_ref=b.booking_ref,
+            item_id=item.id,
+            status=item.status,
+            hotel=item.hotel.name,
+            city=item.hotel.city,
+            room_type=item.hotel.room_type,
+            board=item.hotel.board,
+            check_in=item.check_in,
+            check_out=item.check_out,
+            nights=item.hotel.nights,
+            lead_guest=b.lead_traveller,
+            guests=[t.full_name for t in b.travellers],
+        )
+        for b in records
+        for item in b.items
+        if item.supplier_id == ctx.supplier_id and item.hotel and item.check_in and item.check_out
+    ]
+    return sorted(stays, key=lambda stay: (stay.check_in, stay.booking_ref))
 
 
 async def get_payments(booking_ref: str) -> list[Payment]:

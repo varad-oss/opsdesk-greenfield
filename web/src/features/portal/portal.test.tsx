@@ -196,3 +196,58 @@ test('Answered lists the threads a supplier has already replied to', async () =>
     '/supplier/threads/sdc_10988',
   )
 })
+
+const day = (offset: number) => new Date(Date.now() + offset * DAY).toISOString().slice(0, 10)
+const stay = (ref: string, checkIn: number, nights: number, guests: string[], status = 'confirmed') => ({
+  booking_ref: ref,
+  item_id: `bki_${ref}`,
+  status,
+  hotel: 'Azure Creek Hotel',
+  city: 'Dubai',
+  room_type: 'Deluxe',
+  board: 'Breakfast included',
+  check_in: day(checkIn),
+  check_out: day(checkIn + nights),
+  nights,
+  lead_guest: guests[0],
+  guests,
+})
+
+test('a hotel sees who is staying now, who arrives next and past stays, with no prices', async () => {
+  server.use(
+    http.get('*/api/v1/supplier-portal/stays', () =>
+      HttpResponse.json([
+        stay('TBOH-100001', -10, 2, ['Old Guest']),
+        stay('TBOH-418230', -1, 3, ['Anil Rao', 'Meera Rao']),
+        stay('TBOH-430115', 3, 2, ['Zara Noor']),
+        stay('TBOH-200002', 5, 1, ['Gone Guest'], 'cancelled'),
+      ]),
+    ),
+  )
+  openAs('usr_sup_azure', '/supplier/stays')
+  const now = await screen.findByRole('region', { name: 'Staying now' })
+  expect(within(now).getByText('Anil Rao, Meera Rao')).toBeInTheDocument()
+  expect(within(now).getByText(/Deluxe · Breakfast included/)).toBeInTheDocument()
+  const next = screen.getByRole('region', { name: 'Arriving' })
+  expect(within(next).getByText('Zara Noor')).toBeInTheDocument()
+  expect(within(next).queryByText('Gone Guest')).not.toBeInTheDocument()
+  const past = screen.getByRole('region', { name: 'Past and cancelled' })
+  expect(within(past).getByText('Old Guest')).toBeInTheDocument()
+  expect(within(past).getByText('Gone Guest')).toBeInTheDocument()
+  expect(within(past).getByText('Cancelled')).toBeInTheDocument()
+  expect(screen.queryByText(/₹/)).not.toBeInTheDocument()
+})
+
+test('the hotel overview lists arrivals in the next seven days', async () => {
+  server.use(
+    http.get('*/api/v1/supplier-portal/stays', () =>
+      HttpResponse.json([stay('TBOH-430115', 3, 2, ['Zara Noor']), stay('TBOH-300003', 20, 2, ['Later Guest'])]),
+    ),
+  )
+  openAs('usr_sup_azure', '/supplier/overview')
+  const arrivals = await screen.findByRole('region', { name: 'Arriving in the next 7 days' })
+  expect(await within(arrivals).findByText('Zara Noor')).toBeInTheDocument()
+  expect(within(arrivals).queryByText('Later Guest')).not.toBeInTheDocument()
+  const menu = screen.getByRole('navigation', { name: 'Main' })
+  expect(within(menu).getByRole('link', { name: 'Stays' })).toHaveAttribute('href', '/supplier/stays')
+})

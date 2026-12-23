@@ -619,6 +619,81 @@
         "title": "SupplierAsk",
         "type": "object"
       },
+      "SupplierStay": {
+        "description": "A stay at the hotel's own property, as the hotel needs it: who arrives, when, in what room.\nNo price, payment or agency: those are between the agency and TBO.",
+        "properties": {
+          "board": {
+            "title": "Board",
+            "type": "string"
+          },
+          "booking_ref": {
+            "title": "Booking Ref",
+            "type": "string"
+          },
+          "check_in": {
+            "format": "date",
+            "title": "Check In",
+            "type": "string"
+          },
+          "check_out": {
+            "format": "date",
+            "title": "Check Out",
+            "type": "string"
+          },
+          "city": {
+            "title": "City",
+            "type": "string"
+          },
+          "guests": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Guests",
+            "type": "array"
+          },
+          "hotel": {
+            "title": "Hotel",
+            "type": "string"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "string"
+          },
+          "lead_guest": {
+            "title": "Lead Guest",
+            "type": "string"
+          },
+          "nights": {
+            "title": "Nights",
+            "type": "integer"
+          },
+          "room_type": {
+            "title": "Room Type",
+            "type": "string"
+          },
+          "status": {
+            "description": "The booked item's status, e.g. confirmed or cancelled.",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "booking_ref",
+          "item_id",
+          "status",
+          "hotel",
+          "city",
+          "room_type",
+          "board",
+          "check_in",
+          "check_out",
+          "nights",
+          "lead_guest",
+          "guests"
+        ],
+        "title": "SupplierStay",
+        "type": "object"
+      },
       "WaiverDecision": {
         "additionalProperties": false,
         "properties": {
@@ -946,6 +1021,112 @@
           }
         ],
         "summary": "Inbox",
+        "tags": [
+          "supply"
+        ]
+      }
+    },
+    "/api/v1/supplier-portal/stays": {
+      "get": {
+        "description": "Stays booked at the hotel's own property, from every agency, earliest check-in first. No prices.",
+        "operationId": "supply_stays",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SupplierStay"
+                  },
+                  "title": "Response Supply Stays",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Sign in to continue"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Your role does not allow this"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or not visible to you"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The resource is in a conflicting state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request is invalid"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Stays",
         "tags": [
           "supply"
         ]

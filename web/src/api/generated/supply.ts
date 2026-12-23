@@ -18,6 +18,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/supplier-portal/stays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stays
+         * @description Stays booked at the hotel's own property, from every agency, earliest check-in first. No prices.
+         */
+        get: operations["supply_stays"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/supplier-portal/waivers/{waiver_id}/decision": {
         parameters: {
             query?: never;
@@ -361,6 +381,46 @@ export interface components {
              */
             kind: "waiver_request" | "reconfirmation" | "refund_chase" | "availability" | "info";
         };
+        /**
+         * SupplierStay
+         * @description A stay at the hotel's own property, as the hotel needs it: who arrives, when, in what room.
+         *     No price, payment or agency: those are between the agency and TBO.
+         */
+        SupplierStay: {
+            /** Board */
+            board: string;
+            /** Booking Ref */
+            booking_ref: string;
+            /**
+             * Check In
+             * Format: date
+             */
+            check_in: string;
+            /**
+             * Check Out
+             * Format: date
+             */
+            check_out: string;
+            /** City */
+            city: string;
+            /** Guests */
+            guests: string[];
+            /** Hotel */
+            hotel: string;
+            /** Item Id */
+            item_id: string;
+            /** Lead Guest */
+            lead_guest: string;
+            /** Nights */
+            nights: number;
+            /** Room Type */
+            room_type: string;
+            /**
+             * Status
+             * @description The booked item's status, e.g. confirmed or cancelled.
+             */
+            status: string;
+        };
         /** WaiverDecision */
         WaiverDecision: {
             /** Conditions */
@@ -446,6 +506,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SideConversation"][];
+                };
+            };
+            /** @description Sign in to continue */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Your role does not allow this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found, or not visible to you */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The resource is in a conflicting state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    supply_stays: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierStay"][];
                 };
             };
             /** @description Sign in to continue */

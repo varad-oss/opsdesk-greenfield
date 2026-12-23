@@ -50,6 +50,7 @@ const SCREENS: Record<string, { who: string; screens: Screen[] }> = {
       { path: '/supplier/overview' },
       { path: '/supplier/inbox' },
       { path: '/supplier/inbox', open: '/supplier/' },
+      { path: '/supplier/stays' },
       { path: '/supplier/answered' },
     ],
   },

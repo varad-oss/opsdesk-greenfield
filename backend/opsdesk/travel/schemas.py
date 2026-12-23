@@ -53,6 +53,24 @@ class BookingItem(BaseModel):
     refundable: bool
 
 
+class SupplierStay(BaseModel):
+    """A stay at the hotel's own property, as the hotel needs it: who arrives, when, in what room.
+    No price, payment or agency: those are between the agency and TBO."""
+
+    booking_ref: str
+    item_id: str
+    status: str = Field(description="The booked item's status, e.g. confirmed or cancelled.")
+    hotel: str
+    city: str
+    room_type: str
+    board: str
+    check_in: Day
+    check_out: Day
+    nights: int
+    lead_guest: str
+    guests: list[str]
+
+
 class Booking(BaseModel):
     id: str
     booking_ref: str

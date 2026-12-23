@@ -12,7 +12,7 @@ The default tool list now includes `knowledge.search` and `knowledge.get_policy_
 
 ### Optional web research
 
-`opsdesk.knowledge.public.WEB_SEARCH` is the read-only `research.web_search` spec. The agent can pass it through its explicit tool map. Default discovery requires M1 to allow that exact name in the registry because the fixed module list lacks a research namespace. See [#54](https://github.com/varad-oss/opsdesk-greenfield/issues/54).
+`opsdesk.knowledge.public.WEB_SEARCH` is the read-only `research.web_search` spec. The default agent registry discovers this exact name. Registration alone does not turn on network access. See [#54](https://github.com/varad-oss/opsdesk-greenfield/issues/54).
 
 The tool reports “Web research is not enabled” by default and performs no HTTP request. To exercise the adapter, set `OPSDESK_WEB_RESEARCH_ENABLED=true` and supply `OPSDESK_BRAVE_SEARCH_API_KEY` through the backend process environment. Keep the key out of logs and the browser. Queries use the [Brave Web Search API](https://api-dashboard.search.brave.com/documentation/services/web-search).
 

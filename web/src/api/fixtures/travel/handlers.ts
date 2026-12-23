@@ -1,6 +1,7 @@
 import { http, HttpResponse } from 'msw'
 import type { components } from '@/api/generated/travel'
 import { getSession } from '@/api/session'
+import { supplierHandlers } from './supply'
 
 const paid = { amount_minor: 5520000, currency: 'INR' } as const
 export const booking: components['schemas']['BookingSnapshot'] = {
@@ -35,6 +36,7 @@ function visible() {
 }
 
 export const handlers = [
+  ...supplierHandlers,
   http.get('*/api/v1/transactions/operations', () => HttpResponse.json({ items: [], next_cursor: null })),
   http.get('*/api/v1/transactions/approvals', () => HttpResponse.json({ items: [], next_cursor: null })),
   http.get('*/api/v1/travel/disruptions', () => HttpResponse.json([])),

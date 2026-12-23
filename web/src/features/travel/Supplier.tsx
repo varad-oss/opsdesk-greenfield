@@ -1,8 +1,8 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { ArrowLeft, ChevronRight, Inbox, Send } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { api } from '@/api/client'
+import { api, ApiError } from '@/api/client'
 import type { components } from '@/api/generated/supply'
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Input, labelFor, Select, Skeleton, Textarea } from '@/design'
 import { StaffActions, useSupplyScope, useRefreshSupply } from './SupplierActions'
@@ -21,6 +21,13 @@ function useInbox() {
   })
 }
 
+function LoadError({ resource, retry }: { resource: string; retry: () => void }) {
+  return <div role="alert" className="flex flex-wrap items-center gap-3 p-4 text-sm">
+    We couldn't load {resource}.
+    <Button type="button" size="sm" variant="secondary" onClick={() => retry()}>Retry</Button>
+  </div>
+}
+
 function Status({ thread }: { thread: Thread }) {
   const waiting = thread.status === 'awaiting_reply'
   return <Badge tone={waiting ? 'warn' : thread.status === 'answered' ? 'ok' : 'neutral'}>
@@ -33,7 +40,7 @@ function Recipients({ thread }: { thread: Thread }) {
 }
 
 export function SupplierInbox() {
-  const { data, isPending, error } = useInbox()
+  const { data, isPending, error, refetch } = useInbox()
   const [filter, setFilter] = useState('all')
   const [search, setSearch] = useState('')
   const shown = data?.filter(t => (filter === 'all' || t.status === filter) &&
@@ -54,7 +61,7 @@ export function SupplierInbox() {
       </Select>
     </div>
     <Card className="divide-y divide-line overflow-hidden">
-      {isPending ? <Skeleton className="h-36" /> : error ? <p role="alert" className="p-5">{error.message}</p> :
+      {isPending ? <Skeleton className="h-36" /> : error ? <LoadError resource="your inbox" retry={refetch} /> :
         shown?.length ? shown.map(thread => (
           <Link key={thread.id} to={'/supplier/threads/' + thread.id} className="flex items-center gap-3 p-5 hover:bg-sunken">
             <div className="min-w-0 flex-1 space-y-1">
@@ -95,7 +102,8 @@ function DecisionForm({ id }: { id: string }) {
       value={conditions} onChange={e => setConditions(e.target.value)} />}
     <Textarea aria-label="Decision note" className="min-h-16" required placeholder="Explain your decision" maxLength={4000}
       value={note} onChange={e => setNote(e.target.value)} />
-    {save.error && <p role="alert">{save.error.message}</p>}
+    {save.error && <p role="alert">{save.error instanceof ApiError ? save.error.problem.detail :
+      "We couldn't confirm your decision. Check the conversation before trying again."}</p>}
     <Button type="submit" size="sm" disabled={!outcome || !note.trim() || save.isPending}>Record decision</Button>
   </form>
 }
@@ -130,8 +138,10 @@ function Conversation({ thread, supplier = false }: { thread: Thread; supplier?:
   const refresh = useRefreshSupply()
   const [body, setBody] = useState('')
   const [outcome, setOutcome] = useState('')
+  // A response can be lost after the server has already saved the reply.
+  const replyKey = useRef<string | null>(null)
   const path = { id: thread.id }
-  const { data, isPending, error } = useQuery({
+  const { data, isPending, error, refetch } = useQuery({
     queryKey: [...scope, 'thread', thread.id], refetchInterval: 15000,
     queryFn: async ({ signal }) => (await api.GET('/api/v1/supply/side-conversations/{id}/messages', { params: { path }, signal })).data!,
   })
@@ -140,26 +150,29 @@ function Conversation({ thread, supplier = false }: { thread: Thread; supplier?:
       params: { path, header: { 'Idempotency-Key': key } },
       body: { body, structured: outcome ? { outcome: outcome as components['schemas']['SupplierAnswer']['outcome'] } : null },
     }),
-    onSuccess: async () => { setBody(''); setOutcome(''); await refresh() },
+    onSuccess: async () => { replyKey.current = null; setBody(''); setOutcome(''); await refresh() },
   })
   if (isPending) return <Skeleton className="h-32" />
-  if (error) return <p role="alert">{error.message}</p>
+  if (error) return <LoadError resource="the messages" retry={refetch} />
   return <div className="space-y-3">
     <Recipients thread={thread} />
     {!supplier && <StaffActions thread={thread} />}
     <ol>{data?.map(m => <MessageBody key={m.id} item={m} messages={data} supplier={supplier && thread.status !== 'closed'} />)}</ol>
     {thread.status !== 'closed' && <form className="space-y-2" onSubmit={e => {
       e.preventDefault()
-      reply.mutate(crypto.randomUUID())
+      replyKey.current ??= crypto.randomUUID()
+      reply.mutate(replyKey.current)
     }}>
       {supplier && <label className="block text-sm font-medium">What is your answer?
-        <Select aria-label="Reply type" className="mt-1" value={outcome} onChange={e => setOutcome(e.target.value)}>
+        <Select aria-label="Reply type" className="mt-1" value={outcome} disabled={reply.isPending}
+          onChange={e => { replyKey.current = null; setOutcome(e.target.value) }}>
         <option value="">Just a message</option><option value="confirmed">Reservation confirmed</option>
         <option value="alternative_offered">Alternative offered</option><option value="need_info">More information needed</option>
       </Select></label>}
       <Textarea aria-label="Reply" required maxLength={4000} value={body} placeholder="Reply to the listed recipients"
-        onChange={e => setBody(e.target.value)} />
-      {reply.error && <p role="alert" className="text-sm text-danger">{reply.error.message}</p>}
+        disabled={reply.isPending} onChange={e => { replyKey.current = null; setBody(e.target.value) }} />
+      {reply.error && <p role="alert" className="text-sm text-danger">{reply.error instanceof ApiError ? reply.error.problem.detail :
+        "We couldn't confirm delivery. Try sending your reply again."}</p>}
       <Button type="submit" disabled={!body.trim() || reply.isPending}><Send />Send reply</Button>
     </form>}
   </div>
@@ -167,11 +180,12 @@ function Conversation({ thread, supplier = false }: { thread: Thread; supplier?:
 
 export function SupplierThread() {
   const { sideConversationId } = useParams()
-  const { data, error, isPending } = useInbox()
+  const { data, error, isPending, refetch } = useInbox()
   const thread = data?.find(t => t.id === sideConversationId)
   return <div className="max-w-[47.5rem] space-y-4">
     <Link className="inline-flex items-center gap-2 text-sm text-accent-strong" to="/supplier/inbox"><ArrowLeft size={16} />Inbox</Link>
-    {isPending ? <Skeleton className="h-40" /> : error || !thread ? <p role="alert">{error?.message ?? 'Conversation unavailable.'}</p> :
+    {isPending ? <Skeleton className="h-40" /> : error ? <LoadError resource="the conversation" retry={refetch} /> :
+      !thread ? <p role="alert">Conversation unavailable.</p> :
       <Card><CardHeader><h1 className="text-xl font-[650] tracking-tight sm:text-2xl">{thread.subject}</h1><Status thread={thread} /></CardHeader>
         <CardContent><Conversation key={thread.id} thread={thread} supplier /></CardContent></Card>}
   </div>
@@ -180,7 +194,7 @@ export function SupplierThread() {
 export function SideConversationsPanel({ ticketId }: { ticketId: string }) {
   const scope = useSupplyScope()
   const [current, setCurrent] = useState('')
-  const { data, error, isPending } = useQuery({
+  const { data, error, isPending, refetch } = useQuery({
     queryKey: [...scope, 'ticket', ticketId], refetchInterval: 20000,
     queryFn: async ({ signal }) => (await api.GET('/api/v1/supply/side-conversations',
       { params: { query: { ticket_id: ticketId } }, signal })).data!,
@@ -188,7 +202,7 @@ export function SideConversationsPanel({ ticketId }: { ticketId: string }) {
   const active = data?.find(t => t.id === current)
   return <Card><CardHeader><CardTitle>Side conversations</CardTitle></CardHeader>
     <CardContent className="space-y-3">
-      {isPending ? <Skeleton className="h-12" /> : error ? <p role="alert">{error.message}</p> :
+      {isPending ? <Skeleton className="h-12" /> : error ? <LoadError resource="side conversations" retry={refetch} /> :
         data?.length ? data.map(t => <button key={t.id} aria-expanded={t === active}
           onClick={() => setCurrent(t === active ? '' : t.id)}
           className="flex w-full items-center gap-2 rounded-md border border-line p-3 text-left text-sm hover:bg-sunken">

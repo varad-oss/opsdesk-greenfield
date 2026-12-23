@@ -151,3 +151,23 @@ test('operation progress shows Completed only at verified and renders error on f
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   expect(screen.getByText('Completed')).toBeInTheDocument()
 })
+
+test('a missing detail reads as words, and goes once the agent finds the booking', () => {
+  let state = F1_STREAM_EVENTS.reduce((acc, ev) => boardReducer(acc, ev), initialBoardState())
+  const first = state.issues[0]
+  state = boardReducer(state, { event: 'issue.identified', data: { ...first, missing: ['booking_ref'] }, sse_id: '901' })
+  const { container, rerender } = renderWithQuery(<InvestigationBoard state={state} onConsentUpdated={() => {}} />)
+  const card = container.querySelector('[data-issue-ordinal="1"]') as HTMLElement
+  expect(within(card).getByText('Still needed: Booking reference')).toBeInTheDocument()
+
+  // The agent re-announces the issue, with the same status, once it has found the booking.
+  state = boardReducer(state, { event: 'issue.identified', data: { ...first, missing: [] }, sse_id: '902' })
+  rerender(
+    <MemoryRouter>
+      <QueryClientProvider client={new QueryClient()}>
+        <InvestigationBoard state={state} onConsentUpdated={() => {}} />
+      </QueryClientProvider>
+    </MemoryRouter>,
+  )
+  expect(screen.queryByText(/Still needed/)).not.toBeInTheDocument()
+})

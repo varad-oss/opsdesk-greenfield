@@ -9,6 +9,7 @@ from opsdesk.agent import adapters, conversation, handoff_composer, nlu, persist
 from opsdesk.agent.casefile import CaseFile, IssueContext
 from opsdesk.agent.conversation import ReplyPart
 from opsdesk.agent.events import (
+    IssueIdentifiedEvent,
     RunWaitingData,
     RunWaitingEvent,
     StageChangedData,
@@ -386,6 +387,8 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
         if outcome == "resolved" and "booking_ref" in issue.missing:
             # The model may list the reference as missing when the agency named the travellers instead.
             issue.missing = [m for m in issue.missing if m != "booking_ref"]
+            await persistence.upsert_issue(principal, issue)
+            hooks.emit(state.session_id, IssueIdentifiedEvent(data=issue))
         if outcome == "ambiguous":
             ambiguous_issues.append(issue)
         elif outcome == "missing":

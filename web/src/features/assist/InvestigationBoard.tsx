@@ -262,7 +262,7 @@ export function InvestigationBoard({ state, onConsentUpdated }: Props) {
                   {/* Missing / ambiguities */}
                   {((issue.missing?.length ?? 0) > 0 || (issue.ambiguities?.length ?? 0) > 0) && (
                     <div className="rounded-md border border-warning-line bg-warning-soft px-3 py-2 text-sm text-ink">
-                      {(issue.missing?.length ?? 0) > 0 && <p>Still needed: {(issue.missing ?? []).join(', ')}</p>}
+                      {(issue.missing?.length ?? 0) > 0 && <p>Still needed: {(issue.missing ?? []).map(labelFor).join(', ')}</p>}
                       {(issue.ambiguities?.length ?? 0) > 0 && (
                         <p>Not clear yet: {(issue.ambiguities ?? []).join(', ')}</p>
                       )}

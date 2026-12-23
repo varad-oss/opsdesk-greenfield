@@ -671,3 +671,8 @@ def test_a_model_note_with_a_raw_paise_figure_is_not_shown() -> None:
 
     assert not safe("Requested cancellation under standard policy incurs a 1 night charge of 1840000.")
     assert safe("Requested cancellation under the standard policy incurs a 1 night charge of ₹18,400.")
+    # The next staging run grouped the digits and named the unit instead.
+    assert not safe("Requested cancellation under policy with a charge of 1,840,000 minor units.")
+    assert not safe("Requests a force-majeure waiver then cancellation at 0 minor units.")
+    assert not safe("A 1 night charge of 18,40,000 paise applies.")
+    assert safe("Requested cancellation under policy with a charge of INR 18,400.")

@@ -433,7 +433,21 @@ def generate_refund_options(
 
 
 # A long bare number in prose is an amount in paise or an id the agency can't read; ours are formatted (₹18,400).
-_BARE_AMOUNT_RE = re.compile(r"(?<![\w,.-])\d{5,}(?![\w,-]|\.\d)")
+# Amounts a person cannot read: the ledger's minor units named as such, or a figure of five or more digits
+# (grouped or not) with no currency in front. "₹18,400" and "INR 18,400" pass; references like
+# TBOH-418230 are not figures, because a letter or hyphen precedes them.
+_MINOR_UNITS_RE = re.compile(r"\b(?:minor\s+units?|paise)\b", re.IGNORECASE)
+_FIGURE_RE = re.compile(r"(?<![\w,.\-₹])\d{1,3}(?:,\d{2,3})+(?![\w,]|\.\d)|(?<![\w,.\-₹])\d{5,}(?![\w,-]|\.\d)")
+_CURRENCY_BEFORE_RE = re.compile(r"(?:₹|\bINR|\bRs\.?)\s*$", re.IGNORECASE)
+
+
+def _has_unreadable_amount(note: str) -> bool:
+    if _MINOR_UNITS_RE.search(note):
+        return True
+    for match in _FIGURE_RE.finditer(note):
+        if int(match.group().replace(",", "")) >= 10_000 and not _CURRENCY_BEFORE_RE.search(note[: match.start()]):
+            return True
+    return False
 
 
 def _note_is_safe(
@@ -448,7 +462,7 @@ def _note_is_safe(
         return False
     if _AI_MENTION_RE.search(cleaned):
         return False
-    if _BARE_AMOUNT_RE.search(cleaned):
+    if _has_unreadable_amount(cleaned):
         return False
     # Verify any money amounts, dates, or references in the note against CaseFile + candidate option evidence.
     snapshot = state.model_copy(update={"options_by_issue": {**state.options_by_issue, issue_id: candidates}})

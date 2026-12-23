@@ -45,6 +45,9 @@ const WORDS: Record<string, string> = {
   rejected: 'Rejected',
   draft: 'Draft',
   done: 'Done',
+  // details the assistant may still need
+  booking_ref: 'Booking reference',
+  target_room_type: 'Room type',
   // regions
   india: 'India',
   middle_east: 'Middle East',

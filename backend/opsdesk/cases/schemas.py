@@ -195,6 +195,13 @@ class OpenCounts(BaseModel):
     in_triage: int
 
 
+class ViewCount(BaseModel):
+    """How many unfinished tickets one view holds, for the staff's own scope."""
+
+    view: str = Field(examples=["all", "region:middle_east", "intent:refund_status"])
+    count: int
+
+
 class ThemeActivity(BaseModel):
     """How often a theme came up in two periods of the same length."""
 

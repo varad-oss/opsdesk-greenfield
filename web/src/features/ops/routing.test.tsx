@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, expect, test } from 'vitest'
 import { resetCases } from '@/api/fixtures/cases/handlers'
+import { demoTickets, ticket as newTicket } from '@/api/fixtures/cases/tickets'
 import { resetPresence } from '@/api/fixtures/iam/handlers'
 import { server } from '@/mocks/server'
 import { openAs } from './testing'
@@ -60,18 +61,37 @@ test('a finished ticket cannot be assigned', async () => {
   expect(screen.queryByRole('button', { name: /ssign/ })).not.toBeInTheDocument()
 })
 
-test('tickets can be browsed by region and by type, with their owner', async () => {
+test('tickets can be browsed all at once, by region and by type, with how many each holds', async () => {
+  const invoice = newTicket(11030, {
+    title: 'Send the invoice for last month',
+    agency_id: 'agy_mns',
+    requester_id: 'usr_priya_mns',
+    intent_code: 'invoice_request',
+  })
+  resetCases([...demoTickets(), invoice]) // no booking, so no region
   const user = openAs('usr_anita', '/ops/browse')
   const picker = await screen.findByLabelText('Show tickets for')
-  expect(picker).toHaveDisplayValue('Middle East') // Anita's own region
+  await waitFor(() => expect(picker).toHaveDisplayValue('All tickets (5)')) // the resolved ticket is not counted
+  expect(within(picker).getAllByRole('option')[0]).toHaveTextContent('All tickets (5)')
+  expect(await screen.findByRole('link', { name: /overbooked for tonight/ })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: /delayed Phuket refund/ })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: /invoice for last month/ })).toBeInTheDocument()
+
+  await user.selectOptions(picker, 'Middle East (2)')
   const mine = (await screen.findByRole('link', { name: /overbooked for tonight/ })).closest('tr')!
   expect(await within(mine).findByText('Anita')).toBeInTheDocument()
   expect(screen.queryByRole('link', { name: /Phuket refund/ })).not.toBeInTheDocument()
 
-  await user.selectOptions(picker, 'Refund status')
+  await user.selectOptions(picker, 'Refund status (2)')
   expect(await screen.findByRole('link', { name: /delayed Phuket refund/ })).toBeInTheDocument()
   expect(screen.queryByRole('link', { name: /overbooked for tonight/ })).not.toBeInTheDocument()
-  await user.selectOptions(picker, 'Europe')
+
+  await user.selectOptions(picker, 'Global, all regions (5)')
+  expect(await screen.findByRole('link', { name: /invoice for last month/ })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: /delayed Phuket refund/ })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: /overbooked for tonight/ })).toBeInTheDocument()
+
+  await user.selectOptions(picker, 'Europe (0)')
   expect(await screen.findByText('No unfinished tickets here')).toBeInTheDocument()
 })
 

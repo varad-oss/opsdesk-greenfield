@@ -46,6 +46,7 @@ from opsdesk.cases.schemas import (
     TicketPatch,
     TicketStatus,
     TimelineEvent,
+    ViewCount,
 )
 from opsdesk.core import db, tenancy
 from opsdesk.core.errors import FieldError, ProblemError, not_found
@@ -223,6 +224,11 @@ async def ticket_page(
         return Page(items=[_ticket(f) for f in found], next_cursor=cursor)
 
 
+# No agency or hotel is in the region "global", so no ticket ever is: the global view is the whole world, every region
+# and the tickets that have none.
+WORLDWIDE = "region:global"
+
+
 async def view(name: str, page: PageParams) -> Page[Ticket]:
     kind, _, value = name.partition(":")
     sort: Sort = "-created_at"
@@ -231,6 +237,8 @@ async def view(name: str, page: PageParams) -> Page[Ticket]:
         async with transaction() as session:
             ids = [found[0].id for found in await repository.linked(session, value)]
         where = [TicketRow.id.in_(ids)]
+    elif name == "all" or name == WORLDWIDE:
+        pass
     elif kind == "region" and value in get_args(Region):
         where.append(TicketRow.region == value)
     elif kind == "intent" and value in get_args(IntentCode):
@@ -247,6 +255,20 @@ async def view(name: str, page: PageParams) -> Page[Ticket]:
     else:
         raise ProblemError("validation_failed", errors=[FieldError(field="path.view", message="Unknown view")])
     return await ticket_page(TicketFilters(), page, sort, where)
+
+
+async def view_counts() -> list[ViewCount]:
+    """Unfinished tickets in all, each region:{region} and each intent:{code}, zeros included."""
+    async with transaction() as session:
+        regions = await repository.unfinished_by(session, TicketRow.region)
+        types = await repository.unfinished_by(session, TicketRow.intent_code)
+    everything = sum(regions.values())
+    in_region = {f"region:{region}": regions.get(region, 0) for region in get_args(Region)} | {WORLDWIDE: everything}
+    return [
+        ViewCount(view="all", count=everything),
+        *(ViewCount(view=view, count=count) for view, count in in_region.items()),
+        *(ViewCount(view=f"intent:{intent.code}", count=types.get(intent.code, 0)) for intent in intents.INTENTS),
+    ]
 
 
 # The most telling reason first: it is the one shown when several apply.

@@ -20,7 +20,7 @@ export type MessageKind = Exclude<TicketMessage['kind'], 'system'>
 export type NewTicket = Omit<cases['schemas']['CreateTicket'], 'attachment_document_ids' | 'created_via' | 'tags'>
 export type IntentCode = NonNullable<NewTicket['intent_code']>
 
-export type Queue = 'triage' | 'mine' | 'at_risk' | `region:${string}` | `intent:${string}`
+export type Queue = 'all' | 'triage' | 'mine' | 'at_risk' | `region:${string}` | `intent:${string}`
 
 /** Who works the escalation queue (backend `cases/api.py`, EscalationDesk). */
 export const ESCALATION_DESK: Role[] = ['escalation_manager', 'ops_lead', 'admin']
@@ -126,6 +126,15 @@ export const useRoutingReason = (id: string) =>
       (await api.GET('/api/v1/tickets/{ticket_id}/routing', { params: { path: { ticket_id: id } } })).data!,
     select: (decisions) => decisions.at(-1)?.reason_text,
     staleTime: 0,
+  })
+
+/** How many unfinished tickets each view of Browse holds, by view name. Kept with the queues, so events refresh it. */
+export const useViewCounts = () =>
+  useQuery({
+    queryKey: [...queueKey, 'counts'],
+    queryFn: async () => (await api.GET('/api/v1/views')).data!,
+    select: (counts) => new Map(counts.map(({ view, count }) => [view, count])),
+    ...live,
   })
 
 export function useIntents() {

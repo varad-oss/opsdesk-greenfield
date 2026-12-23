@@ -285,3 +285,62 @@ async def test_the_seeded_escalations_have_been_handed_over(api: httpx.AsyncClie
     items = (await api.get("/escalations", headers=as_user("esha"))).json()["items"]
     people = {(i["from_user_id"], i["to_user_id"], i["ticket"]["assignee_id"]) for i in items}
     assert people == {("usr_mei", "usr_esha", "usr_esha"), ("usr_omar", "usr_esha", "usr_esha")}
+
+
+async def whole_view(api: httpx.AsyncClient, view: str, user: str = "anita") -> list[Any]:
+    found, cursor = [], None
+    while True:
+        params = {"limit": "200"} | ({"cursor": cursor} if cursor else {})
+        page = (await api.get(f"/views/{view}", params=params, headers=as_user(user))).json()
+        found += page["items"]
+        cursor = page["next_cursor"]
+        if cursor is None:
+            return found
+
+
+async def unfinished(api: httpx.AsyncClient, user: str = "anita") -> set[str]:
+    everything, cursor = [], None
+    while True:
+        params = {"limit": "200"} | ({"cursor": cursor} if cursor else {})
+        page = (await api.get("/tickets", params=params, headers=as_user(user))).json()
+        everything += page["items"]
+        cursor = page["next_cursor"]
+        if cursor is None:
+            return {t["id"] for t in everything if t["status"] not in ("resolved", "closed")}
+
+
+async def test_the_all_view_holds_every_unfinished_ticket(api: httpx.AsyncClient) -> None:
+    expected = await unfinished(api)
+    assert expected
+    assert {t["id"] for t in await whole_view(api, "all")} == expected
+
+
+async def test_global_is_every_region(api: httpx.AsyncClient) -> None:
+    """No agency or hotel is in the region "global", so a global view of that region alone would always be empty."""
+    no_region = (await create(api, "global", booking_ref=None)).json()
+    assert no_region["region"] is None
+    found = {t["id"] for t in await whole_view(api, "region:global")}
+    assert found == await unfinished(api)
+    assert no_region["id"] in found
+    assert {"OD-10996", "OD-10988"} <= {t["ticket_number"] for t in await whole_view(api, "region:global")}
+
+
+async def test_view_counts_match_the_views(api: httpx.AsyncClient) -> None:
+    await create(api, "global", booking_ref=None)
+    response = await api.get("/views", headers=as_user("anita"))
+    assert response.status_code == 200, response.text
+    counts = {c["view"]: c["count"] for c in response.json()}
+    regions = ["india", "middle_east", "southeast_asia", "europe"]
+    codes = [i["code"] for i in (await api.get("/intents", headers=as_user("anita"))).json()]
+    expected = ["all", *(f"region:{r}" for r in regions), "region:global", *(f"intent:{c}" for c in codes)]
+    assert list(counts) == expected
+    everything = len(await unfinished(api))
+    assert counts["all"] == counts["region:global"] == everything == sum(counts[f"intent:{c}"] for c in codes)
+    assert sum(counts[f"region:{r}"] for r in regions) == everything - 1  # the ticket with no region
+    for view in ("region:southeast_asia", "region:europe", "intent:refund_status", "intent:other", "all"):
+        assert counts[view] == len(await whole_view(api, view)), view
+
+
+async def test_only_staff_read_view_counts(api: httpx.AsyncClient) -> None:
+    for user in ("priya_mns", "sup_azure"):
+        assert (await api.get("/views", headers=as_user(user))).status_code == 403, user

@@ -72,6 +72,7 @@ ROUTES = {
     "POST /escalations/{escalation}/accept": Route(403, 403),
     "POST /escalations/{escalation}/resolve": Route(403, 403, {}),
     "POST /escalations/{escalation}/return": Route(403, 403, {}),
+    "GET /views": Route(403, 403),
     "GET /views/triage": Route(403, 403),
     "GET /intents": Route(200, 200),
     "POST /intents/suggest": Route(200, 200, {"text": SECRET[:8]}),

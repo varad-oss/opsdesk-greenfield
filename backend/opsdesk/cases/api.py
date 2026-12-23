@@ -27,6 +27,7 @@ from opsdesk.cases.schemas import (
     TicketPatch,
     TicketStatus,
     TimelineEvent,
+    ViewCount,
     WritableKind,
 )
 from opsdesk.core.deps import CurrentPrincipal, require_roles
@@ -208,10 +209,18 @@ async def return_to_desk(_: EscalationDesk, escalation_id: str, body: Escalation
     return await service.move_escalation(escalation_id, "returned", body.note if body else None)
 
 
+@router.get("/views")
+async def view_counts(_: Staff) -> list[ViewCount]:
+    """How many unfinished tickets each view of Browse holds: all, then region:{region} for every region, then
+    intent:{code} for every type of request. The same tickets the views list, so each count is that view's length."""
+    return await service.view_counts()
+
+
 @router.get("/views/{view}")
 async def view(_: Staff, view: str, page: Annotated[PageParams, Query()]) -> Page[Ticket]:
-    """triage, mine, at_risk, escalations, region:{region}, intent:{code} or linked:{ticket_id}. Unfinished
-    tickets only, except for linked. at_risk includes breached tickets, most urgent first."""
+    """all, triage, mine, at_risk, escalations, region:{region}, intent:{code} or linked:{ticket_id}. Unfinished
+    tickets only, except for linked. at_risk includes breached tickets, most urgent first. region:global is every
+    region, the same tickets as all."""
     return await service.view(view, page)
 
 

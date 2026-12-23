@@ -1531,6 +1531,30 @@
         ],
         "title": "TimelineEvent",
         "type": "object"
+      },
+      "ViewCount": {
+        "description": "How many unfinished tickets one view holds, for the staff's own scope.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "view": {
+            "examples": [
+              "all",
+              "region:middle_east",
+              "intent:refund_status"
+            ],
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "view",
+          "count"
+        ],
+        "title": "ViewCount",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -4297,9 +4321,115 @@
         ]
       }
     },
+    "/api/v1/views": {
+      "get": {
+        "description": "How many unfinished tickets each view of Browse holds: all, then region:{region} for every region, then\nintent:{code} for every type of request. The same tickets the views list, so each count is that view's length.",
+        "operationId": "cases_view_counts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ViewCount"
+                  },
+                  "title": "Response Cases View Counts",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Sign in to continue"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Your role does not allow this"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not found, or not visible to you"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The resource is in a conflicting state"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request is invalid"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "View Counts",
+        "tags": [
+          "cases"
+        ]
+      }
+    },
     "/api/v1/views/{view}": {
       "get": {
-        "description": "triage, mine, at_risk, escalations, region:{region}, intent:{code} or linked:{ticket_id}. Unfinished\ntickets only, except for linked. at_risk includes breached tickets, most urgent first.",
+        "description": "all, triage, mine, at_risk, escalations, region:{region}, intent:{code} or linked:{ticket_id}. Unfinished\ntickets only, except for linked. at_risk includes breached tickets, most urgent first. region:global is every\nregion, the same tickets as all.",
         "operationId": "cases_view",
         "parameters": [
           {

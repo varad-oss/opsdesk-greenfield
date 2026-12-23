@@ -56,7 +56,16 @@ function change(request: Request, ticket: Ticket, fields: Partial<Ticket>, type:
   })
 }
 
+const REGIONS = ['india', 'middle_east', 'southeast_asia', 'europe', 'global']
+// A few of the API's types of request.
+const INTENTS = [
+  ['refund_status', 'Refund status'],
+  ['disruption_advisory', 'Travel advisory'],
+  ['overbooking_relocation', 'Overbooking'],
+].map(([code, label]) => ({ code, label, description: '', examples: [], active: true, parent_code: null }))
+
 const VIEWS: Record<string, (ticket: Ticket, me?: string) => boolean> = {
+  all: () => true,
   triage: (ticket) => !ticket.assignee_id && ticket.status !== 'escalated',
   mine: (ticket, me) => ticket.assignee_id === me,
   at_risk: (ticket) => ['at_risk', 'breached'].includes(ticket.sla.state),
@@ -73,11 +82,22 @@ export const handlers = [
     return HttpResponse.json({ open: open.length, breached, at_risk, ok, paused, unassigned })
   }),
 
+  // Like the API: all, then every region, then every type of request, counted from the same tickets as the views.
+  // Global is the whole world, as in the API.
+  http.get('*/api/v1/views', () => {
+    const open = tickets.filter((ticket) => !['resolved', 'closed'].includes(ticket.status))
+    const count = (view: string, shown: (ticket: Ticket) => boolean) => ({ view, count: open.filter(shown).length })
+    return HttpResponse.json([
+      count('all', () => true),
+      ...REGIONS.map((region) => count(`region:${region}`, (ticket) => region === 'global' || ticket.region === region)),
+      ...INTENTS.map(({ code }) => count(`intent:${code}`, (ticket) => ticket.intent_code === code)),
+    ])
+  }),
   http.get('*/api/v1/views/:view', ({ params, request }) => {
     const [kind, value] = String(params.view).split(':')
     const shown =
       kind === 'region'
-        ? (ticket: Ticket) => ticket.region === value
+        ? (ticket: Ticket) => value === 'global' || ticket.region === value
         : kind === 'intent'
           ? (ticket: Ticket) => ticket.intent_code === value
           : VIEWS[String(params.view)]
@@ -231,15 +251,7 @@ export const handlers = [
     return HttpResponse.json(escalation)
   }),
   http.get('*/api/v1/tickets/:id/routing', () => HttpResponse.json([])),
-  http.get('*/api/v1/intents', () =>
-    HttpResponse.json(
-      [
-        ['refund_status', 'Refund status'],
-        ['disruption_advisory', 'Travel advisory'],
-        ['overbooking_relocation', 'Overbooking'],
-      ].map(([code, label]) => ({ code, label, description: '', examples: [], active: true, parent_code: null })),
-    ),
-  ),
+  http.get('*/api/v1/intents', () => HttpResponse.json(INTENTS)),
   // An open stream that stays quiet. Tests that need an event replace this handler.
   http.get('*/api/v1/events/stream', () =>
     new HttpResponse(new ReadableStream(), { headers: { 'Content-Type': 'text/event-stream' } }),

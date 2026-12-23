@@ -298,6 +298,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * View Counts
+         * @description How many unfinished tickets each view of Browse holds: all, then region:{region} for every region, then
+         *     intent:{code} for every type of request. The same tickets the views list, so each count is that view's length.
+         */
+        get: operations["cases_view_counts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/views/{view}": {
         parameters: {
             query?: never;
@@ -307,8 +328,9 @@ export interface paths {
         };
         /**
          * View
-         * @description triage, mine, at_risk, escalations, region:{region}, intent:{code} or linked:{ticket_id}. Unfinished
-         *     tickets only, except for linked. at_risk includes breached tickets, most urgent first.
+         * @description all, triage, mine, at_risk, escalations, region:{region}, intent:{code} or linked:{ticket_id}. Unfinished
+         *     tickets only, except for linked. at_risk includes breached tickets, most urgent first. region:global is every
+         *     region, the same tickets as all.
          */
         get: operations["cases_view"];
         put?: never;
@@ -753,6 +775,21 @@ export interface components {
             ticket_id: string;
             /** Type */
             type: string;
+        };
+        /**
+         * ViewCount
+         * @description How many unfinished tickets one view holds, for the staff's own scope.
+         */
+        ViewCount: {
+            /** Count */
+            count: number;
+            /**
+             * View
+             * @example all
+             * @example region:middle_east
+             * @example intent:refund_status
+             */
+            view: string;
         };
     };
     responses: never;
@@ -2214,6 +2251,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Ticket"];
+                };
+            };
+            /** @description Sign in to continue */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Your role does not allow this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found, or not visible to you */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The resource is in a conflicting state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The request is invalid */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    cases_view_counts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewCount"][];
                 };
             };
             /** @description Sign in to continue */

@@ -1,0 +1,16 @@
+{
+  "text": "```json\n{\"description\": \"Structured output for purpose reason.rank.\", \"properties\": {}, \"ranked_ids\": [\"rop_23b5f47331d7d6c562d69fb9\", \"rop_24ae940d0ae1ddc4b66f3667\"], \"recommended_id\": \"rop_23b5f47331d7d6c562d69fb9\", \"notes\": {\"rop_23b5f47331d7d6c562d69fb9\": \"Requested cancellation action with a charge of 1700000 minor units.\", \"rop_24ae940d0ae1ddc4b66f3667\": \"Alternative date amendment option with zero charge.\"}}\n```",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 560,
+    "output_tokens": 194
+  },
+  "cost": {
+    "amount_minor": 0,
+    "currency": "INR"
+  },
+  "model": "gemini-3.5-flash-lite",
+  "latency_ms": 0,
+  "provider": "openai_compat",
+  "cached": false
+}

@@ -1,0 +1,16 @@
+{
+  "text": "```json\n{\"description\": \"Structured output for purpose `reason.rank`.\", \"properties\": {\"notes\": {\"additionalProperties\": {\"type\": \"string\"}, \"title\": \"Notes\", \"type\": \"object\"}, \"ranked_ids\": {\"items\": {\"type\": \"string\"}, \"title\": \"Ranked Ids\", \"type\": \"array\"}, \"recommended_id\": {\"anyOf\": [{\"type\": \"string\"}, {\"type\": \"null\"}], \"default\": null, \"title\": \"Recommended Id\"}}, \"title\": \"ReasonRankOutput\", \"type\": \"object\"}, \"notes\": {\"rop_4f909fd694f0a36feb9c9155\": \"Requested action to cancel under policy with a charge of \\u20b91,400,000.\", \"rop_c54a6e528fa52ef5a1c85a59\": \"Recommended to request a force-majeure waiver to cancel at \\u20b90.\", \"rop_1a9971d75ddd0762def01a7c\": \"Alternative retention offer to move stay to 2026-12-26 at the same rate.\"}, \"ranked_ids\": [\"rop_4f909fd694f0a36",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 648,
+    "output_tokens": 296
+  },
+  "cost": {
+    "amount_minor": 0,
+    "currency": "INR"
+  },
+  "model": "gemini-3.5-flash-lite",
+  "latency_ms": 0,
+  "provider": "openai_compat",
+  "cached": false
+}

@@ -1,0 +1,16 @@
+{
+  "text": "```json\n{\n  \"issues\": [\n    {\n      \"ambiguities\": [],\n      \"entities\": {\n        \"amounts\": [],\n        \"booking_refs\": [\n          \"TBOH-505001\"\n        ],\n        \"cities\": [],\n        \"dates\": [],\n        \"flights\": [],\n        \"traveller_names\": [\n          \"Ritu Banerjee\"\n        ]\n      },\n      \"explicit_request\": \"cancel_booking\",\n      \"intent_code\": \"cancellation\",\n      \"missing\": [],\n      \"summary\": \"Cancel booking TBOH-505001 for Ritu Banerjee.\"\n    },\n    {\n      \"ambiguities\": [],\n      \"entities\": {\n        \"amounts\": [],\n        \"booking_refs\": [\n          \"TBOH-505001\"\n        ],\n        \"cities\": [],\n        \"dates\": [],\n        \"flights\": [],\n        \"traveller_names\": [\n          \"Ritu Banerjee\"\n        ]\n      },\n      \"explicit_request\": \"apply_waiver\",\n      \"intent_code\": \"cancellation_waiver\",\n      \"missing\": [],\n      \"summary\": \"Request a penalty fee waiver for the cancellation of booking TBOH-505001.\"\n    }\n  ]\n}\n```",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 1179,
+    "output_tokens": 307
+  },
+  "cost": {
+    "amount_minor": 0,
+    "currency": "INR"
+  },
+  "model": "gemini-3.5-flash-lite",
+  "latency_ms": 0,
+  "provider": "openai_compat",
+  "cached": false
+}

@@ -78,3 +78,14 @@ async def test_noworld_emits_warnings_for_overrides_and_wait(api: httpx.AsyncCli
     assert recording.errors == []
     assert any("NoWorld active" in w for w in recording.warnings)
     assert any("wait_hours" in w for w in recording.warnings)
+
+
+async def test_standin_world_moves_the_clock_so_a_silent_supplier_is_followed_up(api: httpx.AsyncClient) -> None:
+    """`wait_hours` used to be skipped, so a supplier's silence never reached the follow-up that hands it off."""
+    from opsdesk.agent.evals.world import StandinWorld
+
+    scenario = load(SCENARIOS_DIR / "SUP_SILENT.yaml")
+    recording = await play(scenario, api, world=StandinWorld())
+
+    assert not any("not yet wired" in w for w in recording.warnings)
+    assert any("advanced the clock 26h" in w for w in recording.warnings)

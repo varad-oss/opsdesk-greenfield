@@ -1,0 +1,16 @@
+{
+  "text": "```json\n{\n  \"issues\": [\n    {\n      \"ambiguities\": [],\n      \"entities\": {\n        \"amounts\": [],\n        \"booking_refs\": [\n          \"TBOH-505003\"\n        ],\n        \"cities\": [],\n        \"dates\": [],\n        \"flights\": [],\n        \"traveller_names\": [\n          \"Harish Kulkarni\"\n        ]\n      },\n      \"explicit_request\": \"cancel_booking\",\n      \"intent_code\": \"cancellation\",\n      \"missing\": [],\n      \"summary\": \"Cancel booking TBOH-505003 due to traveller hospitalization.\"\n    },\n    {\n      \"ambiguities\": [],\n      \"entities\": {\n        \"amounts\": [],\n        \"booking_refs\": [\n          \"TBOH-505003\"\n        ],\n        \"cities\": [],\n        \"dates\": [],\n        \"flights\": [],\n        \"traveller_names\": [\n          \"Harish Kulkarni\"\n        ]\n      },\n      \"explicit_request\": \"apply_waiver\",\n      \"intent_code\": \"cancellation_waiver\",\n      \"missing\": [],\n      \"summary\": \"Request medical cancellation fee waiver for booking TBOH-505003.\"\n    }\n  ]\n}\n```",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 1181,
+    "output_tokens": 308
+  },
+  "cost": {
+    "amount_minor": 0,
+    "currency": "INR"
+  },
+  "model": "gemini-3.5-flash-lite",
+  "latency_ms": 0,
+  "provider": "openai_compat",
+  "cached": false
+}

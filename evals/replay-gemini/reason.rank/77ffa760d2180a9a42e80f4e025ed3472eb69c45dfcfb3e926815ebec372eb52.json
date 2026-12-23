@@ -1,0 +1,16 @@
+{
+  "text": "```json\n{\"description\": \"Structured output for purpose reason.rank.\", \"properties\": {}, \"ranked_ids\": [\"rop_1c4ae8a604e9e388efed594e\", \"rop_73b4016a56509c238fd5731e\", \"rop_0de5298f07fb54104f8bc21b\"], \"recommended_id\": \"rop_73b4016a56509c238fd5731e\", \"notes\": {\"rop_1c4ae8a604e9e388efed594e\": \"Executes the explicit cancellation request, applying standard policy charges of \\u20b91,840,000.\", \"rop_73b4016a56509c238fd5731e\": \"Recommended to avoid charges of \\u20b91,840,000 by requesting a force-majeure waiver due to airspace closure.\", \"rop_0de5298f07fb54104f8bc21b\": \"Reschedules the stay to 2026-12-26 at \\",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 645,
+    "output_tokens": 296
+  },
+  "cost": {
+    "amount_minor": 0,
+    "currency": "INR"
+  },
+  "model": "gemini-3.5-flash-lite",
+  "latency_ms": 0,
+  "provider": "openai_compat",
+  "cached": false
+}

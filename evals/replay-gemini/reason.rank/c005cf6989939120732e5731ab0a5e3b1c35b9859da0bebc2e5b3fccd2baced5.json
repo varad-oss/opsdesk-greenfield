@@ -1,0 +1,16 @@
+{
+  "text": "{\"description\": \"Structured output for purpose `reason.rank`.\", \"properties\": {\"notes\": {\"additionalProperties\": {\"type\": \"string\"}, \"title\": \"Notes\", \"type\": \"object\"}, \"ranked_ids\": {\"items\": {\"type\": \"string\"}, \"title\": \"Ranked Ids\", \"type\": \"array\"}, \"recommended_id\": {\"anyOf\": [{\"type\": \"string\"}, {\"type\": \"null\"}], \"default\": null, \"title\": \"Recommended Id\"}}, \"title\": \"ReasonRankOutput\", \"type\": \"object\"}",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 647,
+    "output_tokens": 121
+  },
+  "cost": {
+    "amount_minor": 0,
+    "currency": "INR"
+  },
+  "model": "gemini-3.5-flash-lite",
+  "latency_ms": 0,
+  "provider": "openai_compat",
+  "cached": false
+}

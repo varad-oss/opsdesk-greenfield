@@ -1,0 +1,16 @@
+{
+  "text": "```json\n{\n  \"notes\": {\n    \"rop_64e052b9785348f920241d30\": \"Requested cancellation under standard policy incurs a 1,800,000 minor unit charge.\",\n    \"rop_85448dfcea6b8c6e0a79cc13\": \"Moves stay for TBOH-505001 to 2026-12-26 at zero charge.\",\n    \"rop_b286023c3cef21432ee91ad3\": \"Requests a force-majeure waiver to cancel TBOH-505001 at zero charge.\"\n  },\n  \"ranked_ids\": [\n    \"rop_64e052b9785348f920241d30\",\n    \"rop_b286023c3cef21432ee91ad3\",\n    \"rop_85448dfcea6b8c6e0a79cc13\"\n  ],\n  \"recommended_id\": \"rop_b286023c3cef21432ee91ad3\"\n}",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 649,
+    "output_tokens": 296
+  },
+  "cost": {
+    "amount_minor": 0,
+    "currency": "INR"
+  },
+  "model": "gemini-3.5-flash-lite",
+  "latency_ms": 0,
+  "provider": "openai_compat",
+  "cached": false
+}

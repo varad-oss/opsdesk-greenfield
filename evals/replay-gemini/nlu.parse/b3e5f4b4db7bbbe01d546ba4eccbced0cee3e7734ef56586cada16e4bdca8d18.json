@@ -1,0 +1,16 @@
+{
+  "text": "```json\n{\n  \"issues\": [\n    {\n      \"ambiguities\": [],\n      \"entities\": {\n        \"amounts\": [],\n        \"booking_refs\": [\n          \"TBOH-505002\"\n        ],\n        \"cities\": [],\n        \"dates\": [],\n        \"flights\": [],\n        \"traveller_names\": []\n      },\n      \"explicit_request\": \"cancel_booking\",\n      \"intent_code\": \"cancellation\",\n      \"missing\": [],\n      \"summary\": \"Cancel booking TBOH-505002 with a fee waiver due to attached flight notice.\"\n    }\n  ]\n}\n```",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 1171,
+    "output_tokens": 153
+  },
+  "cost": {
+    "amount_minor": 0,
+    "currency": "INR"
+  },
+  "model": "gemini-3.5-flash-lite",
+  "latency_ms": 0,
+  "provider": "openai_compat",
+  "cached": false
+}

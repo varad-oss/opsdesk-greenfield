@@ -1,0 +1,16 @@
+{
+  "text": "We are reviewing your four requests and routing the necessary items to our operations desk.",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 162,
+    "output_tokens": 16
+  },
+  "cost": {
+    "amount_minor": 0,
+    "currency": "INR"
+  },
+  "model": "gemini-3.5-flash-lite",
+  "latency_ms": 0,
+  "provider": "openai_compat",
+  "cached": false
+}

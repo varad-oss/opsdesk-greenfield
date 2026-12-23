@@ -1,0 +1,16 @@
+{
+  "text": "```json\n{\n  \"issues\": [\n    {\n      \"summary\": \"Shift booking TBOH-502003 by 1 day later.\",\n      \"intent_code\": \"amendment_dates\",\n      \"explicit_request\": \"change_dates\",\n      \"entities\": {\n        \"booking_refs\": [\n          \"TBOH-502003\"\n        ],\n        \"traveller_names\": [],\n        \"cities\": [],\n        \"dates\": [],\n        \"amounts\": [],\n        \"flights\": []\n      },\n      \"missing\": [\n        \"exact new dates for the stay\"\n      ],\n      \"ambiguities\": []\n    },\n    {\n      \"summary\": \"Check refund status for RF-90201 on booking TBOH-502004.\",\n      \"intent_code\": \"refund_status\",\n      \"explicit_request\": \"refund_chase\",\n      \"entities\": {\n        \"booking_refs\": [\n          \"TBOH-502004\"\n        ],\n        \"traveller_names\": [],\n        \"cities\": [],\n        \"dates\": [],\n        \"amounts\": [],\n        \"flights\": []\n      },\n      \"missing\": [],\n      \"ambiguities\": []\n    },\n    {\n      \"summary\": \"Send invoice for booking TBOH-502005.\",\n      \"intent_code\": \"invoice_request\",\n      \"explicit_request\": \"information\",\n      \"entities\": {\n        \"booking_refs\": [\n          \"TBOH-502005\"\n        ],\n        \"traveller_names\": [],\n        \"cities\": [],\n        \"dates\": [],\n        \"amounts\": [],\n        \"flights\": []\n      },\n      \"missing\": [],\n      \"ambiguities\": []\n    }\n  ]\n}\n```",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 1214,
+    "output_tokens": 432
+  },
+  "cost": {
+    "amount_minor": 0,
+    "currency": "INR"
+  },
+  "model": "gemini-3.5-flash-lite",
+  "latency_ms": 0,
+  "provider": "openai_compat",
+  "cached": false
+}

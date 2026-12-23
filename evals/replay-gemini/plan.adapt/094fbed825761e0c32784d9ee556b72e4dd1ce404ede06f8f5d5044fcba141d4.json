@@ -1,0 +1,16 @@
+{
+  "text": "```json\n{\n  \"adaptations\": [\n    {\n      \"action\": \"skip\",\n      \"issue_ordinal\": 2,\n      \"reason\": \"Side conversations have already been fetched during context resolution (has_side_conversations is true).\",\n      \"step_key\": \"list_side_conversations\"\n    }\n  ]\n}\n```",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 845,
+    "output_tokens": 83
+  },
+  "cost": {
+    "amount_minor": 0,
+    "currency": "INR"
+  },
+  "model": "gemini-3.5-flash-lite",
+  "latency_ms": 0,
+  "provider": "openai_compat",
+  "cached": false
+}

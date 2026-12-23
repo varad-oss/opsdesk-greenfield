@@ -1,0 +1,16 @@
+{
+  "text": "```json\n{\n  \"issues\": [\n    {\n      \"summary\": \"Cancel booking TBOH-502002 under free cancellation tier.\",\n      \"intent_code\": \"cancellation\",\n      \"explicit_request\": \"cancel_booking\",\n      \"entities\": {\n        \"booking_refs\": [\n          \"TBOH-502002\"\n        ],\n        \"traveller_names\": [],\n        \"cities\": [],\n        \"dates\": [],\n        \"amounts\": [],\n        \"flights\": []\n      },\n      \"missing\": [],\n      \"ambiguities\": []\n    },\n    {\n      \"summary\": \"Reconfirm booking TBOH-421664.\",\n      \"intent_code\": \"reconfirmation\",\n      \"explicit_request\": \"information\",\n      \"entities\": {\n        \"booking_refs\": [\n          \"TBOH-421664\"\n        ],\n        \"traveller_names\": [],\n        \"cities\": [],\n        \"dates\": [],\n        \"amounts\": [],\n        \"flights\": []\n      },\n      \"missing\": [],\n      \"ambiguities\": []\n    }\n  ]\n}\n```",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 1194,
+    "output_tokens": 274
+  },
+  "cost": {
+    "amount_minor": 0,
+    "currency": "INR"
+  },
+  "model": "gemini-3.5-flash-lite",
+  "latency_ms": 0,
+  "provider": "openai_compat",
+  "cached": false
+}

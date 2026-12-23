@@ -1,0 +1,16 @@
+{
+  "text": "```json\n{\n  \"issues\": [\n    {\n      \"ambiguities\": [],\n      \"entities\": {\n        \"amounts\": [],\n        \"booking_refs\": [\n          \"TBOH-502006\"\n        ],\n        \"cities\": [],\n        \"dates\": [],\n        \"flights\": [],\n        \"traveller_names\": []\n      },\n      \"explicit_request\": \"change_room\",\n      \"intent_code\": \"amendment_room\",\n      \"missing\": [],\n      \"summary\": \"Upgrade booking TBOH-502006 to Sea View King room.\"\n    },\n    {\n      \"ambiguities\": [],\n      \"entities\": {\n        \"amounts\": [],\n        \"booking_refs\": [\n          \"TBOH-502007\"\n        ],\n        \"cities\": [],\n        \"dates\": [],\n        \"flights\": [],\n        \"traveller_names\": []\n      },\n      \"explicit_request\": null,\n      \"intent_code\": \"special_assistance\",\n      \"missing\": [],\n      \"summary\": \"Add wheelchair access assistance for booking TBOH-502007.\"\n    },\n    {\n      \"ambiguities\": [],\n      \"entities\": {\n        \"amounts\": [],\n        \"booking_refs\": [\n          \"TBOH-502008\",\n          \"RF-90202\"\n        ],\n        \"cities\": [],\n        \"dates\": [],\n        \"flights\": [],\n        \"traveller_names\": []\n      },\n      \"explicit_request\": \"refund_chase\",\n      \"intent_code\": \"refund_status\",\n      \"missing\": [],\n      \"summary\": \"Chase overdue refund RF-90202 on booking TBOH-502008.\"\n    },\n    {\n      \"ambiguities\": [],\n      \"entities\": {\n        \"amounts\": [],\n        \"booking_refs\": [\n          \"TBOH-421664\"\n        ],\n        \"cities\": [],\n        \"dates\": [],\n        \"flights\": [],\n        \"traveller_names\": []\n      },\n      \"explicit_request\": \"information\",\n      \"intent_code\": \"reconfirmation\",\n      \"missing\": [],\n      \"summary\": \"Reconfirm booking TBOH-421664.\"\n    }\n  ]\n}\n```",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 1225,
+    "output_tokens": 556
+  },
+  "cost": {
+    "amount_minor": 0,
+    "currency": "INR"
+  },
+  "model": "gemini-3.5-flash-lite",
+  "latency_ms": 0,
+  "provider": "openai_compat",
+  "cached": false
+}

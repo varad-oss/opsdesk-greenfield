@@ -1,0 +1,16 @@
+{
+  "text": "```json\n{\n  \"issues\": [\n    {\n      \"ambiguities\": [],\n      \"entities\": {\n        \"amounts\": [],\n        \"booking_refs\": [\n          \"TBOH-501004\"\n        ],\n        \"cities\": [],\n        \"dates\": [],\n        \"flights\": [],\n        \"traveller_names\": [\n          \"Tariq Al-Mansor\",\n          \"Tariq Al-Mansoor\"\n        ]\n      },\n      \"explicit_request\": \"name_correction\",\n      \"intent_code\": \"amendment_name\",\n      \"missing\": [],\n      \"summary\": \"Correct passenger name on booking TBOH-501004.\"\n    }\n  ]\n}\n```",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 1184,
+    "output_tokens": 174
+  },
+  "cost": {
+    "amount_minor": 0,
+    "currency": "INR"
+  },
+  "model": "gemini-3.5-flash-lite",
+  "latency_ms": 0,
+  "provider": "openai_compat",
+  "cached": false
+}

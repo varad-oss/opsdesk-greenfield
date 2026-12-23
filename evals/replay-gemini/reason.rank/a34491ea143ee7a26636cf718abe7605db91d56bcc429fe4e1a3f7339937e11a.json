@@ -1,0 +1,16 @@
+{
+  "text": "```json\n{\"description\": \"Structured output for purpose `reason.rank`.\", \"properties\": {\"notes\": {\"additionalProperties\": {\"type\": \"string\"}, \"title\": \"Notes\", \"type\": \"object\"}, \"ranked_ids\": {\"items\": {\"type\": \"string\"}, \"title\": \"Ranked Ids\", \"type\": \"array\"}, \"recommended_id\": {\"anyOf\": [{\"type\": \"string\"}, {\"type\": \"null\"}], \"default\": null, \"title\": \"Recommended Id\"}}, \"title\": \"ReasonRankOutput\", \"type\": \"object\"}, \"ranked_ids\": [\"rop_f57ba54bec3da8f00c00a0de\", \"rop_e3ef1cd7233f567a8eb05487\", \"rop_cd454cdc75c48ce10fb2ffbc\"], \"recommended_id\": \"rop_e3ef1cd7233f567a8eb05487\", \"notes\": {\"rop_f57ba54bec3da8f00c00a0de\": \"Cancels booking under policy with a charge of 1840000.\", \"rop_e3ef1cd7233f567a8eb05487\": \"Requests force-majeure waiver then cancels at 0 charge.\", \"rop_cd454cdc75c48ce1",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 639,
+    "output_tokens": 327
+  },
+  "cost": {
+    "amount_minor": 0,
+    "currency": "INR"
+  },
+  "model": "gemini-3.5-flash-lite",
+  "latency_ms": 0,
+  "provider": "openai_compat",
+  "cached": false
+}

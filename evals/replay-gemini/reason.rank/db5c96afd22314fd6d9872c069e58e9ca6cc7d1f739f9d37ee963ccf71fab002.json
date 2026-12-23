@@ -1,0 +1,16 @@
+{
+  "text": "```json\n{\n  \"description\": \"Structured output for purpose `reason.rank`.\",\n  \"notes\": {\n    \"rop_cb2bcea5e76dc24d11732893\": \"Alternative option to move the stay to 2026-12-26 at zero charge.\",\n    \"rop_ee6358c78e41a46deb5dde6a\": \"Requested cancellation with a charge of 1,700,000 under policy (within 72h).\"\n  },\n  \"ranked_ids\": [\n    \"rop_ee6358c78e41a46deb5dde6a\",\n    \"rop_cb2bcea5e76dc24d11732893\"\n  ],\n  \"recommended_id\": \"rop_ee6358c78e41a46deb5dde6a\"\n}\n```",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 555,
+    "output_tokens": 225
+  },
+  "cost": {
+    "amount_minor": 0,
+    "currency": "INR"
+  },
+  "model": "gemini-3.5-flash-lite",
+  "latency_ms": 0,
+  "provider": "openai_compat",
+  "cached": false
+}

@@ -1,0 +1,16 @@
+{
+  "text": "```json\n{\n  \"issues\": [\n    {\n      \"summary\": \"Request to cancel booking TBOH-506001 with a supplier waiver due to flight cancellation from DXB airspace issue.\",\n      \"intent_code\": \"cancellation\",\n      \"explicit_request\": \"cancel_booking\",\n      \"entities\": {\n        \"booking_refs\": [\n          \"TBOH-506001\"\n        ],\n        \"traveller_names\": [],\n        \"cities\": [\n          \"DXB\"\n        ],\n        \"dates\": [],\n        \"amounts\": [],\n        \"flights\": []\n      },\n      \"missing\": [],\n      \"ambiguities\": []\n    }\n  ]\n}\n```",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 1176,
+    "output_tokens": 168
+  },
+  "cost": {
+    "amount_minor": 0,
+    "currency": "INR"
+  },
+  "model": "gemini-3.5-flash-lite",
+  "latency_ms": 0,
+  "provider": "openai_compat",
+  "cached": false
+}

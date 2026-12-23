@@ -1,0 +1,16 @@
+{
+  "text": "```json\n{\n  \"issues\": [\n    {\n      \"ambiguities\": [],\n      \"entities\": {\n        \"amounts\": [],\n        \"booking_refs\": [\n          \"TBOH-506004\"\n        ],\n        \"cities\": [\n          \"DXB\"\n        ],\n        \"dates\": [],\n        \"flights\": [],\n        \"traveller_names\": []\n      },\n      \"explicit_request\": \"cancel_booking\",\n      \"intent_code\": \"cancellation\",\n      \"missing\": [],\n      \"summary\": \"Cancel booking TBOH-506004 and request a cancellation fee waiver due to DXB airspace closure.\"\n    }\n  ]\n}\n```",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 1174,
+    "output_tokens": 165
+  },
+  "cost": {
+    "amount_minor": 0,
+    "currency": "INR"
+  },
+  "model": "gemini-3.5-flash-lite",
+  "latency_ms": 0,
+  "provider": "openai_compat",
+  "cached": false
+}

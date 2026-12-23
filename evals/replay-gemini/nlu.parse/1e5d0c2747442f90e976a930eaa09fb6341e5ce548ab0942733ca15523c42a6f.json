@@ -1,0 +1,16 @@
+{
+  "text": "```json\n{\n  \"issues\": [\n    {\n      \"ambiguities\": [],\n      \"entities\": {\n        \"amounts\": [],\n        \"booking_refs\": [],\n        \"cities\": [],\n        \"dates\": [],\n        \"flights\": [],\n        \"traveller_names\": [\n          \"Sharma\"\n        ]\n      },\n      \"explicit_request\": \"change_dates\",\n      \"intent_code\": \"amendment_dates\",\n      \"missing\": [\n        \"booking_reference\",\n        \"original_check_in_date\",\n        \"new_check_in_date\"\n      ],\n      \"summary\": \"Postpone check-in date by 1 day for Sharma.\"\n    }\n  ]\n}\n```",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 1165,
+    "output_tokens": 171
+  },
+  "cost": {
+    "amount_minor": 0,
+    "currency": "INR"
+  },
+  "model": "gemini-3.5-flash-lite",
+  "latency_ms": 0,
+  "provider": "openai_compat",
+  "cached": false
+}

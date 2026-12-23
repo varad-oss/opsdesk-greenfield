@@ -1,0 +1,16 @@
+{
+  "text": "```json\n{\n  \"description\": \"Structured output for purpose `reason.rank`.\",\n  \"notes\": {\n    \"rop_101262bf12fa379ef82ccba0\": \"Moves stay to 2026-12-26 at ₹0 without cancellation.\",\n    \"rop_248b2ead96a889c1c6ce5c9e\": \"Requests a force-majeure waiver to cancel TBOH-506004 at ₹0.\",\n    \"rop_d5c8ba7e79664708dba79eff\": \"Cancels TBOH-506004 under policy with a charge of ₹1,400,000.\"\n  },\n  \"ranked_ids\": [\n    \"rop_d5c8ba7e79664708dba79eff\",\n    \"rop_248b2ead96a889c1c6ce5c9e\",\n    \"rop_101262bf12fa379ef82ccba0\"\n  ],\n  \"recommended_id\": \"rop_248b2ead96a889c1c6ce5c9e\"\n}\n```",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 652,
+    "output_tokens": 304
+  },
+  "cost": {
+    "amount_minor": 0,
+    "currency": "INR"
+  },
+  "model": "gemini-3.5-flash-lite",
+  "latency_ms": 0,
+  "provider": "openai_compat",
+  "cached": false
+}

@@ -1,0 +1,16 @@
+{
+  "text": "```json\n{\"notes\": {\"rop_3f384cccb6bd3cf9ca00c2c4\": \"Waives the standard cancellation charge of \\u20b91,400,000 for TBOH-509001.\", \"rop_c7312086ca07d5451a66f0ac\": \"Cancels TBOH-509001 under policy with a charge of \\u20b91,400,000.\", \"rop_e328ba84c5879b461bac02d8\": \"Moves the stay for TBOH-509001 to 2026-12-26 at \\u20b90.\"}, \"ranked_ids\": [\"rop_c7312086ca07d5451a66f0ac\", \"rop_3f384cccb6bd3cf9ca00c2c4\", \"rop_e328ba84c5879b461bac02d8\"], \"recommended_id\": \"rop_3f384cccb6bd3cf9ca00c2c4\"}\n```",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 647,
+    "output_tokens": 292
+  },
+  "cost": {
+    "amount_minor": 0,
+    "currency": "INR"
+  },
+  "model": "gemini-3.5-flash-lite",
+  "latency_ms": 0,
+  "provider": "openai_compat",
+  "cached": false
+}

@@ -1,0 +1,16 @@
+{
+  "text": "```json\n{\n  \"issues\": [\n    {\n      \"ambiguities\": [],\n      \"entities\": {\n        \"amounts\": [],\n        \"booking_refs\": [],\n        \"cities\": [],\n        \"dates\": [],\n        \"flights\": [],\n        \"traveller_names\": [\n          \"Shruthi Nambiar\"\n        ]\n      },\n      \"explicit_request\": \"name_correction\",\n      \"intent_code\": \"amendment_name\",\n      \"missing\": [\n        \"booking_ref\"\n      ],\n      \"summary\": \"Provide the exact spelling of the traveller name Shruthi Nambiar.\",\n      \"missing_facts\": []\n    }\n  ]\n}\n```",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 1162,
+    "output_tokens": 163
+  },
+  "cost": {
+    "amount_minor": 0,
+    "currency": "INR"
+  },
+  "model": "gemini-3.5-flash-lite",
+  "latency_ms": 0,
+  "provider": "openai_compat",
+  "cached": false
+}

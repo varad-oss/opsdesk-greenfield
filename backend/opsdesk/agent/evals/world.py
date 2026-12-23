@@ -15,8 +15,9 @@ from opsdesk.agent.standins import (
     standin_store,
 )
 from opsdesk.ai.public import clear_failed_purposes, fail_purposes
+from opsdesk.core import jobs
 from opsdesk.core.money import Money
-from opsdesk.core.time import now
+from opsdesk.core.time import frozen, now
 
 _DOC_KIND_TO_TYPE: dict[str, DocType] = {
     "airline_notice": "airline_cancellation_notice",
@@ -26,6 +27,9 @@ _DOC_KIND_TO_TYPE: dict[str, DocType] = {
     "passport_copy_redacted": "passport_bio_page",
     "other": "other",
 }
+
+
+_MAX_JOBS_PER_ADVANCE = 50
 
 
 def _to_document_record(doc: DocumentFixture, agency_id: str) -> DocumentRecord:
@@ -165,7 +169,12 @@ class StandinWorld:
         return []
 
     async def advance(self, hours: float) -> list[str]:
-        return [f"StandinWorld: skipped wait_hours={hours} (simulated clock not yet wired)"]
+        """Run every job that falls due in the next `hours` (follow-ups re-check suppliers and refunds)."""
+        ran = 0
+        with frozen(now() + timedelta(hours=hours)):
+            while ran < _MAX_JOBS_PER_ADVANCE and await jobs.run_next_job():
+                ran += 1
+        return [f"StandinWorld: advanced the clock {hours:g}h and ran {ran} due job(s)"]
 
     async def reset(self) -> None:
         clear_failed_purposes()

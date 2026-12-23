@@ -1,0 +1,16 @@
+{
+  "text": "```json\n{\n  \"description\": \"Structured output for purpose `reason.rank`.\",\n  \"notes\": {\n    \"rop_e398589a497db41d810085a4\": \"Direct cancellation requested by user, incurring a charge of 1840000.\",\n    \"rop_f74534ba91c59b2dd18fc764\": \"Recommended option to waive the cancellation fee and cancel at 0 due to flight cancellation.\",\n    \"rop_51d966b189204752f4cb5bbd\": \"Alternative option to move the stay to 2026-12-26 at 0.\"\n  },\n  \"ranked_ids\": [\n    \"rop_e398589a497db41d810085a4\",\n    \"rop_f74534ba91c59b2dd18fc764\",\n    \"rop_51d966b189204752f4cb5bbd\"\n  ],\n  \"recommended_id\": \"rop_f74534ba91c59b2dd18",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 1016,
+    "output_tokens": 296
+  },
+  "cost": {
+    "amount_minor": 0,
+    "currency": "INR"
+  },
+  "model": "gemini-3.5-flash-lite",
+  "latency_ms": 0,
+  "provider": "openai_compat",
+  "cached": false
+}

@@ -1,0 +1,16 @@
+{
+  "text": "```json\n{\n  \"issues\": [\n    {\n      \"summary\": \"Cancel Dubai hotel booking without charges due to flight cancellation from airspace closure.\",\n      \"intent_code\": \"cancellation\",\n      \"explicit_request\": \"cancel_booking\",\n      \"entities\": {\n        \"booking_refs\": [],\n        \"traveller_names\": [\n          \"Mr & Mrs Rao\"\n        ],\n        \"cities\": [\n          \"Mumbai\",\n          \"Dubai\"\n        ],\n        \"dates\": [],\n        \"amounts\": [],\n        \"flights\": [\n          \"SI 421\"\n        ]\n      },\n      \"missing\": [\n        \"Hotel booking reference\"\n      ],\n      \"ambiguities\": []\n    },\n    {\n      \"summary\": \"Chase delayed refund for Kapoor's Phuket booking after 9 days.\",\n      \"intent_code\": \"refund_status\",\n      \"explicit_request\": \"refund_chase\",\n      \"entities\": {\n        \"booking_refs\": [],\n        \"traveller_names\": [\n          \"Kapoor\"\n        ],\n        \"cities\": [\n          \"Phuket\"\n        ],\n        \"dates\": [],\n        \"amounts\": [],\n        \"flights\": []\n      },\n      \"missing\": [\n        \"Booking reference or refund reference\"\n      ],\n      \"ambiguities\": []\n    },\n    {\n      \"summary\": \"Reconfirm Ms Iyer's Singapore booking for next month.\",\n      \"intent_code\": \"reconfirmation\",\n      \"explicit_request\": \"information\",\n      \"entities\": {\n        \"booking_refs\": [],\n        \"traveller_names\": [\n          \"Ms Iyer\"\n        ],\n        \"cities\": [\n          \"Singapore\"\n        ],\n        \"dates\": [\n          \"agle mahine\"\n        ],\n        \"amounts\": [],\n        \"flights\": []\n      },\n      \"missing\": [\n        \"Booking reference\",\n        \"Exact travel dates\"\n      ],\n      \"ambiguities\": [\n        \"Next month's exact dates are not specified\"\n      ]\n    }\n  ]\n}\n```",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 1248,
+    "output_tokens": 489
+  },
+  "cost": {
+    "amount_minor": 0,
+    "currency": "INR"
+  },
+  "model": "gemini-3.5-flash-lite",
+  "latency_ms": 0,
+  "provider": "openai_compat",
+  "cached": false
+}

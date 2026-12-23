@@ -1,0 +1,16 @@
+{
+  "text": "We have received your requests regarding the cancellation and reconfirmation updates.",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 139,
+    "output_tokens": 13
+  },
+  "cost": {
+    "amount_minor": 0,
+    "currency": "INR"
+  },
+  "model": "gemini-3.5-flash-lite",
+  "latency_ms": 0,
+  "provider": "openai_compat",
+  "cached": false
+}

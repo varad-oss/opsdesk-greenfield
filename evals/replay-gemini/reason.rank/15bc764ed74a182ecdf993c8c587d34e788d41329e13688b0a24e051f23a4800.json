@@ -1,0 +1,16 @@
+{
+  "text": "```json\n{\"description\": \"Structured output for purpose reason.rank.\", \"notes\": {\"rop_440b3cb38379b92cd0c1462a\": \"Moves stay to 2026-12-26 at no charge.\", \"rop_9432539bdc5dcc7d17f47c00\": \"Cancels booking TBOH-505002 under policy within 72h with a charge of 1700000.\"}, \"ranked_ids\": [\"rop_9432539bdc5dcc7d17f47c00\", \"rop_440b3cb38379b92cd0c1462a\"], \"recommended_id\": \"rop_9432539bdc5dcc7d17f47c00\"}\n```",
+  "tool_calls": [],
+  "usage": {
+    "input_tokens": 560,
+    "output_tokens": 212
+  },
+  "cost": {
+    "amount_minor": 0,
+    "currency": "INR"
+  },
+  "model": "gemini-3.5-flash-lite",
+  "latency_ms": 0,
+  "provider": "openai_compat",
+  "cached": false
+}

@@ -137,6 +137,7 @@ test('Home shows the three newest waiting conversations and counts the older one
     '/agency/assist/ses_3',
   ])
   expect(within(needs).getByText(/2 older assistant conversations also wait/)).toBeInTheDocument()
+  expect(within(needs).getByRole('link', { name: 'See all conversations' })).toHaveAttribute('href', '/agency/assist')
 })
 
 test('Home with nothing pending says so plainly', async () => {

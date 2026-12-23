@@ -88,7 +88,10 @@ export function AgencyHome() {
             {olderWaiting > 0 && (
               <p className="border-t border-line px-4 py-3 text-sm text-muted">
                 {olderWaiting} older assistant {olderWaiting === 1 ? 'conversation also waits' : 'conversations also wait'}{' '}
-                for your answer.
+                for your answer.{' '}
+                <Link to="/agency/assist" className="font-medium text-accent underline underline-offset-2">
+                  See all conversations
+                </Link>
               </p>
             )}
           </Panel>

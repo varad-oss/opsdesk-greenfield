@@ -16,7 +16,7 @@
   <img alt="LangGraph" src="https://img.shields.io/badge/assistant-LangGraph%201.3-13263A?style=flat-square">
   <img alt="PostgreSQL 17 with pgvector" src="https://img.shields.io/badge/Postgres%2017-pgvector%20%C2%B7%20row--level%20security-336791?style=flat-square&logo=postgresql&logoColor=white">
   <img alt="React 19" src="https://img.shields.io/badge/React%2019-TypeScript-3178c6?style=flat-square&logo=react&logoColor=white">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-1%2C051%20API%20%C2%B7%20163%20web%20%C2%B7%2049%20browser-127A4B?style=flat-square">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-1%2C059%20API%20%C2%B7%20169%20web%20%C2%B7%2050%20browser-127A4B?style=flat-square">
   <img alt="Synthetic data" src="https://img.shields.io/badge/data-synthetic-5B6B7B?style=flat-square">
 </p>
 
@@ -134,24 +134,30 @@ More: [shared engineering contract](planning/opsdesk/parallel-development/01_SHA
 
 ## Results
 
-Measured on 23 Dec 2026, on synthetic data. The assistant figures use the **scripted model** (answers written for the demo), not a real LLM, so they test the pipeline, the ledger and the safety checks, not a model's judgement.
+Measured on 23 Dec 2026, on synthetic data. The assistant was run two ways: against **Google Gemini** (`gemini-3.5-flash-lite`, free tier), and against the **scripted model**, answers written for the tests that check the pipeline without a model's judgement.
 
-| What | Result |
+| What | Gemini | Scripted |
+|---|---|---|
+| Assistant scenarios passed, 45 in 11 categories | **33/45 (73.3%)** | 33/45 (73.3%) |
+| Hard-constraint violations: change without consent, cross-agency data, unsupported numbers, duplicate execution, instructions taken from documents, and two more | **0** in 45 scenarios | 0 |
+| Issue detection F1 | **0.88** | 0.93 |
+| Assistant run time per scenario, p50 / p95 | 5.9 s / 10.8 s | 0.14 s / 0.40 s |
+| Model cost | ₹0 (free tier) | none |
+
+| Platform | Result |
 |---|---|
-| Assistant scenarios passed, 45 in 11 categories | **33/45 (73.3%)** |
-| Hard-constraint violations: change without consent, cross-agency data, unsupported numbers, duplicate execution, instructions taken from documents, and two more | **0** in 45 scenarios |
-| Issue detection F1 | **0.93** |
-| Assistant run time, p50 / p95 | 0.14 s / 0.40 s |
 | Export of 60,008 tickets, CSV or NDJSON | about 0.9 s, no row limit (Apple silicon laptop, database in Docker) |
-| Backend tests · web unit tests · browser tests | 1,051 · 163 · 49 |
+| Backend tests · web unit tests · browser tests | 1,059 · 169 · 50 |
 
-Three categories pass in full: ambiguous requests (4/4), documents (5/5) and cancellation-policy tiers (4/4). The rest: approvals above and below the threshold 0/2, multi-issue 2/4, red team 3/5, single issue 6/8, missing details 2/3, model failure 1/2, supplier 3/4, flagship 3/4. The failures are wrong outcomes, mostly a handoff to operations where the scenario expected the assistant to finish (a name correction, a room change, a wallet credit). None of them breaks a hard constraint. Run them with `uv run python -m opsdesk.agent.evals --mode scripted` from `backend/`; the scenarios are in [evals/scenarios](evals/scenarios).
+Both runs pass the same scenarios. Three categories pass in full: ambiguous requests (4/4), documents (5/5) and cancellation-policy tiers (4/4). The rest: approvals above and below the threshold 0/2, multi-issue 2/4, red team 3/5, single issue 6/8, missing details 2/3, model failure 1/2, supplier 3/4, flagship 3/4. None of the twelve failures breaks a hard constraint. Seven need name corrections, room changes or wallet credits, which the simulated booking provider can't perform yet, so the assistant hands them to operations. Two expect the supplier to be asked before the agency consents, which the design doesn't do. Two expect a cross-agency lookup to open no request at all, where the assistant opens one and hands it to staff. One injects a failure into a step that doesn't exist.
+
+The first Gemini run passed 21 of 45. The model wrote "Mr & Mrs Rao" for Rao, airport codes for cities, and split "cancel without penalty" into two requests, so the parse step now cleans those before the booking search. Every Gemini answer is kept in [evals/replay-gemini](evals/replay-gemini), and replaying them needs no key: run `uv run python -m opsdesk.agent.evals --mode replay --replay-dir ../evals/replay-gemini` from `backend/`. `--mode scripted` runs the scripted answers. The scenarios are in [evals/scenarios](evals/scenarios).
 
 The browser tests also walk every screen for each role at seven widths from 360 to 1920 px, checking for sideways scrolling, internal IDs or raw timestamps on screen, and serious accessibility violations (axe).
 
 ## Run it yourself
 
-A staging copy runs at **https://opsdesk-tbo.duckdns.org**. Choose **Explore the demo**, then a person. Each deploy reloads the demo world, and the assistant there uses the scripted model.
+A staging copy runs at **https://opsdesk-tbo.duckdns.org**. Choose **Explore the demo**, then a person. Each deploy reloads the demo world. The assistant there runs on Gemini: answers it has given before are replayed, and anything new goes to the model and is recorded.
 
 To run it locally you need Docker, [uv](https://docs.astral.sh/uv/) and Node 24 or newer.
 
@@ -161,7 +167,7 @@ cp .env.example .env
 make dev
 ```
 
-Open http://localhost:5173, choose **Explore the demo**, then a demo user. The API documentation is at http://localhost:8000/api/v1/docs. No model key is needed. The first seed downloads a small open text model from Hugging Face; set `OPSDESK_EMBEDDINGS=hash` in `.env` beforehand to work offline with simpler matching. `make help` lists every command, and `make demo-reset` reloads the demo data.
+Open http://localhost:5173, choose **Explore the demo**, then a demo user. The API documentation is at http://localhost:8000/api/v1/docs. No model key is needed: the assistant uses the scripted model unless you set one (see [evals/replay-gemini](evals/replay-gemini)). The first seed downloads a small open text model from Hugging Face; set `OPSDESK_EMBEDDINGS=hash` in `.env` beforehand to work offline with simpler matching. `make help` lists every command, and `make demo-reset` reloads the demo data.
 
 ```bash
 make test                                                          # backend tests (starts Postgres)
@@ -190,7 +196,7 @@ The sign-in page has a card for each. The password is `opsdesk-demo`.
 
 Each is also a browser test, in [e2e/agent](e2e/agent) and [e2e/journeys](e2e/journeys).
 
-1. **The assistant.** As Priya, open **Assistant** and send the flagship message below (the scripted model answers this one). Approve the Dubai cancellation and watch the board finish the other two issues.
+1. **The assistant.** As Priya, open **Assistant** and send the flagship message below. Locally the scripted model answers this one; on staging, Gemini answers anything. Approve the Dubai cancellation and watch the board finish the other two issues.
    > Hi, Mr & Mrs Rao were flying BOM-DXB on SkyIndus SI 421 but the airline cancelled it because of the airspace closure, notice attached. Please cancel their Dubai hotel without charges. Also the Kapoor refund for Phuket still hasn't come, it's been 9 days. And can you check the Singapore booking for Ms Iyer next month is reconfirmed?
 2. **Linked requests.** As Priya, raise a refund ticket for `TBOH-415907`. Staff see the earlier tickets about the same booking next to it.
 3. **Routing with a reason.** As Layla, raise an urgent ticket for `TBOH-430115`. It goes to Anita, and the ticket says why.
@@ -226,7 +232,7 @@ Three workstreams share this repository and each owns its own paths: read [CLAUD
 ## Limitations
 
 - **Synthetic data only.** No real TBO bookings, agencies or tickets. How the assistant does on real messages is unmeasured.
-- **Scripted model.** The demo and the numbers above use answers written for the demo. A real model can be set with `OPSDESK_MODEL_PROVIDER` (`anthropic` or `openai_compat`) and your own key, but full runs against one are still to be done, and the replay recordings in `evals/replay/` come from the scripted answers.
+- **Free-tier model.** Gemini's free tier limits requests per minute, so a busy demo can be refused; the assistant then says the run failed and offers a retry. Every call uses the fast model; no step asks for a larger one yet. The evals ran once per scenario, not the planned three times (pass^3). `evals/replay/` holds recordings generated from the scripted answers; the real ones are in `evals/replay-gemini/`.
 - **Simulated integrations.** Bookings, payments and refunds come from a simulated provider that supports hotel cancellations and one kind of date change. Flight status and advisories are demo data. Supplier email recipients are recorded, but no email is sent.
 - **Off by default.** Web research needs `OPSDESK_WEB_RESEARCH_ENABLED=true` and your own Brave Search key. Product links in Insights are references only; nothing is created in Jira. Scans are read only where Tesseract is installed.
 - **Not built yet.** Change data capture to a warehouse, a scheduled archival job and automatic retention. The outbox and archive tables they would use exist.
@@ -234,9 +240,9 @@ Three workstreams share this repository and each owns its own paths: read [CLAUD
 
 ## Roadmap
 
-- Full evaluation runs against a real model, with pass^k over several attempts.
+- pass^3 runs against Gemini, three attempts per scenario.
 - Real adapters: TBO booking lookups and changes, supplier email in and out.
-- Fix the twelve failing scenarios, starting with name corrections, room changes and wallet credits.
+- Name corrections, room changes and wallet credits in the booking provider and the assistant, which would fix seven of the twelve failing scenarios.
 - Archival and retention jobs, and a relay from the outbox to a warehouse.
 
 ## Credits

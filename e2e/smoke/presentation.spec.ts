@@ -33,17 +33,25 @@ const SCREENS: Record<string, { who: string; screens: Screen[] }> = {
   agency: {
     who: 'Priya',
     screens: [
+      { path: '/agency/home' },
       { path: '/agency/tickets' },
       { path: '/agency/tickets', open: '/agency/tickets/' },
       { path: '/agency/assist' },
       { path: '/agency/assist', open: '/agency/assist/', optional: true },
       { path: '/agency/bookings' },
       { path: '/agency/bookings', open: '/agency/bookings/' },
+      { path: '/agency/refunds' },
+      { path: '/agency/alerts' },
     ],
   },
   supplier: {
     who: 'Azure Creek',
-    screens: [{ path: '/supplier/inbox' }, { path: '/supplier/inbox', open: '/supplier/' }],
+    screens: [
+      { path: '/supplier/overview' },
+      { path: '/supplier/inbox' },
+      { path: '/supplier/inbox', open: '/supplier/' },
+      { path: '/supplier/answered' },
+    ],
   },
 }
 

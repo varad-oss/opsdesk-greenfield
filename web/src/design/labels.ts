@@ -45,6 +45,12 @@ const WORDS: Record<string, string> = {
   rejected: 'Rejected',
   draft: 'Draft',
   done: 'Done',
+  // regions
+  india: 'India',
+  middle_east: 'Middle East',
+  southeast_asia: 'Southeast Asia',
+  europe: 'Europe',
+  global: 'Global',
   // refunds and bookings
   initiated: 'Started',
   pending_supplier: 'Waiting on supplier',

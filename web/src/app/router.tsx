@@ -3,6 +3,7 @@ import type { Role } from '@/api/common'
 import { EmptyState } from '@/design'
 import { routes as assistRoutes } from '@/features/assist'
 import { routes as opsRoutes } from '@/features/ops'
+import { routes as portalRoutes } from '@/features/portal'
 import { routes as travelRoutes } from '@/features/travel'
 import { useAuth } from './auth'
 import { HomePage } from './home/HomePage'
@@ -58,4 +59,4 @@ export function buildRoutes(features: AppRoute[]): RouteObject[] {
   ]
 }
 
-export const createAppRouter = () => createBrowserRouter(buildRoutes([...opsRoutes, ...assistRoutes, ...travelRoutes]))
+export const createAppRouter = () => createBrowserRouter(buildRoutes([...portalRoutes, ...opsRoutes, ...assistRoutes, ...travelRoutes]))

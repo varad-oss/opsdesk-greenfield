@@ -1,9 +1,13 @@
 import {
   AlarmClock,
+  BadgeIndianRupee,
   BarChart3,
+  CheckCheck,
+  CloudAlert,
   CloudLightning,
   Download,
   FlaskConical,
+  House,
   Inbox,
   LayoutDashboard,
   ListFilter,
@@ -66,10 +70,15 @@ const ICONS: Record<string, LucideIcon> = {
   '/ops/insights': BarChart3,
   '/ops/exports': Download,
   '/ops/evals': FlaskConical,
+  '/agency/home': House,
   '/agency/assist': Sparkles,
   '/agency/tickets': Ticket,
   '/agency/bookings': Plane,
+  '/agency/refunds': BadgeIndianRupee,
+  '/agency/alerts': CloudAlert,
+  '/supplier/overview': LayoutDashboard,
   '/supplier/inbox': Inbox,
+  '/supplier/answered': CheckCheck,
 }
 
 /** Names for screens that are not in the sidebar, shown as the last breadcrumb. */

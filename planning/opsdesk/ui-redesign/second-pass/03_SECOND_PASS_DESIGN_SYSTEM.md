@@ -1,6 +1,6 @@
 # 03 Second-pass design system
 
-This document evolves the first-pass system ([../03_DESIGN_SYSTEM.md](../03_DESIGN_SYSTEM.md)) rather than replacing it. Navy for structure, teal for action and Inter Variable all stay. The changes are to scale, hierarchy, surfaces and the way state is signalled.
+This document evolves the first-pass system ([../03_DESIGN_SYSTEM.md](../03_DESIGN_SYSTEM.md)) rather than replacing it. Inter Variable stays. The colours are now those of tbo.com, which replaced navy and teal on 23 Dec 2026: see [the decision](../../../../docs/adr/2026-12-23-m2-tbo-palette.md). The changes are to scale, hierarchy, surfaces and the way state is signalled.
 
 ## Principles
 
@@ -19,57 +19,66 @@ Tokens stay in `web/src/app/index.css` under `@theme`. Components never use raw 
 
 | Token | Hex | Use |
 |---|---|---|
-| `canvas` | `#F4F6F7` | App background |
-| `surface` | `#FFFFFF` | The one container per region |
-| `sunken` | `#EDF0F2` | Wells: code, inline summaries, table header, hover |
-| `line` | `#DFE4E8` | Hairlines and dividers |
-| `line-strong` | `#8A96A3` | Input borders and control outlines (3.0:1 on white) |
-| `ink` | `#14202B` | Text |
-| `muted` | `#55626E` | Secondary text |
-| `navy` | `#13263A` | Sidebar, dark marketing bands |
-| `navy-strong` | `#0D1C2B` | Hero, footer |
-| `on-navy` / `on-navy-muted` | `#EEF2F6` / `#A9B6C3` | Text on navy |
+| `canvas` | `#F6F7F9` | App background |
+| `surface` | `#FFFFFF` | Sidebar, top bar, and the one container per region |
+| `sunken` | `#EEF0F4` | Wells: code, inline summaries, table header, hover |
+| `line` | `#E5E8ED` | Hairlines and dividers |
+| `line-strong` | `#808285` | Input borders and control outlines (3.85:1 on white) |
+| `ink` | `#1E212C` | Text |
+| `muted` | `#5F6168` | Secondary text |
+| `band` / `band-line` | `#1F68C9` / `#5C96E2` | Blue areas on the public pages and sign-in, the user's chat bubble |
+| `on-band` / `on-band-muted` | `#FFFFFF` / `#E3EEFD` | Text on a band |
+
+### Brand
+
+| Token | Hex | Use |
+|---|---|---|
+| `brand-blue` | `#307FE2` | The mark, large display text, artwork. No small text on it or in it. |
+| `brand-orange` | `#F26B25` | The tick in the mark, the active menu marker, the timeline, artwork. **Never used for status or buttons.** |
+| `brand-orange-soft` / `brand-orange-line` | `#FEF1EA` / `#FAD0BA` | The closing call to action on the homepage |
 
 ### Action
 
 | Token | Hex | Use |
 |---|---|---|
-| `accent` | `#0F5E5F` | Primary buttons, links, focus ring, selected nav. **Never used for status.** |
-| `accent-strong` | `#0B4B4C` | Hover and pressed |
-| `accent-soft` | `#E6F1F1` | Selected rows and selected options |
-| `accent-on-navy` | `#7FD3CF` | Active nav marker and logo on navy |
+| `accent` | `#1F68C9` | Primary buttons, links, focus ring |
+| `accent-strong` | `#1957AC` | Hover and pressed, text on `accent-soft` |
+| `accent-soft` | `#EAF2FD` | Active menu item, selected rows and selected options |
 
 ### Semantic states
 
-Each state has `fg` (text and icons), `bg` (tint), `border` and `solid` (filled marker, with white text).
+Each state has `fg` (text and icons), `bg` (tint) and `border`. `danger` is also a solid fill with white text. `warning-solid` is for bars and edges only, without text.
 
 | State | fg | bg | border | solid | Use |
 |---|---|---|---|---|---|
 | `danger` | `#B42318` | `#FEF3F2` | `#FECDCA` | `#B42318` | Past due, P1, failed, destructive |
-| `warning` | `#93370D` | `#FFFAEB` | `#FEDF89` | `#B54708` | At risk, P2, needs consent, waiting |
-| `success` | `#067647` | `#ECFDF3` | `#ABEFC6` | `#067647` | Resolved, confirmed, verified |
-| `info` | `#175CD3` | `#EFF8FF` | `#B2DDFF` | `#175CD3` | New, in progress, handed off |
-| `neutral` | `#475467` | `#F2F4F7` | `#D0D5DD` | `#667085` | Pending, paused, closed, P3 |
-| `note` | ink | `#FFF8E6` | `#F5D98B` | — | Internal notes only |
+| `warning` | `#854D0E` | `#FFFAE8` | `#F7DD8B` | `#D97706` | At risk, P2, needs consent, waiting |
+| `success` | `#067647` | `#ECFDF3` | `#ABEFC6` | — | Resolved, confirmed, verified |
+| `info` | `#174F9C` | `#EAF2FD` | `#B9D4F6` | — | New, open, in progress, handed off |
+| `neutral` | `#4A4D58` | `#F1F2F5` | `#D3D6DC` | — | Pending, paused, closed, P3 |
+| `note` | ink | `#FFF9E5` | `#F3DB92` | — | Internal notes only |
 
-The "Open" status moves from teal to `info`, so action and status no longer share a hue.
+`info` and `accent` are both blue. A state is a bordered tint; an action is a solid button or a link.
 
 ### Contrast (computed, WCAG 2.x)
 
 | Pair | Ratio | Needs |
 |---|---|---|
-| ink / canvas | 15.24 | 4.5 |
-| muted / canvas, surface, sunken | 5.77 / 6.25 / 5.46 | 4.5 |
-| white / accent | 7.54 | 4.5 |
-| accent-strong / accent-soft | 8.57 | 4.5 |
+| ink / canvas | 14.96 | 4.5 |
+| muted / canvas, surface, sunken | 5.77 / 6.18 / 5.42 | 4.5 |
+| white / accent, band | 5.41 | 4.5 |
+| accent / canvas, sunken | 5.05 / 4.74 | 4.5 |
+| accent-strong / accent-soft | 6.21 | 4.5 |
+| on-band-muted / band | 4.61 | 4.5 |
 | danger fg / bg; white / danger solid | 6.05 / 6.57 | 4.5 |
-| warning fg / bg; white / warning solid | 7.21 / 5.43 | 4.5 |
-| success fg / bg; white / success solid | 5.40 / 5.69 | 4.5 |
-| info fg / bg | 5.57 | 4.5 |
-| neutral fg / bg | 6.98 | 4.5 |
-| on-navy / navy; on-navy-muted / navy | 13.67 / 7.44 | 4.5 |
-| line-strong / surface (control outline) | 3.01 | 3.0 |
-| disabled text `#6B7682` / sunken | 4.04 | exempt, kept above 3 |
+| warning fg / bg | 6.55 | 4.5 |
+| success fg / bg | 5.40 | 4.5 |
+| info fg / bg | 7.07 | 4.5 |
+| neutral fg / bg | 7.52 | 4.5 |
+| brand-blue / surface (large text and artwork) | 3.99 | 3.0 |
+| brand-orange / surface (markers and artwork) | 3.04 | 3.0 |
+| warning-solid / surface (bars and edges) | 3.19 | 3.0 |
+| line-strong / surface (control outline) | 3.85 | 3.0 |
 
 ## Type
 
@@ -97,14 +106,14 @@ The root goes back to **16 px**. One explicit scale, defined as tokens so the re
 - **Control heights:** small 32, default 36, large 44 for marketing and sign-in CTAs. Touch targets on phones are at least 40 (hit area).
 - **Radii:** 6 for inputs, buttons and chips; 10 for containers; 14 for dialogs and marketing media; `full` for avatars and the status dot.
 - **Icons** are lucide at 16 px in controls and rows and 20 px in region titles and empty states. No icon without a job.
-- **Elevation:** none on in-page containers. `shadow-overlay` (0 8 24 / 12 % navy) for menus, popovers, dialogs and the floating marketing panels. `shadow-raised` (0 1 2 / 6 %) only for the consent card and the sticky composer.
+- **Elevation:** none on in-page containers. `shadow-overlay` (0 8 24 / 12 % ink) for menus, popovers, dialogs and the floating marketing panels. `shadow-raised` (0 1 2 / 6 %) only for the consent card and the sticky composer.
 - **Motion:** 150 ms ease-out for hover and focus, 200 ms for disclosure and panel collapse. `prefers-reduced-motion` is already respected globally. No entrance animations in the app.
 
 ## Layout
 
 ### App shell
 
-- Sidebar: 240 px navy, collapsible to 64 px. Items are 14 px in 36 px rows, with group labels at 12 px `on-navy-muted` in sentence case. Counts on Triage and At risk.
+- Sidebar: 240 px white with a hairline edge, collapsible to 64 px. Items are 14 px in 36 px rows, with group labels at 12 px `muted` in sentence case. Counts on Triage and At risk.
 - Top bar: 56 px. Breadcrumb at 14 px, presence as a dot plus a menu, notifications, then the user.
 - Content padding: 24 px from `md` up, 16 px on phones.
 

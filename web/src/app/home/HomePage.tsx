@@ -6,14 +6,14 @@ import { cn, LogoMark } from '@/design'
 import { CAPABILITY_GROUPS, HERO_SHOT, PORTALS, SAFEGUARDS, SECTIONS, type Shot, SHOWCASE, STEPS } from './content'
 
 const WRAP = 'mx-auto w-full max-w-6xl px-5 sm:px-8'
-const ON_NAVY_FOCUS = 'focus-visible:outline-accent-on-navy'
+const ON_BAND_FOCUS = 'focus-visible:outline-on-band'
 
 const primaryCta =
   'inline-flex h-10 items-center justify-center rounded-md bg-accent px-4 text-sm font-medium whitespace-nowrap text-white transition-colors hover:bg-accent-strong'
-const secondaryOnNavy =
-  'inline-flex h-10 items-center justify-center rounded-md border border-navy-line px-4 text-sm font-medium whitespace-nowrap text-on-navy transition-colors hover:bg-navy-raised'
+const secondaryCta =
+  'inline-flex h-10 items-center justify-center rounded-md border border-line-strong/60 bg-surface px-4 text-sm font-medium whitespace-nowrap text-ink transition-colors hover:border-line-strong hover:bg-sunken'
 
-function Wordmark({ className, tone = 'navy' }: { className?: string; tone?: 'navy' | 'light' }) {
+function Wordmark({ className, tone }: { className?: string; tone?: 'band' | 'light' }) {
   return (
     <span className={cn('inline-flex items-center gap-2 text-base font-semibold tracking-tight', className)}>
       <LogoMark tone={tone} className="size-6" />
@@ -39,9 +39,9 @@ function SiteHeader() {
   }, [open])
 
   return (
-    <header className="sticky top-0 z-40 border-b border-navy-line bg-navy text-on-navy">
+    <header className="sticky top-0 z-40 border-b border-line bg-surface">
       <div className={cn(WRAP, 'flex h-16 items-center gap-6')}>
-        <Link to="/" className={cn('rounded', ON_NAVY_FOCUS)} aria-label="OpsDesk home">
+        <Link to="/" className="rounded" aria-label="OpsDesk home">
           <Wordmark />
         </Link>
         <nav aria-label="Main" className="hidden md:block">
@@ -50,7 +50,7 @@ function SiteHeader() {
               <li key={section.id}>
                 <a
                   href={`#${section.id}`}
-                  className={cn('rounded-md px-3 py-2 text-sm text-on-navy-muted hover:text-on-navy', ON_NAVY_FOCUS)}
+                  className="rounded-md px-3 py-2 text-sm text-muted hover:text-ink"
                 >
                   {section.label}
                 </a>
@@ -61,11 +61,11 @@ function SiteHeader() {
         <div className="ml-auto flex items-center gap-2">
           <Link
             to="/login?mode=account"
-            className={cn('hidden rounded-md px-3 py-2 text-sm font-medium hover:text-accent-on-navy sm:inline-flex', ON_NAVY_FOCUS)}
+            className="hidden rounded-md px-3 py-2 text-sm font-medium hover:text-accent sm:inline-flex"
           >
             Sign in
           </Link>
-          <Link to="/login" className={cn(primaryCta, 'h-9', ON_NAVY_FOCUS)}>
+          <Link to="/login" className={cn(primaryCta, 'h-9')}>
             Explore the demo
           </Link>
           <button
@@ -74,28 +74,28 @@ function SiteHeader() {
             aria-expanded={open}
             aria-controls={menuId}
             onClick={() => setOpen((value) => !value)}
-            className={cn('grid size-9 place-items-center rounded-md hover:bg-navy-raised md:hidden', ON_NAVY_FOCUS)}
+            className="grid size-9 place-items-center rounded-md hover:bg-sunken md:hidden"
           >
             {open ? <X aria-hidden className="size-5" /> : <Menu aria-hidden className="size-5" />}
             <span className="sr-only">Menu</span>
           </button>
         </div>
       </div>
-      <nav id={menuId} aria-label="Site" hidden={!open} className="border-t border-navy-line md:hidden">
+      <nav id={menuId} aria-label="Site" hidden={!open} className="border-t border-line md:hidden">
         <ul className={cn(WRAP, 'grid gap-1 py-3')}>
           {SECTIONS.map((section) => (
             <li key={section.id}>
               <a
                 href={`#${section.id}`}
                 onClick={() => setOpen(false)}
-                className={cn('block rounded-md px-3 py-2.5 text-on-navy hover:bg-navy-raised', ON_NAVY_FOCUS)}
+                className="block rounded-md px-3 py-2.5 hover:bg-sunken"
               >
                 {section.label}
               </a>
             </li>
           ))}
-          <li className="mt-1 border-t border-navy-line pt-2">
-            <Link to="/login?mode=account" className={cn('block rounded-md px-3 py-2.5 text-on-navy hover:bg-navy-raised', ON_NAVY_FOCUS)}>
+          <li className="mt-1 border-t border-line pt-2">
+            <Link to="/login?mode=account" className="block rounded-md px-3 py-2.5 hover:bg-sunken">
               Sign in
             </Link>
           </li>
@@ -137,7 +137,7 @@ function SectionHeading({ id, title, children }: { id: string; title: string; ch
 
 function Hero() {
   return (
-    <section aria-labelledby="hero-title" className="relative isolate overflow-hidden bg-navy text-on-navy">
+    <section aria-labelledby="hero-title" className="relative isolate overflow-hidden bg-linear-to-b from-surface to-canvas">
       <HeroBackdrop />
       <div className={cn(WRAP, 'py-16 sm:py-20 lg:pt-24 lg:pb-28')}>
         {/* The headline runs the full width in two lines; the pitch and the product sit under it. */}
@@ -146,22 +146,22 @@ function Hero() {
           className="max-w-5xl text-4xl/[1.06] font-bold tracking-[-0.035em] text-balance sm:text-5xl/[1.04] xl:text-6xl/[1.02]"
         >
           <span className="hero-rise block">Travel operations, resolved&nbsp;—</span>{' '}
-          <span className="hero-rise block bg-linear-to-r from-on-navy via-accent-on-navy to-accent-on-navy bg-clip-text pb-1 text-transparent [--reveal-order:1]">
-            not just ticketed.
+          <span className="hero-rise block pb-1 text-brand-blue [--reveal-order:1]">
+            not just ticketed<span className="text-brand-orange">.</span>
           </span>
         </h1>
         <div className="mt-10 grid items-start gap-14 lg:mt-14 lg:grid-cols-12 lg:gap-10">
           <div className="lg:col-span-5">
-            <p className="hero-rise max-w-xl text-xl/8 text-on-navy-muted [--reveal-order:2]">
+            <p className="hero-rise max-w-xl text-xl/8 text-muted [--reveal-order:2]">
               One desk where agencies raise booking problems, TBO operations works them by deadline, hotels reply, and an
               assistant proposes fixes that people approve.
             </p>
             <div className="hero-rise mt-9 flex flex-wrap gap-3 [--reveal-order:3]">
-              <Link to="/login" className={cn(primaryCta, 'h-12 px-6 text-base shadow-overlay', ON_NAVY_FOCUS)}>
+              <Link to="/login" className={cn(primaryCta, 'h-12 px-6 text-base shadow-overlay')}>
                 Explore the demo
                 <ArrowRight aria-hidden className="ml-2 size-4" />
               </Link>
-              <a href="#how-it-works" className={cn(secondaryOnNavy, 'h-12 px-6 text-base', ON_NAVY_FOCUS)}>
+              <a href="#how-it-works" className={cn(secondaryCta, 'h-12 px-6 text-base')}>
                 See how it works
               </a>
             </div>
@@ -188,9 +188,9 @@ function HeroBackdrop() {
   ]
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-      <div className="absolute -top-40 right-[-10rem] size-[44rem] rounded-full bg-accent/35 blur-3xl" />
-      <div className="absolute -bottom-56 left-[-12rem] size-[36rem] rounded-full bg-accent/15 blur-3xl" />
-      <svg viewBox="0 0 1440 640" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 size-full text-accent-on-navy">
+      <div className="absolute -top-40 right-[-10rem] size-[44rem] rounded-full bg-brand-blue/15 blur-3xl" />
+      <div className="absolute -bottom-56 left-[-12rem] size-[36rem] rounded-full bg-brand-orange/10 blur-3xl" />
+      <svg viewBox="0 0 1440 640" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 size-full text-brand-blue">
         {routes.map((d, i) => (
           <path
             key={d}
@@ -198,7 +198,7 @@ function HeroBackdrop() {
             pathLength={1}
             fill="none"
             stroke="currentColor"
-            strokeOpacity={0.16}
+            strokeOpacity={0.3}
             strokeWidth={1.5}
             strokeDasharray="1"
             className="hero-route"
@@ -206,13 +206,13 @@ function HeroBackdrop() {
           />
         ))}
         {cities.map(([x, y], i) => (
-          <g key={i} className="fill-accent-on-navy">
-            <circle cx={x} cy={y} r={3} fillOpacity={0.55} />
+          <g key={i} className="fill-brand-orange">
+            <circle cx={x} cy={y} r={3} fillOpacity={0.9} />
             <circle cx={x} cy={y} r={3} fillOpacity={0.5} className="hero-pulse" style={{ animationDelay: `${i * 0.7}s` }} />
           </g>
         ))}
       </svg>
-      <div className="absolute inset-x-0 bottom-0 h-24 bg-linear-to-t from-navy to-transparent" />
+      <div className="absolute inset-x-0 bottom-0 h-24 bg-linear-to-t from-canvas to-transparent" />
     </div>
   )
 }
@@ -228,14 +228,14 @@ function DemoPeople() {
         {faces.map((user) => (
           <li
             key={user.id}
-            className="grid size-9 place-items-center rounded-full border-2 border-navy bg-navy-raised text-sm font-semibold text-accent-on-navy"
+            className="grid size-9 place-items-center rounded-full border-2 border-surface bg-accent-soft text-sm font-semibold text-accent-strong"
           >
             {user.name[0]}
           </li>
         ))}
       </ul>
-      <p className="text-sm/5 text-on-navy-muted">
-        <span className="font-medium text-on-navy">{DEMO_USERS.length} demo users</span> across agencies, operations and
+      <p className="text-sm/5 text-muted">
+        <span className="font-medium text-ink">{DEMO_USERS.length} demo users</span> across agencies, operations and
         hotels.
         <br />
         No account needed.
@@ -251,7 +251,7 @@ function DemoPeople() {
 function HeroShot() {
   return (
     <figure className="hero-rise relative lg:col-span-7 lg:-mr-24 xl:-mr-40 [--reveal-order:2]">
-      <div className="overflow-hidden rounded-xl border border-navy-line bg-surface shadow-overlay ring-1 ring-black/5">
+      <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-overlay">
         <div className="flex h-8 items-center gap-1.5 border-b border-line bg-sunken px-3" aria-hidden>
           <span className="size-2.5 rounded-full bg-line-strong/40" />
           <span className="size-2.5 rounded-full bg-line-strong/40" />
@@ -271,7 +271,7 @@ function HeroShot() {
         </div>
       </div>
       <ApprovalCard />
-      <figcaption className="mt-3 text-xs text-on-navy-muted sm:pl-[22rem]">{HERO_SHOT.caption}</figcaption>
+      <figcaption className="mt-3 text-xs text-muted sm:pl-[22rem]">{HERO_SHOT.caption}</figcaption>
     </figure>
   )
 }
@@ -327,7 +327,7 @@ function Product() {
             {PORTALS.map(({ icon: Icon, name, who, text }, index) => (
               <li key={name} data-reveal style={order(index)}>
                 <div className="h-full rounded-2xl border border-line bg-surface p-6 shadow-raised transition-[translate,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-overlay">
-                  <span className="grid size-11 place-items-center rounded-xl bg-navy text-accent-on-navy">
+                  <span className="grid size-11 place-items-center rounded-xl bg-accent text-white">
                     <Icon aria-hidden className="size-5" />
                   </span>
                   <h3 className="mt-5 text-xl font-semibold tracking-tight">{name}</h3>
@@ -423,7 +423,7 @@ function HowItWorks() {
         </div>
         <ol className="relative lg:col-span-8">
           <span aria-hidden className="absolute top-5 bottom-5 left-5 w-px -translate-x-1/2 bg-line" />
-          <span aria-hidden className="steps-progress absolute top-5 bottom-5 left-5 w-0.5 -translate-x-1/2 rounded-full bg-accent" />
+          <span aria-hidden className="steps-progress absolute top-5 bottom-5 left-5 w-0.5 -translate-x-1/2 rounded-full bg-brand-orange" />
           {STEPS.map((step, index) => (
             <li key={step.title} data-reveal className="relative grid grid-cols-[2.5rem_1fr] gap-4 pb-9 last:pb-0">
               <span
@@ -446,25 +446,25 @@ function HowItWorks() {
 
 function Security() {
   return (
-    <section aria-labelledby="security" className="bg-navy py-20 text-on-navy sm:py-28">
+    <section aria-labelledby="security" className="bg-band py-20 text-on-band sm:py-28">
       <div className={WRAP}>
         <div className="max-w-2xl">
           <h2 id="security" className="scroll-mt-24 text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
             Safeguards built into the workflow
           </h2>
-          <p className="mt-3 text-base/7 text-on-navy-muted">
+          <p className="mt-3 text-base/7 text-on-band-muted">
             The assistant uses the same tools and checks as staff. It cannot move money or change a booking on its own.
           </p>
         </div>
-        <dl className="mt-12 border-t border-navy-line">
+        <dl className="mt-12 border-t border-band-line">
           {SAFEGUARDS.map((item) => (
-            <div key={item.title} data-reveal className="grid gap-2 border-b border-navy-line py-6 md:grid-cols-12 md:gap-12">
-              <dt className="font-semibold text-accent-on-navy md:col-span-4">{item.title}</dt>
-              <dd className="text-sm/6 text-on-navy-muted md:col-span-8 md:text-base/7">{item.text}</dd>
+            <div key={item.title} data-reveal className="grid gap-2 border-b border-band-line py-6 md:grid-cols-12 md:gap-12">
+              <dt className="font-semibold md:col-span-4">{item.title}</dt>
+              <dd className="text-sm/6 text-on-band-muted md:col-span-8 md:text-base/7">{item.text}</dd>
             </div>
           ))}
         </dl>
-        <p className="mt-8 max-w-3xl text-sm/6 text-on-navy-muted">
+        <p className="mt-8 max-w-3xl text-sm/6 text-on-band-muted">
           This is a hackathon build with synthetic data. The booking provider, payments, flight status and advisories are
           simulated, no real TBO system is connected, and it makes no compliance or certification claims.
         </p>
@@ -479,29 +479,29 @@ function ClosingCta() {
       <div className={WRAP}>
         <div
           data-reveal
-          className="relative isolate overflow-hidden rounded-3xl bg-accent px-6 py-12 text-white shadow-overlay sm:px-12 sm:py-14"
+          className="relative isolate overflow-hidden rounded-3xl border border-brand-orange-line bg-brand-orange-soft px-6 py-12 sm:px-12 sm:py-14"
         >
-          <div aria-hidden className="absolute -top-24 -right-24 -z-10 size-80 rounded-full bg-accent-on-navy/30 blur-3xl" />
+          <div aria-hidden className="absolute -top-24 -right-24 -z-10 size-80 rounded-full bg-brand-orange/30 blur-3xl" />
           <div className="flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
             <div className="max-w-xl">
               <h2 id="try-it" className="text-3xl font-semibold tracking-tight text-balance">
                 Try it as an agency, an operations lead or a hotel
               </h2>
-              <p className="mt-3 text-base/7 text-white/85">
+              <p className="mt-3 text-base/7 text-muted">
                 Pick a demo user on the sign-in page. Each role opens its own portal with synthetic bookings and tickets.
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
               <Link
                 to="/login"
-                className="inline-flex h-12 items-center justify-center rounded-md bg-white px-6 text-base font-medium whitespace-nowrap text-accent-strong transition-colors hover:bg-accent-soft focus-visible:outline-white"
+                className={cn(primaryCta, 'h-12 px-6 text-base')}
               >
                 Explore the demo
                 <ArrowRight aria-hidden className="ml-2 size-4" />
               </Link>
               <Link
                 to="/login?mode=account"
-                className="inline-flex h-12 items-center justify-center rounded-md border border-white/40 px-6 text-base font-medium whitespace-nowrap text-white transition-colors hover:bg-white/10 focus-visible:outline-white"
+                className={cn(secondaryCta, 'h-12 px-6 text-base')}
               >
                 Sign in
               </Link>
@@ -515,11 +515,11 @@ function ClosingCta() {
 
 function SiteFooter() {
   return (
-    <footer className="border-t border-line bg-surface">
+    <footer className="bg-band text-on-band">
       <div className={cn(WRAP, 'grid gap-10 py-12 md:grid-cols-[1fr_auto]')}>
         <div className="max-w-md">
-          <Wordmark className="text-ink" tone="light" />
-          <p className="mt-3 text-sm/6 text-muted">
+          <Wordmark tone="band" />
+          <p className="mt-3 text-sm/6 text-on-band-muted">
             A booking-centred operations desk for travel agencies, TBO operations teams and hotels.
           </p>
         </div>
@@ -527,21 +527,21 @@ function SiteFooter() {
           <ul className="grid grid-cols-2 gap-x-10 gap-y-2 text-sm">
             {SECTIONS.map((section) => (
               <li key={section.id}>
-                <a href={`#${section.id}`} className="text-muted hover:text-ink">
+                <a href={`#${section.id}`} className={cn('rounded text-on-band-muted hover:text-on-band', ON_BAND_FOCUS)}>
                   {section.label}
                 </a>
               </li>
             ))}
             <li>
-              <Link to="/login?mode=account" className="text-muted hover:text-ink">
+              <Link to="/login?mode=account" className={cn('rounded text-on-band-muted hover:text-on-band', ON_BAND_FOCUS)}>
                 Sign in
               </Link>
             </li>
           </ul>
         </nav>
       </div>
-      <div className="border-t border-line">
-        <div className={cn(WRAP, 'flex flex-col gap-1 py-6 text-xs text-muted sm:flex-row sm:flex-wrap sm:gap-x-6')}>
+      <div className="border-t border-band-line">
+        <div className={cn(WRAP, 'flex flex-col gap-1 py-6 text-xs text-on-band-muted sm:flex-row sm:flex-wrap sm:gap-x-6')}>
           <p>Demo with synthetic data — no real bookings, travellers or payments.</p>
           <p>Built for TBO VoyageHack 4.0.</p>
           <p className="sm:ml-auto">© 2026 OpsDesk team. All rights reserved.</p>

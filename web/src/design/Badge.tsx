@@ -2,7 +2,7 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import type { ComponentProps } from 'react'
 import { cn } from './cn'
 
-// A state colour only. Action teal is never a badge colour, so the old "accent" tone renders as info,
+// A state colour only. The action blue is never a badge colour, so the old "accent" tone renders as info,
 // and "ok"/"warn" are kept as names for success/warning.
 const styles = cva(
   'inline-flex h-5 items-center gap-1 rounded-md border px-1.5 text-xs font-medium whitespace-nowrap tabular-nums [&_svg]:size-3 [&_svg]:shrink-0',

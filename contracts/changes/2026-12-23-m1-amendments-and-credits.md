@@ -2,7 +2,9 @@
 
 **Type:** additive · **Owner:** M1 (made by M2 with the owner's approval) · **Contract sections:** agent options, consent
 
-- `ResolutionOption.kind` gains `amend_name` and `amend_room`. Credits use the existing `credit`.
+- `ResolutionOption.kind` gains `amend_name` and `amend_room`. Credits use the existing `credit`. The contract
+  check calls a new response enum value breaking; the integration owner approved it on 23 Dec (the only client,
+  the web app, is regenerated and labels both).
 - A complete `name_correction`, `change_room` or `issue_credit` request is now quoted through
   `transactions.quote_operation`, shown on a consent card and, once approved, executed and read back, one per
   run like cancellations and date changes. Quote parameters:

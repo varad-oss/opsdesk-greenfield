@@ -29,13 +29,11 @@ const GROUPS: { title: string; section: Section; icon: typeof Building2; about: 
 const isSection = (value: string | null): value is Section => value === 'agency' || value === 'ops' || value === 'supplier'
 const peopleIn = (section: Section) => DEMO_USERS.filter((user) => homeSection(user.role) === section)
 
-/** Flight routes drawn across the panel, with two cities pulsing. Decorative. */
+/** Flight routes drawn across the panel, with one city pulsing. Decorative. */
 function PanelBackdrop() {
   const routes = ['M-40 140 C 160 60, 360 120, 520 40', 'M-40 620 C 120 520, 300 560, 520 420', 'M80 980 C 180 820, 360 760, 520 780']
-  const cities = [
-    [330, 98],
-    [262, 548],
-  ]
+  // One city only: a second one on the middle route would show through the live feed.
+  const cities = [[330, 98]]
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
       <div className="absolute -top-32 -right-32 size-96 rounded-full bg-brand-blue/50 blur-3xl" />

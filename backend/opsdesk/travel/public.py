@@ -2,7 +2,7 @@
 
 from datetime import date, datetime
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from opsdesk.core import db, tenancy
@@ -137,31 +137,28 @@ async def search_bookings(
 
 
 async def supplier_stays() -> list[SupplierStay]:
-    """The hotel's own stays, earliest check-in first. Row-level security already limits what a hotel reads; the
-    supplier check here keeps a mixed booking's other items out as well."""
+    """The hotel's own stays, earliest check-in first, via the DB projection function that hides booking financials."""
     ctx = tenancy.current()
     if ctx.principal.role != "supplier" or not ctx.supplier_id:
         return []
     async with db.session() as session:
-        records = await repository.inventory(session)
+        rows = (await session.execute(text("SELECT * FROM travel.supplier_stays()"))).mappings().all()
     stays = [
         SupplierStay(
-            booking_ref=b.booking_ref,
-            item_id=item.id,
-            status=item.status,
-            hotel=item.hotel.name,
-            city=item.hotel.city,
-            room_type=item.hotel.room_type,
-            board=item.hotel.board,
-            check_in=item.check_in,
-            check_out=item.check_out,
-            nights=item.hotel.nights,
-            lead_guest=b.lead_traveller,
-            guests=[t.full_name for t in b.travellers],
+            booking_ref=r["booking_ref"],
+            item_id=r["item_id"],
+            status=r["status"],
+            hotel=r["hotel"],
+            city=r["city"],
+            room_type=r["room_type"],
+            board=r["board"],
+            check_in=date.fromisoformat(r["check_in"]),
+            check_out=date.fromisoformat(r["check_out"]),
+            nights=r["nights"],
+            lead_guest=r["lead_guest"],
+            guests=list(r["guests"]),
         )
-        for b in records
-        for item in b.items
-        if item.supplier_id == ctx.supplier_id and item.hotel and item.check_in and item.check_out
+        for r in rows
     ]
     return sorted(stays, key=lambda stay: (stay.check_in, stay.booking_ref))
 

@@ -37,6 +37,7 @@ export function AgencyHome() {
   const now = useNow()
 
   const loading = sessions.isPending || refunds.isPending || advisories.isPending || bookings.isPending
+  const needsError = sessions.error ?? refunds.error ?? advisories.error ?? bookings.error
   const waiting = (sessions.data ?? [])
     .filter((session) => session.status === 'waiting_user')
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
@@ -60,11 +61,20 @@ export function AgencyHome() {
 
   return (
     <PageContainer size="wide" className="space-y-8">
-      <PageHeader title="Home" description={loading ? 'What needs you today.' : summary(needCount)} />
+      <PageHeader
+        title="Home"
+        description={
+          loading ? 'What needs you today.' : needsError ? 'Some items could not be loaded.' : summary(needCount)
+        }
+      />
 
       <Section title="Needs you" id="home-needs">
         {loading ? (
           <Skeleton className="h-28" />
+        ) : needsError ? (
+          <Panel className="px-4 py-5 text-sm text-danger">
+            <p role="alert">Could not load items needing your attention: {needsError.message}</p>
+          </Panel>
         ) : needs.length === 0 ? (
           <Panel className="px-4 py-5 text-sm text-muted">Nothing needs you right now.</Panel>
         ) : (
@@ -99,10 +109,10 @@ export function AgencyHome() {
       </Section>
 
       <div className="grid gap-8 lg:grid-cols-2">
-        <YourTickets data={tickets.data} pending={tickets.isPending} />
-        <RefundsInProgress refunds={refunds.data} pending={refunds.isPending} />
+        <YourTickets data={tickets.data} pending={tickets.isPending} error={tickets.error} />
+        <RefundsInProgress refunds={refunds.data} pending={refunds.isPending} error={refunds.error} />
       </div>
-      <ComingUp bookings={bookings.data} pending={bookings.isPending} now={now} />
+      <ComingUp bookings={bookings.data} pending={bookings.isPending} error={bookings.error} now={now} />
     </PageContainer>
   )
 }
@@ -170,9 +180,11 @@ function Stat({ value, label }: { value: ReactNode; label: string }) {
 function YourTickets({
   data,
   pending,
+  error,
 }: {
   data: ReturnType<typeof useRecentTickets>['data']
   pending: boolean
+  error: Error | null
 }) {
   const items = data?.items ?? []
   const unfinished = items.filter((ticket) => UNFINISHED.includes(ticket.status))
@@ -190,6 +202,10 @@ function YourTickets({
     >
       {pending ? (
         <Skeleton className="h-24" />
+      ) : error ? (
+        <Panel className="px-4 py-4 text-sm text-danger">
+          <p role="alert">Could not load tickets: {error.message}</p>
+        </Panel>
       ) : (
         <Panel className="grid grid-cols-2 gap-4 px-4 py-4">
           <Stat value={`${unfinished.length}${more}`} label="Open with the operations team" />
@@ -200,7 +216,7 @@ function YourTickets({
   )
 }
 
-function RefundsInProgress({ refunds, pending }: { refunds?: Refund[]; pending: boolean }) {
+function RefundsInProgress({ refunds, pending, error }: { refunds?: Refund[]; pending: boolean; error: Error | null }) {
   const moving = (refunds ?? []).filter((refund) => refund.status !== 'completed' && refund.status !== 'failed')
   const total = moving.reduce((sum, refund) => sum + refund.amount.amount_minor, 0)
   return (
@@ -215,6 +231,10 @@ function RefundsInProgress({ refunds, pending }: { refunds?: Refund[]; pending: 
     >
       {pending ? (
         <Skeleton className="h-24" />
+      ) : error ? (
+        <Panel className="px-4 py-4 text-sm text-danger">
+          <p role="alert">Could not load refunds: {error.message}</p>
+        </Panel>
       ) : (
         <Panel className="grid grid-cols-2 gap-4 px-4 py-4">
           <Stat value={moving.length} label={moving.length === 1 ? 'Refund on its way' : 'Refunds on their way'} />
@@ -225,7 +245,17 @@ function RefundsInProgress({ refunds, pending }: { refunds?: Refund[]; pending: 
   )
 }
 
-function ComingUp({ bookings, pending, now }: { bookings?: Booking[]; pending: boolean; now: number }) {
+function ComingUp({
+  bookings,
+  pending,
+  error,
+  now,
+}: {
+  bookings?: Booking[]
+  pending: boolean
+  error: Error | null
+  now: number
+}) {
   const stays = (bookings ?? [])
     .flatMap((booking) =>
       booking.items
@@ -248,6 +278,10 @@ function ComingUp({ bookings, pending, now }: { bookings?: Booking[]; pending: b
     >
       {pending ? (
         <Skeleton className="h-24" />
+      ) : error ? (
+        <Panel className="px-4 py-4 text-sm text-danger">
+          <p role="alert">Could not load upcoming stays: {error.message}</p>
+        </Panel>
       ) : stays.length === 0 ? (
         <EmptyState title="No check-ins soon" size="compact" icon={CalendarDays}>
           Stays starting in the next {UPCOMING_DAYS} days appear here.

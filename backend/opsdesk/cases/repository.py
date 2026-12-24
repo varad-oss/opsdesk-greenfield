@@ -110,6 +110,32 @@ async def count_by(
     return {value: number for value, number in (await session.execute(query)).all()}
 
 
+async def count_by_region_and_intent(
+    session: AsyncSession, *, finished: bool = False
+) -> tuple[dict[Any, int], dict[Any, int]]:
+    """Tickets counted by region and by intent_code in a single scan using PostgreSQL GROUPING SETS."""
+    query = (
+        select(
+            func.grouping(TicketRow.region),
+            TicketRow.region,
+            TicketRow.intent_code,
+            func.count(),
+        )
+        .select_from(TicketRow)
+        .group_by(func.grouping_sets(tuple_(TicketRow.region), tuple_(TicketRow.intent_code)))
+    )
+    if not finished:
+        query = query.where(UNFINISHED)
+    regions: dict[Any, int] = {}
+    types: dict[Any, int] = {}
+    for g_region, region, intent_code, number in (await session.execute(query)).all():
+        if g_region == 0:
+            regions[region] = number
+        else:
+            types[intent_code] = number
+    return regions, types
+
+
 async def open_load(session: AsyncSession) -> dict[str, int]:
     rows = await session.execute(text("SELECT user_id, tickets FROM cases.open_load()"))
     return {row.user_id: row.tickets for row in rows}

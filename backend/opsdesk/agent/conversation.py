@@ -240,8 +240,10 @@ def _render_requote(state: CaseFile, part: ReplyPart) -> str:
             "Please review and approve or decline the updated consent card to proceed."
         )
     if op.type in _AMENDMENTS:
-        return f"A fresh {noun} quote has been prepared for booking {ref} ({booking.hotel}, {booking.city}): " + (
-            f"charge {new_charge}. Please review and approve or decline the updated consent card to proceed."
+        amount_part = f"credit {new_refund}" if op.type == "issue_credit" else f"charge {new_charge}"
+        return (
+            f"A fresh {noun} quote has been prepared for booking {ref} ({booking.hotel}, {booking.city}): "
+            f"{amount_part}. Please review and approve or decline the updated consent card to proceed."
         )
     if is_date_change:
         return (
@@ -485,12 +487,16 @@ def _render_consent_remind(state: CaseFile) -> str:
         ref = state.actionable_booking_ref() or ""
         op = next((o for o in state.operations if o.id == cr.operation_id), None)
         noun = op_noun(op)
-        charge_text = format_inr(cr.charge)
+        amount_part = (
+            f"credit {format_inr(op.quote.breakdown.refund)}"
+            if op is not None and op.type == "issue_credit"
+            else f"charge {format_inr(cr.charge)}"
+        )
         ref_part = f" for booking {ref}" if ref else ""
         return (
             "I didn't record a consent decision from that message. "
             f"Please use the consent card to approve or decline the {noun}{ref_part} "
-            f"(charge {charge_text}), or reply clearly with 'yes' or 'no'."
+            f"({amount_part}), or reply clearly with 'yes' or 'no'."
         )
     return (
         "I didn't record a consent decision from that message. "

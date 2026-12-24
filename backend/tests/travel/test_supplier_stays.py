@@ -46,14 +46,16 @@ async def test_only_hotels_use_the_stays_list(api, world):
 
 
 async def test_the_database_shows_a_hotel_only_its_own_bookings(world):
-    """Row-level security, not only the endpoint: a hotel's session reads its own bookings and travellers."""
+    """Row-level security: a hotel reads stays via the projection and never booking financials."""
     with tenancy.use(DEMO_PRINCIPALS["sup_azure"]):
         async with db.session() as session:
-            refs = set((await session.execute(text("SELECT booking_ref FROM travel.booking"))).scalars())
+            stays_refs = set((await session.execute(text("SELECT booking_ref FROM travel.supplier_stays()"))).scalars())
+            raw_bookings = (await session.execute(text("SELECT count(*) FROM travel.booking"))).scalar_one()
             items = set((await session.execute(text("SELECT supplier_id FROM travel.booking_item"))).scalars())
             guests = set((await session.execute(text("SELECT full_name FROM travel.traveller"))).scalars())
             payments = (await session.execute(text("SELECT count(*) FROM travel.payment"))).scalar_one()
-    assert refs == {"TBOH-418230", "TBOH-430115"}
+    assert stays_refs == {"TBOH-418230", "TBOH-430115"}
+    assert raw_bookings == 0
     assert items == {"sup_azure_creek"}
     assert guests == {"Anil Rao", "Meera Rao", "Zara Noor"}
     assert payments == 0

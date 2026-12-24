@@ -71,6 +71,7 @@ def price(
         until = min(until, item.check_in_at - timedelta(hours=tier.to_hours_before_check_in))
     if until <= at:
         raise ProblemError("quote_expired")
+    tier_label = tier.label
     if request.operation_type in ("cancel_booking", "cancel_item"):
         if request.params.keys() - {"waiver_id"} or ("waiver_id" in request.params and not waiver_ref):
             raise ProblemError("policy_violation", detail="Only a supplier-approved waiver can alter the charge.")
@@ -84,6 +85,40 @@ def price(
         ):
             raise ProblemError("policy_violation", detail="Only the available next-day same-rate stay may be selected.")
         charge = refund = Money.zero()
+    elif request.operation_type == "name_correction":
+        if request.params.keys() - {"traveller", "new_name"}:
+            raise ProblemError("validation_failed", detail="Only traveller and new_name may be specified.")
+        old_name = str(request.params.get("traveller") or "")
+        new_name = str(request.params.get("new_name") or "").strip()
+        traveller_names = {t.full_name for t in booking.travellers}
+        if old_name not in traveller_names or not new_name or new_name == old_name:
+            raise ProblemError("validation_failed", detail="Name the booked traveller and the corrected spelling.")
+        charge = refund = Money.zero()
+        tier_label = "name correction"
+        conditions_text = conditions_text or f"Traveller name {old_name} corrected to {new_name}"
+    elif request.operation_type == "change_room":
+        if request.params.keys() - {"room_type"}:
+            raise ProblemError("validation_failed", detail="Only room_type may be specified.")
+        room = str(request.params.get("room_type") or "").strip()
+        if not room:
+            raise ProblemError("validation_failed", detail="Name the room type to change to.")
+        charge = refund = Money.zero()
+        tier_label = "room change at the booked rate"
+        conditions_text = conditions_text or f"New room: {room}, at the booked rate"
+    elif request.operation_type == "issue_credit":
+        if request.params.keys() - {"amount_minor", "reason"}:
+            raise ProblemError("validation_failed", detail="Only amount_minor and reason may be specified.")
+        raw = request.params.get("amount_minor")
+        amount = raw if isinstance(raw, int) and not isinstance(raw, bool) else 0
+        if amount <= 0 or amount > booking.paid.amount_minor:
+            raise ProblemError("policy_violation", detail="A credit must be positive and no more than the amount paid.")
+        charge = Money.zero()
+        refund = Money(amount_minor=amount)
+        tier_label = "agency credit"
+        reason = str(request.params.get("reason") or "").strip()
+        conditions_text = conditions_text or (
+            f"Agency credit for {booking.booking_ref}" + (f": {reason}" if reason else "")
+        )
     else:
         raise ProblemError("policy_violation", detail="The booking provider does not support this operation.")
     quote = Quote(
@@ -94,7 +129,7 @@ def price(
         params=request.params,
         breakdown=Breakdown(charge=charge, refund=refund, fees=Money.zero(), waiver_applied=waiver_ref),
         policy_version=policy.version,
-        policy_tier_label=tier.label,
+        policy_tier_label=tier_label,
         conditions_text=conditions_text,
         created_at=at,
         valid_until=until,

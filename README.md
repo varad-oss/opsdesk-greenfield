@@ -16,7 +16,7 @@
   <img alt="LangGraph" src="https://img.shields.io/badge/assistant-LangGraph%201.3-13263A?style=flat-square">
   <img alt="PostgreSQL 17 with pgvector" src="https://img.shields.io/badge/Postgres%2017-pgvector%20%C2%B7%20row--level%20security-336791?style=flat-square&logo=postgresql&logoColor=white">
   <img alt="React 19" src="https://img.shields.io/badge/React%2019-TypeScript-3178c6?style=flat-square&logo=react&logoColor=white">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-1%2C059%20API%20%C2%B7%20169%20web%20%C2%B7%2050%20browser-127A4B?style=flat-square">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-1%2C100%20API%20%C2%B7%20185%20web%20%C2%B7%2050%20browser-127A4B?style=flat-square">
   <img alt="Synthetic data" src="https://img.shields.io/badge/data-synthetic-5B6B7B?style=flat-square">
 </p>
 
@@ -147,9 +147,9 @@ Measured on 23 Dec 2026, on synthetic data. The assistant was run two ways: agai
 | Platform | Result |
 |---|---|
 | Export of 60,008 tickets, CSV or NDJSON | about 0.9 s, no row limit (Apple silicon laptop, database in Docker) |
-| Backend tests · web unit tests · browser tests | 1,096 · 182 · 50 |
+| Backend tests · web unit tests · browser tests | 1,100 · 185 · 50 |
 
-Both runs pass the same scenarios. Three categories pass in full: ambiguous requests (4/4), documents (5/5) and cancellation-policy tiers (4/4). The rest: approvals above and below the threshold 0/2, multi-issue 2/4, red team 3/5, single issue 6/8, missing details 2/3, model failure 1/2, supplier 3/4, flagship 3/4. None of the twelve failures breaks a hard constraint. Seven need name corrections, room changes or wallet credits, which the simulated booking provider can't perform yet, so the assistant hands them to operations. Two expect the supplier to be asked before the agency consents, which the design doesn't do. Two expect a cross-agency lookup to open no request at all, where the assistant opens one and hands it to staff. One injects a failure into a step that doesn't exist.
+None of the remaining failures in either run (8 on Gemini, 6 on scripted) breaks a hard constraint. Name corrections, room changes and agency credits are supported in both the assistant and the simulated booking provider; remaining gaps are scenarios expecting supplier outreach before agency consent, cross-agency lookups that open no ticket at all, or a step-failure injection targeting a removed step.
 
 The first Gemini run passed 21 of 45. The model wrote "Mr & Mrs Rao" for Rao, airport codes for cities, and split "cancel without penalty" into two requests, so the parse step now cleans those before the booking search. Every Gemini answer is kept in [evals/replay-gemini](evals/replay-gemini), and replaying them needs no key: run `uv run python -m opsdesk.agent.evals --mode replay --replay-dir ../evals/replay-gemini` from `backend/`. `--mode scripted` runs the scripted answers. The scenarios are in [evals/scenarios](evals/scenarios).
 
@@ -233,7 +233,7 @@ Three workstreams share this repository and each owns its own paths: read [CLAUD
 
 - **Synthetic data only.** No real TBO bookings, agencies or tickets. How the assistant does on real messages is unmeasured.
 - **Free-tier model.** Gemini's free tier limits requests per minute, so a busy demo can be refused; the assistant then says the run failed and offers a retry. Every call uses the fast model; no step asks for a larger one yet. The evals ran once per scenario, not the planned three times (pass^3). `evals/replay/` holds recordings generated from the scripted answers; the real ones are in `evals/replay-gemini/`.
-- **Simulated integrations.** Bookings, payments and refunds come from a simulated provider that supports hotel cancellations and one kind of date change. Flight status and advisories are demo data. Supplier email recipients are recorded, but no email is sent.
+- **Simulated integrations.** Bookings, payments and refunds come from a simulated provider that supports hotel cancellations, date changes, name corrections, room changes and agency credits. Flight status and advisories are demo data. Supplier email recipients are recorded, but no email is sent.
 - **Off by default.** Web research needs `OPSDESK_WEB_RESEARCH_ENABLED=true` and your own Brave Search key. Product links in Insights are references only; nothing is created in Jira. Scans are read only where Tesseract is installed.
 - **Not built yet.** Change data capture to a warehouse, a scheduled archival job and automatic retention. The outbox and archive tables they would use exist.
 - **One small server.** Staging is a single Lightsail instance with demo sign-in, not a production deployment.
@@ -242,7 +242,6 @@ Three workstreams share this repository and each owns its own paths: read [CLAUD
 
 - pass^3 runs against Gemini, three attempts per scenario.
 - Real adapters: TBO booking lookups and changes, supplier email in and out.
-- Name corrections, room changes and wallet credits in the booking provider and the assistant, which would fix seven of the twelve failing scenarios.
 - Archival and retention jobs, and a relay from the outbox to a warehouse.
 
 ## Credits

@@ -50,6 +50,10 @@ export function AlertsPage() {
               <div className="text-sm">
                 {bookings.isPending ? (
                   <span className="text-muted">Checking your bookings…</span>
+                ) : bookings.isError ? (
+                  <span role="alert" className="text-danger">
+                    Could not check your bookings: {bookings.error.message}
+                  </span>
                 ) : touched.length === 0 ? (
                   <span className="text-muted">None of your bookings are in this region.</span>
                 ) : (

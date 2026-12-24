@@ -120,8 +120,8 @@ async def calculate(session: AsyncSession, request: QuoteInput, quote_id: str) -
     if request.operation_type == "change_dates" and not await same_rate_enabled(session):
         raise ProblemError("policy_violation", detail="The same-rate policy is unavailable.")
     result = rules.price(request, booking, quote_id, waiver_ref, conditions)
-    # Even a same-rate amendment can change which stay a cancellation would affect.
-    basis = booking.model_dump(mode="json", include={"id", "created_at", "items", "paid"})
+    # Even a same-rate amendment or traveller spelling fix can change which stay or guest an operation affects.
+    basis = booking.model_dump(mode="json", include={"id", "created_at", "items", "paid", "travellers"})
     return result, booking.agency_id, basis
 
 

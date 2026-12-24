@@ -105,8 +105,8 @@ export function useSupplierStays() {
   })
 }
 
-/** Today in the hotel's calendar terms: stays are whole days, so compare dates, not times. */
-export const today = (now: number) => new Date(now).toISOString().slice(0, 10)
+/** Today in the hotel's local calendar terms: stays are whole days, so compare dates, not times. */
+export const today = (now: number) => new Intl.DateTimeFormat('en-CA').format(now)
 
 export function useSupplierThreads() {
   const who = useWho()

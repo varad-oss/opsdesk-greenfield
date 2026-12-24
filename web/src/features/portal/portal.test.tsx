@@ -197,7 +197,7 @@ test('Answered lists the threads a supplier has already replied to', async () =>
   )
 })
 
-const day = (offset: number) => new Date(Date.now() + offset * DAY).toISOString().slice(0, 10)
+const day = (offset: number) => new Intl.DateTimeFormat('en-CA').format(Date.now() + offset * DAY)
 const stay = (ref: string, checkIn: number, nights: number, guests: string[], status = 'confirmed') => ({
   booking_ref: ref,
   item_id: `bki_${ref}`,
@@ -250,4 +250,29 @@ test('the hotel overview lists arrivals in the next seven days', async () => {
   expect(within(arrivals).queryByText('Later Guest')).not.toBeInTheDocument()
   const menu = screen.getByRole('navigation', { name: 'Main' })
   expect(within(menu).getByRole('link', { name: 'Stays' })).toHaveAttribute('href', '/supplier/stays')
+})
+
+test('Home surfaces an error alert when refunds fail to load', async () => {
+  server.use(
+    http.get('*/api/v1/travel/refunds', () => HttpResponse.json({ detail: 'Refunds unavailable' }, { status: 400 })),
+  )
+  openAs(PRIYA, '/agency/home')
+  expect(await screen.findAllByRole('alert')).not.toHaveLength(0)
+  expect(screen.queryByText(/Nothing waits on you/)).not.toBeInTheDocument()
+})
+
+test('Travel alerts surfaces an error alert when bookings fail to load', async () => {
+  server.use(
+    http.get('*/api/v1/travel/bookings', () => HttpResponse.json({ detail: 'Bookings unavailable' }, { status: 400 })),
+  )
+  openAs(PRIYA, '/agency/alerts')
+  expect(await screen.findAllByRole('alert')).not.toHaveLength(0)
+})
+
+test('Supplier overview surfaces an error alert when stays fail to load', async () => {
+  server.use(
+    http.get('*/api/v1/supplier-portal/stays', () => HttpResponse.json({ detail: 'Stays unavailable' }, { status: 400 })),
+  )
+  openAs('usr_sup_azure', '/supplier/overview')
+  expect(await screen.findAllByRole('alert')).not.toHaveLength(0)
 })

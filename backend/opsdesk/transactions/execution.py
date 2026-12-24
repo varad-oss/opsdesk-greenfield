@@ -146,7 +146,14 @@ async def confirm(operation_id: str) -> None:
             return
         try:
             op.external_ref, op.refund_ref = await travel.confirm_change(
-                session, op.booking_ref, op.quote.item_ids[0], op.id, op.quote.breakdown.refund, _new_date(op)
+                session,
+                op.booking_ref,
+                op.quote.item_ids[0],
+                op.id,
+                op.quote.breakdown.refund,
+                _new_date(op),
+                operation_type=op.type,
+                params=op.quote.params,
             )
         except ProblemError as error:
             if error.code != "upstream_rejected":
@@ -174,6 +181,8 @@ async def verify(operation_id: str) -> Operation:
             op.refund_ref,
             op.quote.breakdown.refund,
             _new_date(op),
+            operation_type=op.type,
+            params=op.quote.params,
         ):
             await ledger.move(session, row, op, "verified")
         else:

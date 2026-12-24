@@ -371,6 +371,20 @@ async def _select_actionable_and_route(
     return state
 
 
+async def _clear_missing_field(
+    principal: Principal,
+    state: CaseFile,
+    hooks: NodeHooks,
+    issue: CaseIssue,
+    field: str,
+) -> None:
+    if field not in issue.missing:
+        return
+    issue.missing = [m for m in issue.missing if m != field]
+    await persistence.upsert_issue(principal, issue)
+    hooks.emit(state.session_id, IssueIdentifiedEvent(data=issue))
+
+
 async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
     principal = state.principal.to_principal()
     state.stage = "resolve_context"
@@ -385,11 +399,9 @@ async def run(state: CaseFile, hooks: NodeHooks) -> CaseFile:
 
     for issue in state.issues:
         outcome = await _resolve_single_issue(state, hooks, principal=principal, tools=tools, issue=issue)
-        if outcome == "resolved" and "booking_ref" in issue.missing:
+        if outcome == "resolved":
             # The model may list the reference as missing when the agency named the travellers instead.
-            issue.missing = [m for m in issue.missing if m != "booking_ref"]
-            await persistence.upsert_issue(principal, issue)
-            hooks.emit(state.session_id, IssueIdentifiedEvent(data=issue))
+            await _clear_missing_field(principal, state, hooks, issue, "booking_ref")
         if outcome == "ambiguous":
             ambiguous_issues.append(issue)
         elif outcome == "missing":
@@ -556,6 +568,7 @@ async def apply_answer(state: CaseFile, answer: str, hooks: NodeHooks) -> CaseFi
                 issue.summary = f"{issue.summary} {detail_tag}".strip()
             issue.status = "investigating"
             await persistence.upsert_issue(principal, issue)
+            hooks.emit(state.session_id, IssueIdentifiedEvent(data=issue))
     elif state.clarify_mode == "disambiguate":
         candidates = state.candidates_by_issue.get(issue.id, [])
         chosen = _match_candidate_from_answer(answer, candidates)
@@ -567,9 +580,11 @@ async def apply_answer(state: CaseFile, answer: str, hooks: NodeHooks) -> CaseFi
             state.bookings[chosen.ref] = chosen
             state.booking_ref_by_issue[issue.id] = chosen.ref
             issue.entities.booking_refs = [chosen.ref]
+            issue.missing = [m for m in issue.missing if m != "booking_ref"]
             issue.ambiguities = []
             issue.status = "investigating"
             await persistence.upsert_issue(principal, issue)
+            hooks.emit(state.session_id, IssueIdentifiedEvent(data=issue))
     else:
         refs = nlu.extract_booking_refs(answer)
         if refs:
@@ -583,7 +598,12 @@ async def apply_answer(state: CaseFile, answer: str, hooks: NodeHooks) -> CaseFi
                 state.cities_by_issue[issue.id] = cities
 
         outcome = await _resolve_single_issue(state, hooks, principal=principal, tools=tools, issue=issue)
-        if outcome != "resolved" and issue.id not in state.handoff_reasons_by_issue:
+        if outcome == "resolved":
+            issue.missing = [m for m in issue.missing if m != "booking_ref"]
+            issue.status = "investigating"
+            await persistence.upsert_issue(principal, issue)
+            hooks.emit(state.session_id, IssueIdentifiedEvent(data=issue))
+        elif issue.id not in state.handoff_reasons_by_issue:
             state.handoff_reasons_by_issue[issue.id] = "Could not identify a single matching booking from your reply."
 
     return await _select_actionable_and_route(state, hooks, principal=principal, tools=tools)

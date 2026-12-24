@@ -134,9 +134,9 @@ function NavList({ nav, collapsed, onNavigate }: { nav: AppRoute[]; collapsed: b
         <div key={group.title ?? index}>
           {group.title &&
             (collapsed ? (
-              <hr className="mx-2 mb-2 border-line" />
+              <hr className="mx-2 mb-2 border-band-line" />
             ) : (
-              <p className="mb-1 px-3 text-xs font-medium text-muted">{group.title}</p>
+              <p className="mb-1 px-3 text-xs font-medium text-on-band-muted">{group.title}</p>
             ))}
           <ul className="grid gap-0.5">
             {group.items.map((route) => {
@@ -148,8 +148,8 @@ function NavList({ nav, collapsed, onNavigate }: { nav: AppRoute[]; collapsed: b
                     onClick={onNavigate}
                     title={collapsed ? route.nav!.label : undefined}
                     className={cn(
-                      'relative flex h-9 items-center gap-3 rounded-md px-3 text-sm text-muted transition-colors hover:bg-sunken hover:text-ink',
-                      'aria-[current=page]:bg-accent-soft aria-[current=page]:font-medium aria-[current=page]:text-accent-strong',
+                      'relative flex h-9 items-center gap-3 rounded-md px-3 text-sm text-on-band-muted transition-colors hover:bg-white/10 hover:text-on-band focus-visible:outline-on-band',
+                      'aria-[current=page]:bg-surface aria-[current=page]:font-medium aria-[current=page]:text-accent-strong aria-[current=page]:shadow-raised',
                       'aria-[current=page]:before:absolute aria-[current=page]:before:inset-y-2 aria-[current=page]:before:left-0 aria-[current=page]:before:w-[3px] aria-[current=page]:before:rounded-full aria-[current=page]:before:bg-brand-orange',
                       collapsed && 'justify-center px-0',
                     )}
@@ -171,12 +171,15 @@ function Brand({ section, collapsed }: { section: Section; collapsed: boolean })
   return (
     <Link
       to={`/${section}`}
-      className={cn('flex h-14 shrink-0 items-center gap-2.5 rounded-md px-3 text-ink', collapsed && 'justify-center px-0')}
+      className={cn(
+        'flex h-14 shrink-0 items-center gap-2.5 rounded-md px-3 text-on-band focus-visible:outline-on-band',
+        collapsed && 'justify-center px-0',
+      )}
     >
-      <LogoMark />
+      <LogoMark tone="band" />
       <span className={cn('leading-tight', collapsed && 'sr-only')}>
         <span className="block font-semibold tracking-tight">OpsDesk</span>
-        <span className="block text-xs text-muted">{TITLES[section]}</span>
+        <span className="block text-xs text-on-band-muted">{TITLES[section]}</span>
       </span>
     </Link>
   )
@@ -225,7 +228,7 @@ function PortalLayout({ section, routes }: { section: Section; routes: AppRoute[
 
       <aside
         className={cn(
-          'sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-line bg-surface pb-3 lg:flex',
+          'sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-band-line bg-band pb-3 text-on-band lg:flex',
           collapsed ? 'w-16 px-2' : 'w-60 px-3',
         )}
       >
@@ -239,7 +242,7 @@ function PortalLayout({ section, routes }: { section: Section; routes: AppRoute[
           aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           className={cn(
-            'mt-3 flex h-9 items-center gap-3 rounded-md px-3 text-sm text-muted hover:bg-sunken hover:text-ink',
+            'mt-3 flex h-9 items-center gap-3 rounded-md px-3 text-sm text-on-band-muted hover:bg-white/10 hover:text-on-band focus-visible:outline-on-band',
             collapsed && 'justify-center px-0',
           )}
         >
@@ -260,14 +263,14 @@ function PortalLayout({ section, routes }: { section: Section; routes: AppRoute[
               <Dialog.Overlay className="fixed inset-0 z-40 bg-ink/50 lg:hidden" />
               <Dialog.Content
                 aria-describedby={undefined}
-                className="fixed inset-y-0 left-0 z-50 flex w-[min(18rem,85vw)] flex-col bg-surface px-3 pb-4 shadow-xl lg:hidden"
+                className="fixed inset-y-0 left-0 z-50 flex w-[min(18rem,85vw)] flex-col bg-band px-3 pb-4 text-on-band shadow-xl lg:hidden"
               >
                 <Dialog.Title className="sr-only">Menu</Dialog.Title>
                 <div className="flex items-center justify-between">
                   <Brand section={section} collapsed={false} />
                   <Dialog.Close
                     aria-label="Close menu"
-                    className="grid size-9 place-items-center rounded-md text-muted hover:bg-sunken hover:text-ink"
+                    className="grid size-9 place-items-center rounded-md text-on-band-muted hover:bg-white/10 hover:text-on-band focus-visible:outline-on-band"
                   >
                     <X aria-hidden className="size-4" />
                   </Dialog.Close>
@@ -275,7 +278,7 @@ function PortalLayout({ section, routes }: { section: Section; routes: AppRoute[
                 <div className="mt-3 flex-1 overflow-y-auto">
                   <NavList nav={nav} collapsed={false} onNavigate={() => setDrawerOpen(false)} />
                 </div>
-                <div className="mt-3 grid gap-2 border-t border-line px-3 pt-3">
+                <div className="mt-3 grid gap-2 rounded-lg bg-surface p-3 text-ink shadow-raised">
                   <p className="leading-tight text-ink">
                     <span className="block text-sm font-medium">{principal.display_name}</span>
                     <span className="block text-xs text-muted">{ROLE_LABELS[principal.role]}</span>

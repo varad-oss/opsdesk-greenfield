@@ -10,6 +10,9 @@ const ON_BAND_FOCUS = 'focus-visible:outline-on-band'
 
 const primaryCta =
   'inline-flex h-10 items-center justify-center rounded-md bg-accent px-4 text-sm font-medium whitespace-nowrap text-white transition-colors hover:bg-accent-strong'
+/** The header's call to action: white on the blue bar, so it stays the brightest thing in it. */
+const bandCta =
+  'inline-flex h-9 items-center justify-center rounded-md bg-white px-4 text-sm font-semibold whitespace-nowrap text-accent-strong shadow-raised transition-colors hover:bg-accent-soft'
 const secondaryCta =
   'inline-flex h-10 items-center justify-center rounded-md border border-line-strong/60 bg-surface px-4 text-sm font-medium whitespace-nowrap text-ink transition-colors hover:border-line-strong hover:bg-sunken'
 
@@ -39,10 +42,10 @@ function SiteHeader() {
   }, [open])
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-surface">
+    <header className="sticky top-0 z-40 border-b border-band-line bg-band text-on-band shadow-overlay">
       <div className={cn(WRAP, 'flex h-16 items-center gap-6')}>
-        <Link to="/" className="rounded" aria-label="OpsDesk home">
-          <Wordmark />
+        <Link to="/" className={cn('rounded', ON_BAND_FOCUS)} aria-label="OpsDesk home">
+          <Wordmark tone="band" />
         </Link>
         <nav aria-label="Main" className="hidden md:block">
           <ul className="flex gap-1">
@@ -50,7 +53,10 @@ function SiteHeader() {
               <li key={section.id}>
                 <a
                   href={`#${section.id}`}
-                  className="rounded-md px-3 py-2 text-sm text-muted hover:text-ink"
+                  className={cn(
+                    'rounded-md px-3 py-2 text-sm text-on-band-muted transition-colors hover:bg-white/10 hover:text-on-band',
+                    ON_BAND_FOCUS,
+                  )}
                 >
                   {section.label}
                 </a>
@@ -61,11 +67,11 @@ function SiteHeader() {
         <div className="ml-auto flex items-center gap-2">
           <Link
             to="/login?mode=account"
-            className="hidden rounded-md px-3 py-2 text-sm font-medium hover:text-accent sm:inline-flex"
+            className={cn('hidden rounded-md px-3 py-2 text-sm font-medium transition-colors hover:bg-white/10 sm:inline-flex', ON_BAND_FOCUS)}
           >
             Sign in
           </Link>
-          <Link to="/login" className={cn(primaryCta, 'h-9')}>
+          <Link to="/login" className={cn(bandCta, ON_BAND_FOCUS)}>
             Explore the demo
           </Link>
           <button
@@ -74,28 +80,28 @@ function SiteHeader() {
             aria-expanded={open}
             aria-controls={menuId}
             onClick={() => setOpen((value) => !value)}
-            className="grid size-9 place-items-center rounded-md hover:bg-sunken md:hidden"
+            className={cn('grid size-9 place-items-center rounded-md hover:bg-white/10 md:hidden', ON_BAND_FOCUS)}
           >
             {open ? <X aria-hidden className="size-5" /> : <Menu aria-hidden className="size-5" />}
             <span className="sr-only">Menu</span>
           </button>
         </div>
       </div>
-      <nav id={menuId} aria-label="Site" hidden={!open} className="border-t border-line md:hidden">
+      <nav id={menuId} aria-label="Site" hidden={!open} className="border-t border-band-line md:hidden">
         <ul className={cn(WRAP, 'grid gap-1 py-3')}>
           {SECTIONS.map((section) => (
             <li key={section.id}>
               <a
                 href={`#${section.id}`}
                 onClick={() => setOpen(false)}
-                className="block rounded-md px-3 py-2.5 hover:bg-sunken"
+                className={cn('block rounded-md px-3 py-2.5 hover:bg-white/10', ON_BAND_FOCUS)}
               >
                 {section.label}
               </a>
             </li>
           ))}
-          <li className="mt-1 border-t border-line pt-2">
-            <Link to="/login?mode=account" className="block rounded-md px-3 py-2.5 hover:bg-sunken">
+          <li className="mt-1 border-t border-band-line pt-2">
+            <Link to="/login?mode=account" className={cn('block rounded-md px-3 py-2.5 hover:bg-white/10', ON_BAND_FOCUS)}>
               Sign in
             </Link>
           </li>
@@ -105,19 +111,35 @@ function SiteHeader() {
   )
 }
 
-function Screenshot({ shot, className }: { shot: Shot; className?: string }) {
+/**
+ * TBO's three colours, each with one meaning on this page: agencies are orange, TBO operations is
+ * blue, hotels are charcoal. The showcase stages alternate blue and orange.
+ */
+const TONES = {
+  blue: { solid: 'bg-accent', stage: 'from-accent to-brand-blue', glow: 'bg-white/25' },
+  orange: { solid: 'bg-brand-orange', stage: 'from-brand-orange to-brand-orange-glow', glow: 'bg-white/30' },
+  charcoal: { solid: 'bg-ink', stage: 'from-ink to-neutral', glow: 'bg-white/15' },
+} as const
+type Tone = keyof typeof TONES
+
+/** A product screenshot on a coloured stage, so it reads as a picture of the product and not a page. */
+function Screenshot({ shot, tone, className }: { shot: Shot; tone: Tone; className?: string }) {
   return (
     <figure data-reveal="frame" className={className}>
-      <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-raised">
-        <img
-          src={shot.src}
-          width={shot.width}
-          height={shot.height}
-          alt={shot.alt}
-          loading="lazy"
-          decoding="async"
-          className="block h-auto w-full"
-        />
+      <div className={cn('relative isolate overflow-hidden rounded-2xl bg-linear-to-br p-3 sm:p-6', TONES[tone].stage)}>
+        <div aria-hidden className={cn('absolute -top-16 -right-10 -z-10 size-56 rounded-full blur-2xl', TONES[tone].glow)} />
+        <div aria-hidden className="absolute -bottom-20 -left-12 -z-10 size-64 rounded-full bg-black/10 blur-3xl" />
+        <div className="overflow-hidden rounded-lg bg-surface shadow-overlay ring-1 ring-black/5">
+          <img
+            src={shot.src}
+            width={shot.width}
+            height={shot.height}
+            alt={shot.alt}
+            loading="lazy"
+            decoding="async"
+            className="block h-auto w-full"
+          />
+        </div>
       </div>
       <figcaption className="mt-2.5 text-xs text-muted">{shot.caption}</figcaption>
     </figure>
@@ -312,10 +334,17 @@ function ApprovalCard() {
   )
 }
 
+const PORTAL_TONES: Tone[] = ['orange', 'blue', 'charcoal']
+
 function Product() {
   return (
     <>
-      <section aria-labelledby="product" className="py-20 sm:py-28">
+      <section
+        aria-labelledby="product"
+        className="relative isolate overflow-hidden bg-linear-to-b from-canvas via-accent-soft to-canvas py-20 sm:py-28"
+      >
+        <div aria-hidden className="absolute top-24 -left-40 -z-10 size-[28rem] rounded-full bg-brand-orange/10 blur-3xl" />
+        <div aria-hidden className="absolute -right-32 bottom-0 -z-10 size-[30rem] rounded-full bg-brand-blue/15 blur-3xl" />
         <div className={WRAP}>
           <div data-reveal>
             <SectionHeading id="product" title="Three portals around one ticket">
@@ -324,49 +353,60 @@ function Product() {
             </SectionHeading>
           </div>
           <ul className="mt-12 grid gap-5 md:grid-cols-3">
-            {PORTALS.map(({ icon: Icon, name, who, text }, index) => (
-              <li key={name} data-reveal style={order(index)}>
-                <div className="h-full rounded-2xl border border-line bg-surface p-6 shadow-raised transition-[translate,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-overlay">
-                  <span className="grid size-11 place-items-center rounded-xl bg-accent text-white">
-                    <Icon aria-hidden className="size-5" />
-                  </span>
-                  <h3 className="mt-5 text-xl font-semibold tracking-tight">{name}</h3>
-                  <p className="mt-1 text-sm text-muted">{who}</p>
-                  <p className="mt-4 border-t border-line pt-4 text-sm/6 text-ink">{text}</p>
-                </div>
-              </li>
-            ))}
+            {PORTALS.map(({ icon: Icon, name, who, text }, index) => {
+              const tone = TONES[PORTAL_TONES[index] ?? 'blue']
+              return (
+                <li key={name} data-reveal style={order(index)}>
+                  <div className="relative h-full overflow-hidden rounded-2xl border border-line bg-surface p-6 shadow-raised transition-[translate,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-overlay">
+                    <span aria-hidden className={cn('absolute inset-x-0 top-0 h-1.5', tone.solid)} />
+                    <Icon aria-hidden className="absolute -right-6 -bottom-6 size-32 text-ink opacity-[0.05]" />
+                    <span className={cn('grid size-12 place-items-center rounded-xl text-white shadow-raised', tone.solid)}>
+                      <Icon aria-hidden className="size-6" />
+                    </span>
+                    <h3 className="mt-5 text-xl font-semibold tracking-tight">{name}</h3>
+                    <p className="mt-1 text-sm text-muted">{who}</p>
+                    <p className="relative mt-4 border-t border-line pt-4 text-sm/6 text-ink">{text}</p>
+                  </div>
+                </li>
+              )
+            })}
           </ul>
         </div>
       </section>
 
-      {SHOWCASE.map((item, index) => (
-        <section
-          key={item.title}
-          aria-label={item.title}
-          className={cn('py-20 sm:py-24', index % 2 === 0 ? 'border-y border-line bg-surface' : 'bg-canvas')}
-        >
-          <div className={WRAP}>
-            {item.shot.width >= 1500 ? (
-              <article>
-                <div data-reveal className="grid gap-3 lg:grid-cols-12 lg:gap-12">
-                  <h3 className="text-2xl font-semibold tracking-tight lg:col-span-4">{item.title}</h3>
-                  <p className="max-w-2xl text-base/7 text-muted lg:col-span-8">{item.text}</p>
-                </div>
-                <Screenshot shot={item.shot} className="mt-10" />
-              </article>
-            ) : (
-              <article className="grid items-center gap-10 lg:grid-cols-12 lg:gap-14">
-                <div data-reveal className={cn('lg:col-span-5', index % 4 === 3 && 'lg:order-last')}>
-                  <h3 className="text-2xl font-semibold tracking-tight">{item.title}</h3>
-                  <p className="mt-3 text-base/7 text-muted">{item.text}</p>
-                </div>
-                <Screenshot shot={item.shot} className="mx-auto w-full max-w-2xl lg:col-span-7" />
-              </article>
+      {SHOWCASE.map((item, index) => {
+        const tone: Tone = index % 2 === 0 ? 'blue' : 'orange'
+        return (
+          <section
+            key={item.title}
+            aria-label={item.title}
+            className={cn(
+              'py-20 sm:py-24',
+              index % 2 === 0 ? 'border-y border-line bg-surface' : 'bg-linear-to-b from-brand-orange-soft to-canvas',
             )}
-          </div>
-        </section>
-      ))}
+          >
+            <div className={WRAP}>
+              {item.shot.width >= 1500 ? (
+                <article>
+                  <div data-reveal className="grid gap-3 lg:grid-cols-12 lg:gap-12">
+                    <h3 className="text-2xl font-semibold tracking-tight lg:col-span-4">{item.title}</h3>
+                    <p className="max-w-2xl text-base/7 text-muted lg:col-span-8">{item.text}</p>
+                  </div>
+                  <Screenshot shot={item.shot} tone={tone} className="mt-10" />
+                </article>
+              ) : (
+                <article className="grid items-center gap-10 lg:grid-cols-12 lg:gap-14">
+                  <div data-reveal className={cn('lg:col-span-5', index % 4 === 3 && 'lg:order-last')}>
+                    <h3 className="text-2xl font-semibold tracking-tight">{item.title}</h3>
+                    <p className="mt-3 text-base/7 text-muted">{item.text}</p>
+                  </div>
+                  <Screenshot shot={item.shot} tone={tone} className="mx-auto w-full max-w-2xl lg:col-span-7" />
+                </article>
+              )}
+            </div>
+          </section>
+        )
+      })}
     </>
   )
 }
@@ -374,24 +414,43 @@ function Product() {
 /** The six capabilities that matter most to a judge or a new user; the rest are named in one line. */
 const HEADLINE = ['Triage and queues', 'Due times', 'Assistant for agencies', 'Copilot for staff', 'Approvals', 'Insights']
 
+const GROUP_TONES: Tone[] = ['blue', 'orange', 'charcoal']
+
 function Capabilities() {
-  const all = CAPABILITY_GROUPS.flatMap((group) => group.items)
+  const all = CAPABILITY_GROUPS.flatMap((group, groupIndex) =>
+    group.items.map((item) => ({ ...item, tone: GROUP_TONES[groupIndex] ?? 'blue' })),
+  )
   const shown = HEADLINE.map((title) => all.find((item) => item.title === title)).filter((item) => item !== undefined)
   const rest = all.filter((item) => !HEADLINE.includes(item.title))
   return (
-    <section aria-labelledby="capabilities" className="border-y border-line bg-surface py-20 sm:py-28">
+    <section aria-labelledby="capabilities" className="relative isolate overflow-hidden border-y border-line bg-surface py-20 sm:py-28">
+      <div aria-hidden className="absolute -top-32 right-[-8rem] -z-10 size-[26rem] rounded-full bg-brand-blue/10 blur-3xl" />
+      <div aria-hidden className="absolute -bottom-40 left-1/3 -z-10 size-[24rem] rounded-full bg-brand-orange/10 blur-3xl" />
       <div className={WRAP}>
         <div data-reveal>
-        <SectionHeading id="capabilities" title="What is in the demo today">
-          Every item below is a working screen or service in this build. Bookings, payments and travel alerts come from a
-          simulated provider.
-        </SectionHeading>
+          <SectionHeading id="capabilities" title="What is in the demo today">
+            Every item below is a working screen or service in this build. Bookings, payments and travel alerts come from
+            a simulated provider.
+          </SectionHeading>
         </div>
-        <ul className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {shown.map(({ icon: Icon, title, text }, index) => (
+        <ul aria-label="Colour key" className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted">
+          {CAPABILITY_GROUPS.map((group, groupIndex) => (
+            <li key={group.title} className="inline-flex items-center gap-2">
+              <span aria-hidden className={cn('size-2.5 rounded-full', TONES[GROUP_TONES[groupIndex] ?? 'blue'].solid)} />
+              {group.title}
+            </li>
+          ))}
+        </ul>
+        <ul className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {shown.map(({ icon: Icon, title, text, tone }, index) => (
             <li key={title} data-reveal style={order(index % 3)}>
-              <div className="h-full rounded-2xl border border-line bg-canvas p-6 transition-colors duration-300 hover:border-accent/40 hover:bg-accent-soft/40">
-                <span className="grid size-10 place-items-center rounded-lg bg-accent-soft text-accent-strong">
+              <div className="group h-full rounded-2xl border border-line bg-canvas p-6 transition-[translate,box-shadow,background-color] duration-300 hover:-translate-y-0.5 hover:bg-surface hover:shadow-overlay">
+                <span
+                  className={cn(
+                    'grid size-11 place-items-center rounded-xl text-white shadow-raised transition-transform duration-300 group-hover:scale-105',
+                    TONES[tone].solid,
+                  )}
+                >
                   <Icon aria-hidden className="size-5" />
                 </span>
                 <h3 className="mt-4 font-semibold">{title}</h3>
@@ -408,6 +467,9 @@ function Capabilities() {
     </section>
   )
 }
+
+/** The step where the agency, and above a limit a manager, approves: the one place a person must act. */
+const DECISION_STEP = 'Consent and approval'
 
 function HowItWorks() {
   return (
@@ -428,12 +490,22 @@ function HowItWorks() {
             <li key={step.title} data-reveal className="relative grid grid-cols-[2.5rem_1fr] gap-4 pb-9 last:pb-0">
               <span
                 aria-hidden
-                className="relative grid size-10 place-items-center rounded-full border border-line bg-surface text-sm font-semibold text-accent shadow-raised tabular-nums"
+                className={cn(
+                  'relative grid size-10 place-items-center rounded-full text-sm font-semibold text-white shadow-raised ring-4 ring-canvas tabular-nums',
+                  step.title === DECISION_STEP ? 'bg-brand-orange' : 'bg-accent',
+                )}
               >
                 {index + 1}
               </span>
               <div className="pt-2">
-                <h3 className="font-semibold">{step.title}</h3>
+                <h3 className="font-semibold">
+                  {step.title}
+                  {step.title === DECISION_STEP && (
+                    <span className="ml-2 inline-flex rounded-full border border-brand-orange-line bg-brand-orange-soft px-2 py-0.5 align-middle text-xs font-medium text-ink">
+                      People decide here
+                    </span>
+                  )}
+                </h3>
                 <p className="mt-1.5 text-sm/6 text-muted">{step.text}</p>
               </div>
             </li>

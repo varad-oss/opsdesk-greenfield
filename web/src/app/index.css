@@ -82,6 +82,8 @@
   --color-brand-orange: oklch(0.684 0.183 43.8);
   --color-brand-orange-soft: oklch(0.966 0.017 50.4);
   --color-brand-orange-line: oklch(0.888 0.056 49.2);
+  /* The light end of the homepage's orange screenshot stages. Artwork only, never text. */
+  --color-brand-orange-glow: oklch(0.78 0.15 62);
 
   /* Bands: full blue areas with white text, as in tbo.com's footer. */
   --color-band: oklch(0.528 0.167 257.4);

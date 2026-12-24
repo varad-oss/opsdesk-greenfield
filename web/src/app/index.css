@@ -82,8 +82,6 @@
   --color-brand-orange: oklch(0.684 0.183 43.8);
   --color-brand-orange-soft: oklch(0.966 0.017 50.4);
   --color-brand-orange-line: oklch(0.888 0.056 49.2);
-  /* The light end of the homepage's orange screenshot stages. Artwork only, never text. */
-  --color-brand-orange-glow: oklch(0.78 0.15 62);
 
   /* Bands: full blue areas with white text, as in tbo.com's footer. */
   --color-band: oklch(0.528 0.167 257.4);
@@ -127,17 +125,43 @@
       transition:
         opacity 0.8s cubic-bezier(0.2, 0.7, 0.2, 1),
         translate 0.8s cubic-bezier(0.2, 0.7, 0.2, 1),
-        scale 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
+        scale 0.8s cubic-bezier(0.2, 0.7, 0.2, 1),
+        transform 1s cubic-bezier(0.2, 0.7, 0.2, 1);
       transition-delay: calc(var(--reveal-order, 0) * 90ms);
     }
+    /* Screenshots tip up from the page as they arrive; their live card lands a moment later. */
     [data-reveal-root] [data-reveal='frame'] {
       translate: 0 2.5rem;
       scale: 0.965;
+      transform: perspective(1800px) rotateX(9deg);
+      transform-origin: 50% 100%;
     }
     [data-reveal-root] [data-reveal][data-shown] {
       opacity: 1;
       translate: 0 0;
       scale: 1;
+      transform: none;
+    }
+    [data-reveal-root] [data-reveal='frame'] .live-card {
+      opacity: 0;
+      translate: 0 1rem;
+      transition:
+        opacity 0.6s ease-out 0.55s,
+        translate 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) 0.55s;
+    }
+    [data-reveal-root] [data-reveal='frame'][data-shown] .live-card {
+      opacity: 1;
+      translate: 0 0;
+    }
+    .live-swap {
+      animation: live-swap 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    }
+    .live-sweep {
+      animation: live-sweep 1.7s ease-in-out infinite;
+    }
+    .typing-dot {
+      animation: typing-dot 1.2s ease-in-out infinite;
+      animation-delay: calc(var(--reveal-order, 0) * 160ms);
     }
     .hero-rise {
       animation: hero-rise 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
@@ -170,6 +194,32 @@
     from {
       opacity: 0;
       translate: 0 1.25rem;
+    }
+  }
+  @keyframes live-swap {
+    from {
+      opacity: 0;
+      translate: 0 0.4rem;
+    }
+  }
+  @keyframes live-sweep {
+    from {
+      translate: -100% 0;
+    }
+    to {
+      translate: 300% 0;
+    }
+  }
+  @keyframes typing-dot {
+    0%,
+    60%,
+    100% {
+      translate: 0 0;
+      opacity: 0.4;
+    }
+    30% {
+      translate: 0 -0.25rem;
+      opacity: 1;
     }
   }
   @keyframes hero-draw {

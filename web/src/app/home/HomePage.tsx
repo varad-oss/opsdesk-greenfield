@@ -1,5 +1,5 @@
-import { ArrowRight, Check, Menu, ShieldCheck, X } from 'lucide-react'
-import { type CSSProperties, type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react'
+import { ArrowRight, Check, Lock, Menu, ShieldCheck, X } from 'lucide-react'
+import { type CSSProperties, type ReactNode, type Ref, type RefObject, useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { DEMO_USERS } from '@/api/fixtures/iam/demo-users'
 import { cn, LogoMark } from '@/design'
@@ -111,25 +111,32 @@ function SiteHeader() {
   )
 }
 
-/**
- * TBO's three colours, each with one meaning on this page: agencies are orange, TBO operations is
- * blue, hotels are charcoal. The showcase stages alternate blue and orange.
- */
+/** TBO's three colours, each with one meaning: agencies orange, TBO operations blue, hotels charcoal. */
 const TONES = {
-  blue: { solid: 'bg-accent', stage: 'from-accent to-brand-blue', glow: 'bg-white/25' },
-  orange: { solid: 'bg-brand-orange', stage: 'from-brand-orange to-brand-orange-glow', glow: 'bg-white/30' },
-  charcoal: { solid: 'bg-ink', stage: 'from-ink to-neutral', glow: 'bg-white/15' },
+  blue: 'bg-accent',
+  orange: 'bg-brand-orange',
+  charcoal: 'bg-ink',
 } as const
 type Tone = keyof typeof TONES
 
-/** A product screenshot on a coloured stage, so it reads as a picture of the product and not a page. */
-function Screenshot({ shot, tone, className }: { shot: Shot; tone: Tone; className?: string }) {
+/** A product screenshot in a browser window, with a live card showing what is happening on that screen. */
+function Screenshot({ shot, path, live, className }: { shot: Shot; path: string; live?: ReactNode; className?: string }) {
   return (
     <figure data-reveal="frame" className={className}>
-      <div className={cn('relative isolate overflow-hidden rounded-2xl bg-linear-to-br p-3 sm:p-6', TONES[tone].stage)}>
-        <div aria-hidden className={cn('absolute -top-16 -right-10 -z-10 size-56 rounded-full blur-2xl', TONES[tone].glow)} />
-        <div aria-hidden className="absolute -bottom-20 -left-12 -z-10 size-64 rounded-full bg-black/10 blur-3xl" />
-        <div className="overflow-hidden rounded-lg bg-surface shadow-overlay ring-1 ring-black/5">
+      <div className="relative">
+        <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-overlay">
+          <div aria-hidden className="flex h-9 items-center gap-3 border-b border-line bg-sunken px-3">
+            <span className="flex gap-1.5">
+              <span className="size-2.5 rounded-full bg-line-strong/40" />
+              <span className="size-2.5 rounded-full bg-line-strong/40" />
+              <span className="size-2.5 rounded-full bg-line-strong/40" />
+            </span>
+            <span className="mx-auto flex h-6 w-full max-w-xs items-center justify-center gap-1.5 rounded-md bg-surface px-2 text-xs text-muted">
+              <Lock className="size-3" />
+              opsdesk{path}
+            </span>
+            <span className="w-10" />
+          </div>
           <img
             src={shot.src}
             width={shot.width}
@@ -140,10 +147,145 @@ function Screenshot({ shot, tone, className }: { shot: Shot; tone: Tone; classNa
             className="block h-auto w-full"
           />
         </div>
+        {live}
       </div>
-      <figcaption className="mt-2.5 text-xs text-muted">{shot.caption}</figcaption>
+      <figcaption className={cn('mt-3 text-xs text-muted', live && 'sm:mt-10')}>{shot.caption}</figcaption>
     </figure>
   )
+}
+
+/**
+ * A tick every `ms` while the element is on screen. It stays at 0 without IntersectionObserver and
+ * for people who ask for reduced motion, so the card then shows one still moment.
+ */
+function useTick(target: RefObject<HTMLElement | null>, ms: number) {
+  const [tick, setTick] = useState(0)
+  useEffect(() => {
+    const element = target.current
+    if (!element || typeof IntersectionObserver === 'undefined') return
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    let timer: number | undefined
+    const observer = new IntersectionObserver(([entry]) => {
+      window.clearInterval(timer)
+      if (entry?.isIntersecting) timer = window.setInterval(() => setTick((value) => value + 1), ms)
+    })
+    observer.observe(element)
+    return () => {
+      observer.disconnect()
+      window.clearInterval(timer)
+    }
+  }, [target, ms])
+  return tick
+}
+
+/** The floating card over a screenshot. A picture of the product moving, so screen readers skip it. */
+function LiveCard({ title, ref, children }: { title: string; ref?: Ref<HTMLDivElement>; children: ReactNode }) {
+  return (
+    <div
+      ref={ref}
+      aria-hidden
+      className="live-card absolute -right-3 -bottom-8 hidden w-[17.5rem] rounded-xl border border-line bg-surface p-4 text-ink shadow-overlay sm:block lg:-right-6"
+    >
+      <p className="flex items-center gap-2 text-xs font-medium text-muted">
+        <span className="relative flex size-2">
+          <span className="absolute inset-0 rounded-full bg-success opacity-75 motion-safe:animate-ping" />
+          <span className="relative size-2 rounded-full bg-success" />
+        </span>
+        {title}
+      </p>
+      <div className="mt-2.5">{children}</div>
+    </div>
+  )
+}
+
+const SOURCES = [
+  'Booking TBOH-418230',
+  'Azure Creek cancellation terms',
+  'Flight SI 421 status',
+  'Dubai airspace advisory',
+  'Refund rules, 1 night tier',
+  'Earlier tickets on this booking',
+]
+
+function AssistantLive() {
+  const ref = useRef<HTMLDivElement>(null)
+  const tick = useTick(ref, 1700)
+  return (
+    <LiveCard ref={ref} title="Assistant investigating">
+      <p className="text-xs text-muted">Checking</p>
+      <p key={tick} className="live-swap truncate text-sm font-semibold">
+        {SOURCES[tick % SOURCES.length]}
+      </p>
+      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-sunken">
+        <div className="live-sweep h-full w-1/3 rounded-full bg-accent" />
+      </div>
+      <p className="mt-2 text-xs text-muted tabular-nums">{18 + (tick % 7)} of 24 sources checked</p>
+    </LiveCard>
+  )
+}
+
+const QUOTE_SECONDS = 15 * 60
+
+function ConsentLive() {
+  const ref = useRef<HTMLDivElement>(null)
+  const left = QUOTE_SECONDS - 8 - (useTick(ref, 1000) % (QUOTE_SECONDS - 8))
+  const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
+  return (
+    <LiveCard ref={ref} title="Waiting for the agency">
+      <p className="text-xs text-muted">This quote holds for</p>
+      <p className="text-2xl font-semibold tracking-tight tabular-nums">{clock}</p>
+      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-sunken">
+        <div
+          className="h-full rounded-full bg-brand-orange transition-[width] duration-1000 ease-linear"
+          style={{ width: `${(left / QUOTE_SECONDS) * 100}%` }}
+        />
+      </div>
+      <p className="mt-2 text-xs text-muted">After that the price is checked again.</p>
+    </LiveCard>
+  )
+}
+
+function QueueLive() {
+  const ref = useRef<HTMLDivElement>(null)
+  const due = 4 * 3600 + 58 * 60 + 12 - (useTick(ref, 1000) % 3600)
+  const parts = [Math.floor(due / 3600), Math.floor((due % 3600) / 60), due % 60]
+  return (
+    <LiveCard ref={ref} title="OD-10996 · Dubai overbooking">
+      <p className="text-xs text-muted">Resolution due in</p>
+      <p className="text-2xl font-semibold tracking-tight tabular-nums">
+        {parts[0]}h {String(parts[1]).padStart(2, '0')}m {String(parts[2]).padStart(2, '0')}s
+      </p>
+      <p className="mt-2 flex items-center gap-2 text-xs text-muted">
+        <span className="rounded-full border border-warning-line bg-warning-soft px-2 py-0.5 font-medium text-ink">At risk</span>
+        First in the queue, ahead of 3 others
+      </p>
+    </LiveCard>
+  )
+}
+
+function HotelLive() {
+  return (
+    <LiveCard title="Supplier portal">
+      <p className="text-sm font-semibold">Azure Creek Hotel</p>
+      <p className="mt-1 flex items-center gap-2 text-sm text-muted">
+        is replying
+        <span className="flex gap-1">
+          {[0, 1, 2].map((i) => (
+            <span key={i} className="typing-dot size-1.5 rounded-full bg-muted" style={order(i)} />
+          ))}
+        </span>
+      </p>
+      <p className="mt-2 text-xs text-muted">Operations asked for a room for tonight, 2 minutes ago.</p>
+    </LiveCard>
+  )
+}
+
+/** Where each showcase screenshot was taken, and what moves on it. Keyed by the showcase title. */
+const SHOWCASE_LIVE: Record<string, { path: string; live: ReactNode }> = {
+  'The assistant shows its working': { path: '/agency/assist', live: <AssistantLive /> },
+  'Nothing changes without consent': { path: '/agency/assist', live: <ConsentLive /> },
+  'Work the queue by deadline': { path: '/ops/at-risk', live: <QueueLive /> },
+  'Hotels reply in their own portal': { path: '/supplier/threads', live: <HotelLive /> },
 }
 
 function SectionHeading({ id, title, children }: { id: string; title: string; children?: ReactNode }) {
@@ -358,9 +500,8 @@ function Product() {
               return (
                 <li key={name} data-reveal style={order(index)}>
                   <div className="relative h-full overflow-hidden rounded-2xl border border-line bg-surface p-6 shadow-raised transition-[translate,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-overlay">
-                    <span aria-hidden className={cn('absolute inset-x-0 top-0 h-1.5', tone.solid)} />
                     <Icon aria-hidden className="absolute -right-6 -bottom-6 size-32 text-ink opacity-[0.05]" />
-                    <span className={cn('grid size-12 place-items-center rounded-xl text-white shadow-raised', tone.solid)}>
+                    <span className={cn('grid size-12 place-items-center rounded-xl text-white shadow-raised', tone)}>
                       <Icon aria-hidden className="size-6" />
                     </span>
                     <h3 className="mt-5 text-xl font-semibold tracking-tight">{name}</h3>
@@ -375,7 +516,7 @@ function Product() {
       </section>
 
       {SHOWCASE.map((item, index) => {
-        const tone: Tone = index % 2 === 0 ? 'blue' : 'orange'
+        const extra = SHOWCASE_LIVE[item.title]
         return (
           <section
             key={item.title}
@@ -392,7 +533,7 @@ function Product() {
                     <h3 className="text-2xl font-semibold tracking-tight lg:col-span-4">{item.title}</h3>
                     <p className="max-w-2xl text-base/7 text-muted lg:col-span-8">{item.text}</p>
                   </div>
-                  <Screenshot shot={item.shot} tone={tone} className="mt-10" />
+                  <Screenshot shot={item.shot} path={extra?.path ?? ''} live={extra?.live} className="mt-10" />
                 </article>
               ) : (
                 <article className="grid items-center gap-10 lg:grid-cols-12 lg:gap-14">
@@ -400,7 +541,12 @@ function Product() {
                     <h3 className="text-2xl font-semibold tracking-tight">{item.title}</h3>
                     <p className="mt-3 text-base/7 text-muted">{item.text}</p>
                   </div>
-                  <Screenshot shot={item.shot} tone={tone} className="mx-auto w-full max-w-2xl lg:col-span-7" />
+                  <Screenshot
+                    shot={item.shot}
+                    path={extra?.path ?? ''}
+                    live={extra?.live}
+                    className="mx-auto w-full max-w-2xl lg:col-span-7"
+                  />
                 </article>
               )}
             </div>
@@ -436,7 +582,7 @@ function Capabilities() {
         <ul aria-label="Colour key" className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted">
           {CAPABILITY_GROUPS.map((group, groupIndex) => (
             <li key={group.title} className="inline-flex items-center gap-2">
-              <span aria-hidden className={cn('size-2.5 rounded-full', TONES[GROUP_TONES[groupIndex] ?? 'blue'].solid)} />
+              <span aria-hidden className={cn('size-2.5 rounded-full', TONES[GROUP_TONES[groupIndex] ?? 'blue'])} />
               {group.title}
             </li>
           ))}
@@ -448,7 +594,7 @@ function Capabilities() {
                 <span
                   className={cn(
                     'grid size-11 place-items-center rounded-xl text-white shadow-raised transition-transform duration-300 group-hover:scale-105',
-                    TONES[tone].solid,
+                    TONES[tone],
                   )}
                 >
                   <Icon aria-hidden className="size-5" />

@@ -2,6 +2,7 @@ import { ArrowRight, Check, Lock, Menu, ShieldCheck, X } from 'lucide-react'
 import { type CSSProperties, type ReactNode, type Ref, type RefObject, useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { DEMO_USERS } from '@/api/fixtures/iam/demo-users'
+import { useTick } from '../useTick'
 import { cn, LogoMark } from '@/design'
 import { CAPABILITY_GROUPS, HERO_SHOT, PORTALS, SAFEGUARDS, SECTIONS, type Shot, SHOWCASE, STEPS } from './content'
 
@@ -152,30 +153,6 @@ function Screenshot({ shot, path, live, className }: { shot: Shot; path: string;
       <figcaption className={cn('mt-3 text-xs text-muted', live && 'sm:mt-10')}>{shot.caption}</figcaption>
     </figure>
   )
-}
-
-/**
- * A tick every `ms` while the element is on screen. It stays at 0 without IntersectionObserver and
- * for people who ask for reduced motion, so the card then shows one still moment.
- */
-function useTick(target: RefObject<HTMLElement | null>, ms: number) {
-  const [tick, setTick] = useState(0)
-  useEffect(() => {
-    const element = target.current
-    if (!element || typeof IntersectionObserver === 'undefined') return
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
-    let timer: number | undefined
-    const observer = new IntersectionObserver(([entry]) => {
-      window.clearInterval(timer)
-      if (entry?.isIntersecting) timer = window.setInterval(() => setTick((value) => value + 1), ms)
-    })
-    observer.observe(element)
-    return () => {
-      observer.disconnect()
-      window.clearInterval(timer)
-    }
-  }, [target, ms])
-  return tick
 }
 
 /** The floating card over a screenshot. A picture of the product moving, so screen readers skip it. */

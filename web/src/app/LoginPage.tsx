@@ -1,11 +1,12 @@
-import { ArrowLeft, Building2, Headset, Hotel, LoaderCircle } from 'lucide-react'
-import { type FormEvent, useEffect, useId, useRef, useState } from 'react'
+import { ArrowLeft, BadgeCheck, Building2, Headset, Hotel, LoaderCircle, type LucideIcon, ReceiptText, Sparkles, Timer } from 'lucide-react'
+import { type CSSProperties, type FormEvent, useEffect, useId, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router'
 import { ApiError } from '@/api/client'
 import { DEMO_PASSWORD, DEMO_USERS } from '@/api/fixtures/iam/demo-users'
 import { Avatar, Button, cn, Input, LogoMark } from '@/design'
 import { useAuth } from './auth'
 import { homeSection } from './routes'
+import { useTick } from './useTick'
 
 type Section = 'agency' | 'ops' | 'supplier'
 
@@ -27,6 +28,105 @@ const GROUPS: { title: string; section: Section; icon: typeof Building2; about: 
 
 const isSection = (value: string | null): value is Section => value === 'agency' || value === 'ops' || value === 'supplier'
 const peopleIn = (section: Section) => DEMO_USERS.filter((user) => homeSection(user.role) === section)
+
+/** Flight routes drawn across the panel, with two cities pulsing. Decorative. */
+function PanelBackdrop() {
+  const routes = ['M-40 140 C 160 60, 360 120, 520 40', 'M-40 620 C 120 520, 300 560, 520 420', 'M80 980 C 180 820, 360 760, 520 780']
+  const cities = [
+    [330, 98],
+    [262, 548],
+  ]
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
+      <div className="absolute -top-32 -right-32 size-96 rounded-full bg-brand-blue/50 blur-3xl" />
+      <div className="absolute -bottom-40 -left-24 size-96 rounded-full bg-brand-orange/25 blur-3xl" />
+      <svg viewBox="0 0 480 960" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 size-full text-white">
+        {routes.map((d, i) => (
+          <path
+            key={d}
+            d={d}
+            pathLength={1}
+            fill="none"
+            stroke="currentColor"
+            strokeOpacity={0.22}
+            strokeWidth={1.5}
+            strokeDasharray="1"
+            className="hero-route"
+            style={{ '--reveal-order': i } as CSSProperties}
+          />
+        ))}
+        {cities.map(([x, y], i) => (
+          <g key={i} className="fill-brand-orange max-lg:hidden">
+            <circle cx={x} cy={y} r={3.5} />
+            <circle cx={x} cy={y} r={3.5} fillOpacity={0.6} className="hero-pulse" style={{ animationDelay: `${i * 0.9}s` }} />
+          </g>
+        ))}
+      </svg>
+    </div>
+  )
+}
+
+type DeskEvent = { icon: LucideIcon; tile: string; title: string; detail: string }
+
+/** One booking problem from first message to verified refund, as the desk sees it. Synthetic. */
+const DESK_EVENTS: DeskEvent[] = [
+  { icon: Building2, tile: 'bg-brand-orange text-white', title: 'Falcon Crest Tours raised a ticket', detail: 'Dubai hotel overbooked for tonight' },
+  { icon: Timer, tile: 'bg-white text-accent-strong', title: 'Esha picked it up', detail: 'At risk · resolution due in 4h 58m' },
+  { icon: Sparkles, tile: 'bg-white text-accent-strong', title: 'Assistant checked 24 sources', detail: 'Flight SI 421 cancelled, waiver applies' },
+  { icon: Hotel, tile: 'bg-ink text-white', title: 'Azure Creek Hotel replied', detail: 'Room held at a sister property' },
+  { icon: BadgeCheck, tile: 'bg-brand-orange text-white', title: 'Agency approved the quote', detail: 'Cancel TBOH-418230 · ₹18,400' },
+  { icon: ReceiptText, tile: 'bg-white text-accent-strong', title: 'Refund verified', detail: '₹36,800 back to the agency' },
+]
+const FEED_ROWS = 3
+const ROW = '4.75rem'
+
+/**
+ * The desk at work: a new event arrives at the top every few seconds and the older ones move down.
+ * It shows the product, so screen readers skip it; it holds still for reduced motion.
+ */
+function DeskFeed() {
+  const ref = useRef<HTMLDivElement>(null)
+  const tick = useTick(ref, 2800)
+  // The newest event first; one extra row fades out below the last.
+  const rows = Array.from({ length: FEED_ROWS + 1 }, (_, i) => tick + FEED_ROWS - 1 - i).filter((n) => n >= 0)
+  return (
+    <div ref={ref} aria-hidden className="mt-12 hidden lg:block">
+      <p className="flex items-center gap-2 text-sm font-medium text-on-band-muted">
+        <span className="relative flex size-2">
+          <span className="absolute inset-0 rounded-full bg-white opacity-75 motion-safe:animate-ping" />
+          <span className="relative size-2 rounded-full bg-white" />
+        </span>
+        Live on the desk
+      </p>
+      <ol className="relative mt-4" style={{ height: `calc(${ROW} * ${FEED_ROWS})` }}>
+        {rows.map((n, position) => {
+          const event = DESK_EVENTS[n % DESK_EVENTS.length]!
+          const Icon = event.icon
+          return (
+            <li
+              key={n}
+              className={cn(
+                'absolute inset-x-0 top-0 flex h-[4.25rem] items-center gap-3 rounded-xl bg-white/12 px-3 backdrop-blur-sm transition-[translate,opacity,scale] duration-700 ease-out',
+                position === 0 && tick > 0 && 'feed-in',
+                position >= FEED_ROWS && 'opacity-0',
+              )}
+              style={{ translate: `0 calc(${ROW} * ${Math.min(position, FEED_ROWS)})`, scale: position >= FEED_ROWS ? '0.96' : '1' }}
+            >
+              <span className={cn('grid size-9 shrink-0 place-items-center rounded-lg shadow-raised', event.tile)}>
+                <Icon className="size-4" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold">{event.title}</span>
+                <span className="block truncate text-xs text-on-band-muted">{event.detail}</span>
+              </span>
+              <span className="shrink-0 self-start pt-3 text-xs text-on-band-muted">{position === 0 ? 'now' : `${position * 3}m`}</span>
+            </li>
+          )
+        })}
+      </ol>
+    </div>
+  )
+}
 
 export function LoginPage() {
   const { principal, login } = useAuth()
@@ -82,7 +182,8 @@ export function LoginPage() {
 
   return (
     <div className="grid min-h-dvh lg:grid-cols-[20rem_1fr] xl:grid-cols-[28rem_1fr]">
-      <aside className="flex flex-col bg-band px-6 py-6 text-on-band sm:px-10 lg:px-8 lg:py-10 xl:px-10">
+      <aside className="relative isolate flex flex-col overflow-hidden bg-linear-to-b from-accent to-accent-strong px-6 py-6 text-on-band sm:px-10 lg:px-8 lg:py-10 xl:px-10">
+        <PanelBackdrop />
         <Link
           to="/"
           className="inline-flex w-fit items-center gap-2 rounded-md text-sm text-on-band-muted hover:text-on-band focus-visible:outline-on-band"
@@ -97,6 +198,7 @@ export function LoginPage() {
         <p className="mt-4 max-w-sm text-2xl leading-snug font-semibold tracking-tight text-balance">
           One desk for every booking problem, from the agency’s first message to the supplier’s reply.
         </p>
+        <DeskFeed />
         <p className="mt-8 text-xs text-on-band-muted lg:mt-auto">
           A demonstration with synthetic data: no real bookings, travellers, suppliers or payments.
         </p>

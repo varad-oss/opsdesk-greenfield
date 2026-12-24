@@ -11,13 +11,13 @@
 </p>
 
 <p align="center">
-  <img alt="VoyageHack 4.0" src="https://img.shields.io/badge/VoyageHack%204.0-OpsDesk-105E5F?style=flat-square">
-  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-SQLAlchemy%202.1-13263A?style=flat-square&logo=fastapi&logoColor=white">
-  <img alt="LangGraph" src="https://img.shields.io/badge/assistant-LangGraph%201.3-13263A?style=flat-square">
-  <img alt="PostgreSQL 17 with pgvector" src="https://img.shields.io/badge/Postgres%2017-pgvector%20%C2%B7%20row--level%20security-336791?style=flat-square&logo=postgresql&logoColor=white">
-  <img alt="React 19" src="https://img.shields.io/badge/React%2019-TypeScript-3178c6?style=flat-square&logo=react&logoColor=white">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-1%2C100%20API%20%C2%B7%20185%20web%20%C2%B7%2050%20browser-127A4B?style=flat-square">
-  <img alt="Synthetic data" src="https://img.shields.io/badge/data-synthetic-5B6B7B?style=flat-square">
+  <img alt="VoyageHack 4.0" src="https://img.shields.io/badge/VoyageHack%204.0-OpsDesk-F26B25?style=flat-square">
+  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-SQLAlchemy%202.1-307FE2?style=flat-square&logo=fastapi&logoColor=white">
+  <img alt="LangGraph" src="https://img.shields.io/badge/assistant-LangGraph%201.3-307FE2?style=flat-square">
+  <img alt="PostgreSQL 17 with pgvector" src="https://img.shields.io/badge/Postgres%2017-pgvector%20%C2%B7%20row--level%20security-307FE2?style=flat-square&logo=postgresql&logoColor=white">
+  <img alt="React 19" src="https://img.shields.io/badge/React%2019-TypeScript-307FE2?style=flat-square&logo=react&logoColor=white">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-1%2C100%20API%20%C2%B7%20185%20web%20%C2%B7%2050%20browser-F26B25?style=flat-square">
+  <img alt="Synthetic data" src="https://img.shields.io/badge/data-synthetic-707173?style=flat-square">
 </p>
 
 ---
@@ -48,7 +48,7 @@ The agency writes in its own words. The assistant shows its working as it goes: 
 <table>
   <tr>
     <td width="62%"><img src="docs/readme/assistant.jpg" alt="The agency assistant: Priya's message about a cancelled flight and a late refund, the assistant's reply, and the investigation board at step 6 of 9 waiting for her decision, with three options for the Dubai booking"></td>
-    <td width="38%"><img src="docs/readme/consent.jpg" alt="The approval card: cancel TBOH-418230 under the 1 night tier, charge ₹18,400, refund on approval ₹36,800, fees ₹0, quote valid until 23 Dec 02:28, with Approve and Decline"></td>
+    <td width="38%"><img src="docs/readme/consent.jpg" alt="The approval card: cancel TBOH-418230 under the 1 night tier, charge ₹18,400, refund on approval ₹36,800, fees ₹0, quote valid until 23 Dec 20:51, with Approve and Decline"></td>
   </tr>
   <tr>
     <td><sub><b>The investigation board</b>: issues, sources checked, ranked options with prices.</sub></td>
@@ -112,6 +112,7 @@ Agencies are kept apart twice: the code filters by agency, and Postgres row-leve
 ## How it works
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#EAF2FD", "primaryBorderColor": "#307FE2", "primaryTextColor": "#1E212C", "lineColor": "#F26B25", "textColor": "#1E212C", "edgeLabelBackground": "#FEF1EA"}}}%%
 flowchart LR
   W["Web app · React<br/>agency, operations<br/>and supplier portals"] -->|REST| T["Tickets · routing<br/>deadlines · insights"]
   W -->|messages| G["Assistant · LangGraph<br/>understand → plan<br/>→ investigate → ask"]
@@ -123,6 +124,8 @@ flowchart LR
   L --> DB
   DB -->|outbox| R["Event relay<br/>and jobs"]
   R -->|live events| W
+  classDef store fill:#1F68C9,stroke:#1957AC,color:#FFFFFF
+  class DB,B store
 ```
 
 - **One backend, separate modules.** A module calls another only through its `public.py`, and CI checks the imports.

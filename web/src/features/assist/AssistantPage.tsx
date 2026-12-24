@@ -272,11 +272,11 @@ export function AssistantPage() {
                     <div
                       className={cn(
                         'max-w-[85%] rounded-lg px-3.5 py-2.5 text-sm whitespace-pre-wrap wrap-anywhere',
-                        isUser ? 'bg-navy text-on-navy' : 'border border-line bg-canvas text-ink',
+                        isUser ? 'bg-band text-on-band' : 'border border-line bg-canvas text-ink',
                       )}
                     >
                       <p>{isUser ? msg.content : humanizeText(msg.content)}</p>
-                      <p className={cn('mt-1 text-xs', isUser ? 'text-on-navy-muted' : 'text-muted')}>
+                      <p className={cn('mt-1 text-xs', isUser ? 'text-on-band-muted' : 'text-muted')}>
                         {new Date(msg.created_at).toLocaleTimeString('en-IN', {
                           hour: '2-digit',
                           minute: '2-digit',

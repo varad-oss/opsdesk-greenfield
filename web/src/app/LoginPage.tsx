@@ -82,22 +82,22 @@ export function LoginPage() {
 
   return (
     <div className="grid min-h-dvh lg:grid-cols-[20rem_1fr] xl:grid-cols-[28rem_1fr]">
-      <aside className="flex flex-col bg-navy px-6 py-6 text-on-navy sm:px-10 lg:px-8 lg:py-10 xl:px-10">
+      <aside className="flex flex-col bg-band px-6 py-6 text-on-band sm:px-10 lg:px-8 lg:py-10 xl:px-10">
         <Link
           to="/"
-          className="inline-flex w-fit items-center gap-2 rounded-md text-sm text-on-navy-muted hover:text-on-navy focus-visible:outline-accent-on-navy"
+          className="inline-flex w-fit items-center gap-2 rounded-md text-sm text-on-band-muted hover:text-on-band focus-visible:outline-on-band"
         >
           <ArrowLeft aria-hidden className="size-4" />
           Back to OpsDesk home
         </Link>
         <div className="mt-8 flex items-center gap-2.5 lg:mt-auto">
-          <LogoMark className="size-8" />
+          <LogoMark tone="band" className="size-8" />
           <span className="text-xl font-semibold tracking-tight">OpsDesk</span>
         </div>
         <p className="mt-4 max-w-sm text-2xl leading-snug font-semibold tracking-tight text-balance">
           One desk for every booking problem, from the agency’s first message to the supplier’s reply.
         </p>
-        <p className="mt-8 text-xs text-on-navy-muted lg:mt-auto">
+        <p className="mt-8 text-xs text-on-band-muted lg:mt-auto">
           A demonstration with synthetic data: no real bookings, travellers, suppliers or payments.
         </p>
       </aside>

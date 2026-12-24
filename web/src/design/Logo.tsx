@@ -1,17 +1,17 @@
 import { cn } from './cn'
 
 const TONES = {
-  /** On the navy sidebar, sign-in panel and public hero. */
-  navy: { tile: 'fill-accent-on-navy', ticket: 'fill-navy-strong', check: 'stroke-accent-on-navy' },
+  /** On a blue band: the sign-in panel and the public footer. */
+  band: { tile: 'fill-white', ticket: 'fill-brand-orange', check: 'stroke-white' },
   /** On white or the light canvas. */
-  light: { tile: 'fill-accent', ticket: 'fill-white', check: 'stroke-accent' },
+  light: { tile: 'fill-brand-blue', ticket: 'fill-white', check: 'stroke-brand-orange' },
 }
 
 /**
  * The OpsDesk mark: a ticket with a tick on it, for "resolved, not just ticketed".
  * Decorative: always sits beside the word OpsDesk, so it is hidden from screen readers.
  */
-export function LogoMark({ tone = 'navy', className }: { tone?: keyof typeof TONES; className?: string }) {
+export function LogoMark({ tone = 'light', className }: { tone?: keyof typeof TONES; className?: string }) {
   const colours = TONES[tone]
   return (
     <svg viewBox="0 0 32 32" aria-hidden focusable="false" className={cn('size-7 shrink-0', className)}>

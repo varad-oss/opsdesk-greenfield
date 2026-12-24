@@ -72,7 +72,7 @@ type DeskEvent = { icon: LucideIcon; tile: string; title: string; detail: string
 const DESK_EVENTS: DeskEvent[] = [
   { icon: Building2, tile: 'bg-brand-orange text-white', title: 'Falcon Crest Tours raised a ticket', detail: 'Dubai hotel overbooked for tonight' },
   { icon: Timer, tile: 'bg-white text-accent-strong', title: 'Esha picked it up', detail: 'At risk · resolution due in 4h 58m' },
-  { icon: Sparkles, tile: 'bg-white text-accent-strong', title: 'Assistant checked 24 sources', detail: 'Flight SI 421 cancelled, waiver applies' },
+  { icon: Sparkles, tile: 'bg-white text-accent-strong', title: 'Assistant checked 21 sources', detail: 'Flight SI 421 cancelled, waiver applies' },
   { icon: Hotel, tile: 'bg-ink text-white', title: 'Azure Creek Hotel replied', detail: 'Room held at a sister property' },
   { icon: BadgeCheck, tile: 'bg-brand-orange text-white', title: 'Agency approved the quote', detail: 'Cancel TBOH-418230 · ₹18,400' },
   { icon: ReceiptText, tile: 'bg-white text-accent-strong', title: 'Refund verified', detail: '₹36,800 back to the agency' },

@@ -196,7 +196,7 @@ function AssistantLive() {
       <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-sunken">
         <div className="live-sweep h-full w-1/3 rounded-full bg-accent" />
       </div>
-      <p className="mt-2 text-xs text-muted tabular-nums">{18 + (tick % 7)} of 24 sources checked</p>
+      <p className="mt-2 text-xs text-muted tabular-nums">{15 + (tick % 7)} of 21 sources checked</p>
     </LiveCard>
   )
 }

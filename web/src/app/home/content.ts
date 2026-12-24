@@ -68,7 +68,7 @@ export const SHOWCASE: { title: string; text: string; shot: Shot }[] = [
       src: '/home/assistant-investigation.webp',
       width: 1920,
       height: 1200,
-      alt: 'An assistant conversation about three bookings. The reply gives a cancellation charge, a pending refund and a confirmation number. Beside it, progress at step 6 of 9, 24 sources checked, and three priced options for the first booking.',
+      alt: 'An assistant conversation about three bookings. The reply gives a cancellation charge, a pending refund and a confirmation number. Beside it, progress at step 6 of 9, 21 sources checked, and three priced options for the first booking.',
       caption: 'Assistant investigation in the agency portal. Synthetic demo data.',
     },
   },
